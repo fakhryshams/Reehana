@@ -113,73 +113,6 @@ class Helper
         return mb_strtoupper((string)$description, 'UTF-8');
     }
 
-    public static function formatCustomizedTitle($title)
-    {
-        if ($title === null || $title === '') {
-            return '';
-        }
-        return mb_strtoupper((string)$title, 'UTF-8');
-    }
-
-    /**
-     * Parse full name into first_name and last_name.
-     * If an existing record (user or address) is provided, verify whether the submitted full name
-     * matches the combined existing first and last name. If so, preserve the existing breakdown.
-     * Otherwise:
-     * - Empty input => [defaultFirstName, '']
-     * - Single word => [word, '']
-     * - Multiple words => [first N-1 words, last word]
-     *
-     * @param string|null $fullName
-     * @param object|array|null $existingRecord
-     * @param string $defaultFirstName
-     * @return array [first_name, last_name]
-     */
-    public static function splitFullName($fullName, $existingRecord = null, $defaultFirstName = 'Customer')
-    {
-        $trimmed = trim(preg_replace('/\s+/', ' ', (string)$fullName));
-
-        $existingFirst = '';
-        $existingLast = '';
-        if (is_object($existingRecord)) {
-            $existingFirst = trim((string)($existingRecord->first_name ?? ''));
-            $existingLast = trim((string)($existingRecord->last_name ?? ''));
-        } elseif (is_array($existingRecord)) {
-            $existingFirst = trim((string)($existingRecord['first_name'] ?? ''));
-            $existingLast = trim((string)($existingRecord['last_name'] ?? ''));
-        }
-
-        // If existing record exists and combining its names matches trimmed full name, preserve existing breakdown
-        if ($existingFirst !== '' || $existingLast !== '') {
-            $combinedExisting = trim(preg_replace('/\s+/', ' ', $existingFirst . ' ' . $existingLast));
-            if ($trimmed !== '' && strcasecmp($trimmed, $combinedExisting) === 0) {
-                return [$existingFirst, $existingLast];
-            }
-        }
-
-        if ($trimmed === '') {
-            return [$defaultFirstName, ''];
-        }
-
-        $parts = explode(' ', $trimmed);
-        if (count($parts) === 1) {
-            return [$parts[0], ''];
-        }
-
-        $lastName = array_pop($parts);
-        $firstName = implode(' ', $parts);
-
-        return [$firstName, $lastName];
-    }
-
-    public static function formatCustomizedDescription($description)
-    {
-        if ($description === null || $description === '') {
-            return '';
-        }
-        return mb_strtoupper((string)$description, 'UTF-8');
-    }
-
     public static function getMailLogo()
     {
         return asset("mail_logo/logo.png");
@@ -1537,16 +1470,6 @@ class Helper
             return (float) $record->setting_val;
         } else {
             return 0.0;
-        }
-    }
-
-    public static function getGiftBoxMinPrice()
-    {
-        $record = AdminSettings::find(46);
-        if ($record) {
-            return $record->setting_val;
-        } else {
-            return 0;
         }
     }
 
