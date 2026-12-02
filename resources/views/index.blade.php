@@ -266,7 +266,7 @@
                                             @endforeach
                                         </td>
                                         <td class="text-center">{{Helper::formatNumber($record->order_total)}} <small>{{$currency?$currency->code:config('custom.currency')}}</small></td>
-                                        <td class="text-center "><span class="badge {{$badgeColor[$record->order_status]}}">{{$orderStatus}}</span></td>
+                                        <td class="text-center "><span class="badge {{ $badgeColor[$record->order_status] ?? 'badge-secondary' }}">{{$orderStatus}}</span></td>
                                     </tr>
                                     @empty
                                     @endforelse

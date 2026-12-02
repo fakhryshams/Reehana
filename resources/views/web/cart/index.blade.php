@@ -3,6 +3,211 @@
 @section('body_class', 'configMonogram')
 @section('content')
 <style>
+    @media screen and (min-width: 768px) and (max-width: 991px) {
+        .cart-item .monogram-information .border-panel, .cart-review .monogram-information .border-panel {
+            width: 100% !important;
+            box-sizing: border-box !important;
+            border-width: 1px !important;
+            border-style: solid !important;
+            border-color: rgb(215, 215, 215) !important;
+            border-image: none !important;
+            border-radius: 10px !important;
+            background: rgb(255, 255, 255) !important;
+            overflow: hidden !important;
+        }
+        .cart-item .monogram-information .border-panel>.h-flex, .cart-review .monogram-information .border-panel>.h-flex {
+            display: flex !important;
+            flex-direction: row !important;
+            flex-wrap: nowrap !important;
+            justify-content: space-between !important;
+            align-items: flex-start !important;
+            padding: 10px 4px !important;
+            width: 100% !important;
+            box-sizing: border-box !important;
+        }
+        .cart-item .monogram-information>.h-flex, .cart-review .monogram-information>.h-flex {
+            display: flex !important;
+            flex-direction: row !important;
+            justify-content: flex-start !important;
+            align-items: flex-start !important;
+            width: 100% !important;
+            margin-bottom: 8px !important;
+            padding: 0 !important;
+            flex-wrap: nowrap !important;
+        }
+        .cart-item.main-info .prod-details .h-flex:first-child {
+            max-width: 100%;
+            -ms-flex-wrap: nowrap;
+            flex-wrap: nowrap !important;
+            flex-direction: row !important;
+            width: auto !important;
+        }
+    }
+    @media screen and (max-width: 991px) {
+        .cart-item.main-info.gift-wrap-item {
+            padding: 15px !important;
+            margin-bottom: 20px !important;
+        }
+        .cart-item.main-info.gift-wrap-item > .v-flex {
+            padding: 0 !important;
+            width: 100% !important;
+        }
+        .cart-item.main-info.gift-wrap-item .gift-wrap-item-container {
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            width: 100% !important;
+        }
+        .cart-item.main-info.gift-wrap-item .prod-image {
+            max-width: 70px !important;
+            min-width: 70px !important;
+            width: 70px !important;
+            margin-right: 15px !important;
+            flex: 0 0 70px !important;
+        }
+        .cart-item.main-info.gift-wrap-item .prod-image a {
+            width: 70px !important;
+            height: 70px !important;
+            max-width: 70px !important;
+            min-width: 70px !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
+        .cart-item.main-info.gift-wrap-item .prod-image img {
+            max-width: 100% !important;
+            max-height: 100% !important;
+            width: auto !important;
+            height: auto !important;
+            object-fit: contain !important;
+        }
+        .cart-item.main-info.gift-wrap-item .options.v-flex {
+            flex: 1 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: center !important;
+            align-items: flex-start !important;
+            min-width: 0 !important;
+        }
+        .cart-item.main-info.gift-wrap-item .options .h-flex {
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            flex-wrap: wrap !important;
+            gap: 6px !important;
+            margin-bottom: 5px !important;
+        }
+        .cart-item.main-info.gift-wrap-item .checkbox {
+            margin: 0 !important;
+            min-width: 0 !important;
+            display: inline-flex !important;
+            align-items: center !important;
+        }
+        .cart-item.main-info.gift-wrap-item .checkbox label {
+            font-size: 13px !important;
+            white-space: normal !important;
+            margin-bottom: 0 !important;
+            line-height: 1.3 !important;
+            padding-left: 24px !important;
+        }
+        .cart-item.main-info.gift-wrap-item .prod-price {
+            font-size: 14px !important;
+            margin-top: 2px !important;
+            display: block !important;
+            font-weight: 600 !important;
+            color: #000 !important;
+        }
+        .cart-item.main-info.gift-wrap-item .prod-details {
+            margin: 15px 0 0 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+        }
+        .cart-item.main-info.gift-wrap-item .gift-wrap-information {
+            width: 100% !important;
+            padding: 12px !important;
+            box-sizing: border-box !important;
+            border: 1px solid #d7d7d7 !important;
+            border-radius: 8px !important;
+        }
+        .cart-item.main-info.gift-wrap-item .gift-wrap-information .form-item {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: stretch !important;
+            width: 100% !important;
+            margin-bottom: 10px !important;
+        }
+        .cart-item.main-info.gift-wrap-item .gift-wrap-information .form-item:last-child {
+            margin-bottom: 0 !important;
+        }
+        .cart-item.main-info.gift-wrap-item .gift-wrap-information .form-item label {
+            max-width: 100% !important;
+            width: 100% !important;
+            margin-bottom: 4px !important;
+            font-size: 12px !important;
+            color: #333 !important;
+        }
+        .cart-item.main-info.gift-wrap-item .gift-wrap-information .form-item input,
+        .cart-item.main-info.gift-wrap-item .gift-wrap-information .form-item textarea {
+            width: 100% !important;
+            box-sizing: border-box !important;
+            border: 1px solid #d7d7d7 !important;
+            border-radius: 4px !important;
+        }
+    }
+
+    @media screen and (min-width: 992px) and (max-width: 1092px) {
+        .cart-item .monogram-information > .h-flex:first-child {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: flex-start !important;
+        }
+
+        .cart-item .monogram-information > .h-flex:first-child > .h-flex:first-child {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: flex-start !important;
+            flex: 1 1 auto !important;
+            min-width: 0 !important;
+        }
+
+        .cart-item .monogram-information > .h-flex:first-child > .h-flex:first-child label {
+            margin: 0 !important;
+            white-space: nowrap !important;
+        }
+
+        .cart-item .monogram-information > .h-flex:first-child > .h-flex:first-child .monogram-price {
+            margin: 2px 0 0 0 !important;
+            white-space: nowrap !important;
+        }
+
+        .cart-item .monogram-information > .h-flex:first-child > .link-button.edit_monogram2,
+        .cart-item .monogram-information > .h-flex:first-child > .link-button.removeMonogram2 {
+            align-self: flex-start !important;
+            margin-top: 0 !important;
+            margin-left: 10px !important;
+            white-space: nowrap !important;
+            flex-shrink: 0 !important;
+        }
+
+        .cart-item .monogram-information .border-panel > .h-flex {
+            padding: 10px 5px !important;
+        }
+
+        .cart-item .monogram-information .border-panel .monogram-options {
+            margin: 0 4px !important;
+        }
+
+        .cart-item .monogram-information .border-panel span.color-plate {
+            min-width: 22px !important;
+            min-height: 22px !important;
+            margin-right: 5px !important;
+        }
+
+        .cart-item .monogram-information .border-panel .h-flex .info img {
+            max-width: 35px !important;
+        }
+    }
+
     .main-info .product-actions a {
         width: auto;
         margin: 0 15px 0 0;
@@ -495,7 +700,35 @@
             width: 100% !important;
             padding: 0 !important;
             margin: 0 !important;
-            gap: 0 !important;
+            /* gap: 0 !important; */
+        }
+
+        /* Cart Summary Dropdown Buttons on Mobile / Tablet */
+        .cart-bag .actions,
+        .cart-bag .actions.h-flex {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: stretch !important;
+            justify-content: center !important;
+            gap: 10px !important;
+            padding-top: 15px !important;
+            margin-top: 5px !important;
+            width: 100% !important;
+        }
+
+        .cart-bag .actions .btn {
+            width: 100% !important;
+            margin: 0 0 10px 0 !important;
+            display: block !important;
+            text-align: center !important;
+            padding: 10px 15px !important;
+            height: auto !important;
+            box-sizing: border-box !important;
+            font-size: 13px !important;
+        }
+
+        .cart-bag .actions .btn:last-child {
+            margin-bottom: 0 !important;
         }
 
         .cart-items-summary {
@@ -699,40 +932,109 @@
             word-break: normal !important;
             overflow-wrap: break-word !important;
         }
+                .cart-item.main-info .product-options .form-item.qty-item,
+        .cart-item.main-info .product-options .form-item:has(.counter) {
+            min-width: 105px !important;
+            width: 105px !important;
+            max-width: 105px !important;
+            flex: 0 0 105px !important;
+        }
 
         .cart-item.main-info .product-options .counter {
-            height: 38px !important;
-            width: auto !important;
-            max-width: 130px !important;
+            height: 36px !important;
+            width: 105px !important;
+            min-width: 105px !important;
+            max-width: 105px !important;
+            flex: 0 0 105px !important;
             margin: 0 !important;
+            display: block !important;
         }
 
         .cart-item.main-info .product-options .counter .h-flex {
-            height: 38px !important;
-            border: 1px solid #ddd !important;
+            height: 36px !important;
+            width: 105px !important;
+            min-width: 105px !important;
+            max-width: 105px !important;
+            flex: 0 0 105px !important;
+            border: 1px solid #d7d7d7 !important;
             border-radius: 6px !important;
             background: #fff !important;
             display: flex !important;
+            flex-direction: row !important;
+            flex-wrap: nowrap !important;
             align-items: stretch !important;
-            width: 100% !important;
+            justify-content: center !important;
+            box-sizing: border-box !important;
+            overflow: hidden !important;
+            padding: 0 !important;
+            margin: 0 !important;
         }
 
-        .cart-item.main-info .product-options .counter button {
-            padding: 0 10px !important;
+        .cart-item.main-info .product-options .counter button,
+        .cart-item.main-info .product-options .counter .decrease,
+        .cart-item.main-info .product-options .counter .increase {
+            width: 32px !important;
+            min-width: 32px !important;
+            max-width: 32px !important;
+            flex: 0 0 32px !important;
             height: 100% !important;
+            padding: 0 !important;
+            margin: 0 !important;
             display: flex !important;
             align-items: center !important;
             justify-content: center !important;
+            -webkit-appearance: none !important;
+            -moz-appearance: none !important;
+            appearance: none !important;
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            outline: none !important;
+            cursor: pointer !important;
+            touch-action: manipulation !important;
+            box-sizing: border-box !important;
         }
 
-        .cart-item.main-info .product-options .counter input.qty_add {
-            width: 40px !important;
+        .cart-item.main-info .product-options .counter .decrease {
+            border-right: 1px solid #d7d7d7 !important;
+        }
+
+        .cart-item.main-info .product-options .counter .increase {
+            border-left: 1px solid #d7d7d7 !important;
+        }
+
+        .cart-item.main-info .product-options .counter button i,
+        .cart-item.main-info .product-options .counter .decrease i,
+        .cart-item.main-info .product-options .counter .increase i {
+            width: 14px !important;
+            height: 14px !important;
+            margin: 0 !important;
+            display: inline-block !important;
+            background: #000 !important;
+            flex-shrink: 0 !important;
+        }
+
+        .cart-item.main-info .product-options .counter input.qty_add,
+        .cart-item.main-info .product-options .counter input.prod-count {
+            width: 39px !important;
+            min-width: 30px !important;
+            max-width: 45px !important;
+            flex: 1 1 auto !important;
+            height: 100% !important;
+            line-height: 34px !important;
             text-align: center !important;
             font-size: 14px !important;
             font-weight: 600 !important;
+            color: #111111 !important;
             border: none !important;
             background: transparent !important;
             padding: 0 !important;
+            margin: 0 !important;
+            box-sizing: border-box !important;
+            border-radius: 0 !important;
+            -webkit-appearance: none !important;
+            -moz-appearance: none !important;
+            appearance: none !important;
         }
 
         .cart-item.main-info .product-options-description {
@@ -943,7 +1245,10 @@ $hasCheckoutError = session()->has('checkout_error');
 $hasRegularOrderItems = count($cart) > 0;
 $showDesktopEmptyCustomizedOrderToggle = isset(auth()->user()->user_type) && auth()->user()->user_type == "physical_store_user" && !$hasRegularOrderItems;
 
-
+$isPhysicalStoreUser = auth()->user() && (
+    auth()->user()->id == config('config.store_admin_id')
+    || auth()->user()->user_type == "physical_store_user"
+);
 
 if ($countryData) {
 
@@ -1010,7 +1315,6 @@ $modalDiscountAmount = min($modalDiscountAmount, $modalSubTotal);
 $modalTotalOrderValue = max(0, $modalSubTotal + $modalShipping - $modalDiscountAmount);
 $modalPendingAmount = max(0, $modalTotalOrderValue - $modalAdvancePaid);
 ?>
-@section('additional_css')
 <style>
     .cart .col-md-8,
     .cart-checkout .col-md-8,
@@ -1059,7 +1363,12 @@ $modalPendingAmount = max(0, $modalTotalOrderValue - $modalAdvancePaid);
 
     .saved-drafts-form-group {
         margin-top: 0 !important;
-        margin-bottom: 14px !important;
+        margin-bottom: 22px !important;
+    }
+
+    #customizedOrderModal .request-type-form-group {
+        margin-top: 6px !important;
+        margin-bottom: 22px !important;
     }
 
     .customized-draft-dropdown-label {
@@ -1124,7 +1433,6 @@ $modalPendingAmount = max(0, $modalTotalOrderValue - $modalAdvancePaid);
         }
     }
 </style>
-@endsection
 <section class="breadcrumbs">
     <div class="container">
         <span><a href="{{route('web.index')}}">{{__('web.home')}}</a></span>
@@ -1172,6 +1480,34 @@ $modalPendingAmount = max(0, $modalTotalOrderValue - $modalAdvancePaid);
                 <div class="cart-products">
                     <div class="cart-list">
                         <?php
+                        $calculatedShipping = $totalShipping;
+                        $initCartSubTotal = 0;
+                        foreach ($cart as $cartItem) {
+                            $pItem = Helper::getProductDetail($cartItem['product_id']);
+                            if (!$pItem) continue;
+                            $pReg = $pItem->product_regular_price;
+                            $pSale = $pItem->product_sale_price;
+                            if ($cartItem['size_id'] || $cartItem['color_id']) {
+                                $attr = $pItem->getProductAttributeProductPage($pItem->id, $cartItem['size_id'], $cartItem['color_id']);
+                                if ($attr) {
+                                    $pReg = $attr->product_regular_price;
+                                    $pSale = $attr->product_sale_price;
+                                }
+                            }
+                            $itemPrice = ($pItem->is_product_sale_price_null == 0) ? $pSale : $pReg;
+                            $initCartSubTotal += ($itemPrice * $cartItem['quantity']);
+                            if (!empty($cartItem['is_monogram'])) {
+                                $currencyRate = (float)($currency->value ?? 1);
+                                $mPrice = Helper::getMonogramPrice() * ($currencyRate > 0 ? $currencyRate : 1);
+                                if (!empty($cartItem['is_same'])) {
+                                    $initCartSubTotal += ($mPrice * $cartItem['quantity']);
+                                } else {
+                                    $mCount = \App\UserModel\Cart\MonogramShoppingCartDetail::where('shopping_cart_detail_id', $cartItem['id'])->count();
+                                    $initCartSubTotal += ($mPrice * $mCount);
+                                }
+                            }
+                        }
+                        $calculatedShipping = Helper::getShippingAmount($initCartSubTotal, $totalShipping, $address ?? null);
                         $total_weight = 0;
                         $i = 0;
                         ?>
@@ -1196,9 +1532,11 @@ $modalPendingAmount = max(0, $modalTotalOrderValue - $modalAdvancePaid);
 
                         $cartQuantity = $record['quantity'];
                         $product = Helper::getProductDetail($record['product_id']);
-                        if (!$product) {
-                            continue;
-                        }
+                        ?>
+                        @if(!$product)
+                            @continue
+                        @endif
+                        <?php
                         $has_monogram = Helper::isMonogranm($product->id);
 
 
@@ -1362,13 +1700,13 @@ $modalPendingAmount = max(0, $modalTotalOrderValue - $modalAdvancePaid);
                                             $lastkey = count($record['monogram']);
                                         }
                                         ?>
-                                        <div class="form-item">
+                                        <div class="form-item qty-item">
                                             <label>{{__('web.qty')}}</label>
                                             <div class="counter counter2" data-maximum="{{$max}}" data-show="{{$data_show}}">
                                                 <div class="h-flex">
-                                                    <button class="decrease decrease_cart" data-maximum="{{$max}}" data-id="{{$id}}" data-product="{{$record['product_id']}}"><i class="icon-minus"></i></button>
-                                                    <input type="text" name="quantity_{{$id}}" data-product="{{$record['product_id']}}" data-id="{{$id}}" class="qty_add prod-count quantity number-input quantity_{{$record['product_id']}}" value="{{$min}}">
-                                                    <button class="increase increase_cart " data-maximum="{{$max}}" data-id="{{$id}}" data-product="{{$record['product_id']}}"><i class="icon-plus"></i></button>
+                                                    <button class="decrease decrease_cart" data-maximum="{{$max}}" data-id="{{$id}}" data-product="{{$id}}"><i class="icon-minus"></i></button>
+                                                    <input type="text" name="quantity_{{$id}}" data-product="{{$id}}" data-id="{{$id}}" class="qty_add prod-count quantity number-input quantity_{{$id}}" value="{{$min}}">
+                                                    <button class="increase increase_cart " data-maximum="{{$max}}" data-id="{{$id}}" data-product="{{$id}}"><i class="icon-plus"></i></button>
                                                 </div>
                                                 <!--<span class="remains"></span>-->
                                                 <!-- <span class="remains show" data-show="10">(Only 5 left)</span> -->
@@ -1387,21 +1725,25 @@ $modalPendingAmount = max(0, $modalTotalOrderValue - $modalAdvancePaid);
                                         $colors = \App\Helpers\Helper::getMonogramColor($monogramVal['monogram_color_id']);
                                         $placement = \App\Helpers\Helper::getPlacement($monogramVal['placement']);
                                         $placement = \App\Helpers\Helper::getPlacement($monogramVal['placement']);
+                                        $currencyRate = (float)($currency->value ?? 1);
+                                        $convertedMonogramPrice = $monogramPrice * ($currencyRate > 0 ? $currencyRate : 1);
                                         if ($record['is_same'] == 1) {
-
-                                            $total = $total + ($monogramPrice * $min);
+                                            if ($loop->first) {
+                                                $total = $total + ($convertedMonogramPrice * $min);
+                                            }
                                         } else {
-                                            $total = $total + $monogramPrice;
+                                            $total = $total + $convertedMonogramPrice;
                                         }
+                                        $displayMonogramPrice = $monogramPrice;
                                         ?>
 
                                         <div class="monogram-information  monogram-information-{{$id}}  {{count($cartproduct['monogram']) > 0 ? 'show' : 'hide' }} " id="monogramSummary-{{$id}}">
                                             <div class="h-flex">
                                                 <div class="h-flex">
                                                     <label>Selected Monogram</label>
-                                                    <span class="monogram-price nowrap"> {{$monogramPrice >0  ? '(+'.Helper::formatNumber($monogramPrice * $currency->value).' '.$currencyCode.')' : ''}}</span>
+                                                    <span class="monogram-price nowrap"> {{$displayMonogramPrice > 0  ? '(+'.Helper::formatNumber($displayMonogramPrice * $currency->value).' '.$currencyCode.')' : ''}}</span>
                                                 </div>
-                                                <span class="link-button edit_monogram2" data-productId="{{$product->id}}" data-id="{{$id}}" data-colorexist="{{ $color_id ? 1 : 0}}" data-sizeexist="{{$sizeId ? 1 : 0}}" data-color="{{$color_id ? $color_id : 'c'}}" data-size="{{$sizeId ? $sizeId : 's'}}" data-monogram="{{$key}}">Edit</span>
+                                                <span class="link-button edit_monogram2" data-productId="{{$product->id}}" data-id="{{$id}}" data-cart-monogram-id="{{$monogramVal['id']}}" data-colorexist="{{ $color_id ? 1 : 0}}" data-sizeexist="{{$sizeId ? 1 : 0}}" data-color="{{$color_id ? $color_id : 'c'}}" data-size="{{$sizeId ? $sizeId : 's'}}" data-monogram="{{$key}}">Edit</span>
                                                 <span class="link-button removeMonogram2" data-productid="{{$product->id}}" data-id="{{$id}}" data-colorexist="{{ $color_id ? 1 : 0}}" data-sizeexist="{{$sizeId ? 1 : 0}}" data-colorId="{{$color_id ? $color_id : 'c'}}" data-sizeId="{{$sizeId ? $sizeId : 's'}}" data-monogram="{{ $monogramVal['id']}}">Remove</span>
                                             </div>
 
@@ -1469,10 +1811,20 @@ $modalPendingAmount = max(0, $modalTotalOrderValue - $modalAdvancePaid);
                                             </div>
                                         </div>
                                     </div>
-                                    @if(isset($record['shipping_cost']) && $record['shipping_cost'] > 0)
-                                    <div class="delivery-information">
+                                    @php
+                                        $isKwd = (strtoupper($currencyCode) === strtoupper(config('custom.currency_convert_default_country', 'KWD')));
+                                        // Use per-item weight-split shipping when available (support both item key and product_id)
+                                        $productShippingAmt = 0;
+                                        if (isset($productShipping[$id])) {
+                                            $productShippingAmt = (float) str_replace(',', '', (string) $productShipping[$id]);
+                                        } elseif (isset($productShipping[$record->product_id])) {
+                                            $productShippingAmt = (float) str_replace(',', '', (string) $productShipping[$record->product_id]);
+                                        }
+                                    @endphp
+                                    @if(!$isKwd && $productShippingAmt > 0)
+                                    <div class="delivery-information" style="{{ (isset($address) && $address && isset($address->pickupstore) && $address->pickupstore == 1) ? 'display: none;' : '' }}">
                                         <label>{{__('web.shipping_charges')}}</label>
-                                        <span>{{ Helper::formatNumber($record['shipping_cost']) }} {{$currencyCode}}</span>
+                                        <span class="product-shipping-charge" data-item-id="{{ $id }}" data-product-id="{{ $record->product_id }}">{{ Helper::formatNumber($productShippingAmt) }} {{$currencyCode}}</span>
                                     </div>
                                     @endif
                                 </div>
@@ -1673,14 +2025,24 @@ $modalPendingAmount = max(0, $modalTotalOrderValue - $modalAdvancePaid);
                     if (!empty($cust['block'])) {
                         $rightCustomerDetails[] = ['label' => __('web.apartment'), 'value' => $cust['block']];
                     }
-                    if (!empty($cust['floor'])) {
-                        $rightCustomerDetails[] = ['label' => __('web.floor'), 'value' => $cust['floor']];
+                    if (!empty($cust['street'])) {
+                        $rightCustomerDetails[] = ['label' => __('web.street'), 'value' => $cust['street']];
                     }
                     if (!empty($cust['house_number'])) {
                         $rightCustomerDetails[] = ['label' => __('web.house_number'), 'value' => $cust['house_number']];
                     }
+                    if (!empty($cust['floor'])) {
+                        $rightCustomerDetails[] = ['label' => __('web.floor'), 'value' => $cust['floor']];
+                    }
                     if (!empty($cust['city'])) {
                         $rightCustomerDetails2[] = ['label' => __('web.city'), 'value' => $cust['city']];
+                    }
+                    if (!empty($cust['state']) || !empty($cust['state_or_province_code'])) {
+                        $stateVal = !empty($cust['state']) ? $cust['state'] : $cust['state_or_province_code'];
+                        $rightCustomerDetails2[] = ['label' => __('web.state'), 'value' => $stateVal];
+                    }
+                    if (!empty($cust['pin_code'])) {
+                        $rightCustomerDetails2[] = ['label' => __('web.pin_code'), 'value' => $cust['pin_code']];
                     }
                     if (!empty($cust['country_id'])) {
                         $cn = App\AdminModel\AdminCountryDescription::where('country_id', $cust['country_id'])->first();
@@ -1692,7 +2054,7 @@ $modalPendingAmount = max(0, $modalTotalOrderValue - $modalAdvancePaid);
                         $rightCustomerDetails2[] = ['label' => __('web.address_detail'), 'value' => $cust['address_detail']];
                     }
                 ?>
-                @if(!empty($leftCustomerDetails) || !empty($rightCustomerDetails))
+                @if(!empty($leftCustomerDetails) || !empty($rightCustomerDetails) || !empty($rightCustomerDetails2) || !empty($bottomNote))
                 <div class="cart-details mb-4 customized-order-info-card">
                     <div class="customized-order-header-row">
                         <h4 style="margin: 0;">{{ __('web.customized_order_details') }}</h4>
@@ -1723,22 +2085,26 @@ $modalPendingAmount = max(0, $modalTotalOrderValue - $modalAdvancePaid);
                             </div>
                         </div>
                         @endif
-                        @if(!empty($rightCustomerDetails))
+                        @if(!empty($rightCustomerDetails) || !empty($rightCustomerDetails2))
                         <div class="customized-order-address-col">
                             <div class="customized-order-info-title">
                                 <span>{{__('web.address_details')}}:</span>
                             </div>
                             <div class="customized-order-address-subgrid">
+                                @if(!empty($rightCustomerDetails))
                                 <div class="customized-order-info-list">
                                     @foreach($rightCustomerDetails as $detail)
                                     <div class="customized-order-info-item"><strong>{{ $detail['label'] }}:</strong> <span>{{ $detail['value'] }}</span></div>
                                     @endforeach
                                 </div>
+                                @endif
+                                @if(!empty($rightCustomerDetails2))
                                 <div class="customized-order-info-list">
                                     @foreach($rightCustomerDetails2 as $detail)
                                     <div class="customized-order-info-item"><strong>{{ $detail['label'] }}:</strong> <span>{{ $detail['value'] }}</span></div>
                                     @endforeach
                                 </div>
+                                @endif
                             </div>
                         </div>
                         @endif
@@ -1834,7 +2200,7 @@ $modalPendingAmount = max(0, $modalTotalOrderValue - $modalAdvancePaid);
                                                     $data_show = $item['quantity'];
                                                 }
                                             ?>
-                                            <div class="form-item">
+                                            <div class="form-item qty-item">
                                                 <label>{{__('web.qty')}}</label>
                                                 <div class="counter counter2" data-maximum="{{$max}}" data-show="{{$data_show}}">
                                                     <div class="h-flex">
@@ -1868,14 +2234,19 @@ $modalPendingAmount = max(0, $modalTotalOrderValue - $modalAdvancePaid);
                              </div>
                         </div>
                         @endforeach
-                        <div class="cart-bottom-primary-actions d-flex justify-content-end align-items-center sm-hidden">
+                    </div>
+                </div>
+                @endif
+                @if($isPhysicalStoreUser && (count($cart)>0 || (!empty($customOrder) && !empty($customOrder['items']))))
+                    <div class="cart-bottom-primary-actions d-flex justify-content-end align-items-center sm-hidden">
+                        @if(!empty($customOrder) && !empty($customOrder['items']))
                             <div
                                 class="customized-preview-action w-50"
                                 id="customized_pdf_preview_action"
                                 style="{{ (!empty(session('customized_order_details.items')) || !empty(session('customized_order_details.temporary_order_id')) || !empty($customOrderDetails['items'])) ? '' : 'display:none;' }}"
                             >
                                 <a
-                                    href="{{ route('web.cart.customized_preview', ['source' => 'cart']) }}"
+                                    href="{{ route('web.cart.customized_preview_pdf', ['source' => 'cart']) }}"
                                     target="_blank"
                                     class="btn btn-secondary no-loader preview-pdf-button"
                                     style="height: 48px; display: flex; align-items: center; justify-content: center;"
@@ -1883,17 +2254,15 @@ $modalPendingAmount = max(0, $modalTotalOrderValue - $modalAdvancePaid);
                                     {{ __('web.preview_pdf') }}
                                 </a>
                             </div>
-                            
-                            <button
-                                class="btn btn-primary place_order2 continue-action-button w-50"
-                                {{ $hasCheckoutError ? 'disabled' : '' }}
-                                style="height: 48px;"
-                            >
-                                {{ __('web.place_order') }}
-                            </button>
-                        </div>
+                        @endif
+                        <button
+                            class="btn btn-primary place_order2 continue-action-button {{ (!empty(session('customized_order_details.items')) || !empty(session('customized_order_details.temporary_order_id')) || !empty($customOrderDetails['items'])) ? 'w-50' : 'w-100' }}"
+                            {{ $hasCheckoutError ? 'disabled' : '' }}
+                            style="height: 48px;"
+                        >
+                            {{ __('web.place_order') }}
+                        </button>
                     </div>
-                </div>
                 @endif
             </div>
             @if(count($cart)>0)
@@ -1978,10 +2347,13 @@ $modalPendingAmount = max(0, $modalTotalOrderValue - $modalAdvancePaid);
                 <div class="cart-details">
                     <h4>{{__('web.price_detail')}}</h4>
                     <div class="v-flex">
+                        @if(isset(auth()->user()->user_type) && auth()->user()->user_type == 'physical_store_user' && (!empty(session('customized_order_details.items')) || !empty($customOrderDetails['items'])))
                         <h6>{{__('web.regular_order')}}</h6>
+                        @endif
                         <?php
                             $regularSubTotal = $mainTotal;
-                            $regularShipping = $totalShipping;
+                            $regularShipping = $calculatedShipping;
+                            $shippingCharge = $calculatedShipping;
                             $regularDiscount = $discountApplied + $couponDiscountFinal;
                             $regularGiftWrap = ($setting['31']->setting_val == 1 && count($cart) > 0 && !empty($gift_wrap['is_gift']))
                                 ? (float) ($giftAmount * $currency->value)
@@ -2043,7 +2415,7 @@ $modalPendingAmount = max(0, $modalTotalOrderValue - $modalAdvancePaid);
                         @endif
                         @endif
 
-                        @if($hasCustomOrderDetails)
+                        @if(isset(auth()->user()->user_type) && auth()->user()->user_type == 'physical_store_user' && $hasCustomOrderDetails)
                         @if($hasRegularOrderDetails)
                         <div class="custom-order-summary-divider"></div>
                         @endif
@@ -2089,10 +2461,12 @@ $modalPendingAmount = max(0, $modalTotalOrderValue - $modalAdvancePaid);
                             <div class="item-price custom-advance">- {{ Helper::formatNumber($customAdvanceAmount) }} {{$currencyCode}}</div>
                         </div>
                         @endif
+                        @if((session('customized_order_details.type') != 'quotation'))
                             <div class="total">
                                 <div class="item">{{__('web.pending_amount')}}</div>
                                 <div class="item-price amount-payable custom-order-pending">{{ Helper::formatNumber($customPendingAmount) }} {{$currencyCode}}</div>
                             </div>
+                            @endif
                             @endif
 
                         @if($hasRegularOrderDetails || $hasCustomOrderDetails)
@@ -2105,7 +2479,7 @@ $modalPendingAmount = max(0, $modalTotalOrderValue - $modalAdvancePaid);
                         <div class="page-actions">
                             <button class="btn btn-primary place_order2 continue-action-button" {{ $hasCheckoutError ? 'disabled' : '' }}>{{__('web.place_order')}}</button>
                             <div class="customized-preview-action" id="customized_pdf_preview_action" style="{{ (!empty(session('customized_order_details.items')) || !empty(session('customized_order_details.temporary_order_id')) || !empty($customOrderDetails['items'])) ? '' : 'display:none;' }}">
-                                <a href="{{ route('web.cart.customized_preview', ['source' => 'cart']) }}" target="_blank" class="btn btn-secondary mt-3 no-loader preview-pdf-button" style="width: 100%;">{{ __('web.preview_pdf') }}</a>
+                                <a href="{{ route('web.cart.customized_preview_pdf', ['source' => 'cart']) }}" target="_blank" class="btn btn-secondary mt-3 no-loader preview-pdf-button" style="width: 100%;">{{ __('web.preview_pdf') }}</a>
                             </div>
                         </div>
                     </div>
@@ -2192,10 +2566,12 @@ $modalPendingAmount = max(0, $modalTotalOrderValue - $modalAdvancePaid);
                             <div class="item-price custom-advance">- {{ Helper::formatNumber($customAdvanceAmount) }} {{$currencyCode}}</div>
                         </div>
                         @endif
+                        @if((session('customized_order_details.type') != 'quotation'))
                         <div class="total">
                             <div class="item">{{__('web.pending_amount')}}</div>
                                 <div class="item-price amount-payable custom-order-pending">{{ Helper::formatNumber($customPendingAmount) }} {{$currencyCode}}</div>
                         </div>
+                        @endif
 
                         <div class="custom-order-summary-divider"></div>
                         <div class="total grandtotal" style="margin-top:10px;">
@@ -2214,7 +2590,7 @@ $modalPendingAmount = max(0, $modalTotalOrderValue - $modalAdvancePaid);
                                     {{ __('web.place_order') }}
                                 </button>
                                 <div class="customized-preview-action" id="customized_pdf_preview_action" style="{{ (!empty(session('customized_order_details.items')) || !empty(session('customized_order_details.temporary_order_id')) || !empty($customOrderDetails['items'])) ? '' : 'display:none;' }}">
-                                    <a href="{{ route('web.cart.customized_preview', ['source' => 'cart']) }}" target="_blank" class="btn btn-secondary mt-3 no-loader preview-pdf-button" style="width: 100%;">{{ __('web.preview_pdf') }}</a>
+                                    <a href="{{ route('web.cart.customized_preview_pdf', ['source' => 'cart']) }}" target="_blank" class="btn btn-secondary mt-3 no-loader preview-pdf-button" style="width: 100%;">{{ __('web.preview_pdf') }}</a>
                                 </div>
                             </div>
                         </div>
@@ -2229,7 +2605,7 @@ $modalPendingAmount = max(0, $modalTotalOrderValue - $modalAdvancePaid);
                     style="{{ (!empty(session('customized_order_details.items')) || !empty(session('customized_order_details.temporary_order_id')) || !empty($customOrderDetails['items'])) ? '' : 'display:none;' }}"
                 >
                     <a
-                        href="{{ route('web.cart.customized_preview', ['source' => 'cart']) }}"
+                        href="{{ route('web.cart.customized_preview_pdf', ['source' => 'cart']) }}"
                         target="_blank"
                         class="btn btn-secondary no-loader preview-pdf-button"
                     >
@@ -2281,7 +2657,7 @@ if (count($cart) == 0 && session()->has('customized_order_details')) {
                     <input type="hidden" name="temporary_order_id" id="temporary_order_id" value="">
                     
                     <!-- Saved Temporary Drafts Dropdown -->
-                    <div class="form-group form-item saved-drafts-form-group">
+                    <div class="form-group form-item saved-drafts-form-group" style="margin-top: 0 !important; margin-bottom: 24px !important;">
                         <label class="customized-draft-dropdown-label text-left" for="saved_draft_order_select">
                             {{ __('web.select_saved_draft_order') }}
                         </label>
@@ -2307,7 +2683,7 @@ if (count($cart) == 0 && session()->has('customized_order_details')) {
                     </div>
 
                     <!-- Request Type -->
-                    <div class="form-group">
+                    <div class="form-group request-type-form-group" style="margin-top: 10px !important; margin-bottom: 24px !important;">
                         <div class="form-item h-flex">
                             <div class="radio w-50">
                                 {{-- <input type="radio" id="req_type_po" name="custom_req_type" value="purchase_order" {{ (!session('customized_order_details') || session('customized_order_details.type') == 'purchase_order') ? 'checked' : '' }}> --}}
@@ -2354,10 +2730,12 @@ if (count($cart) == 0 && session()->has('customized_order_details')) {
                                 ?>
                                 @foreach($country as $c)
                                 <?php $cDesc = $c->getCountryDescription($language->id);
+                                $cNameLower = strtolower($cDesc->country_name ?? '');
+                                $cCode = $c->country_code ?: ($c->is_default == 1 || $c->id == 2 || $cNameLower == 'kuwait' ? 'KW' : '');
                                 /* $sel = (isset($existingCust['customer']['country_id']) && $existingCust['customer']['country_id'] == $c->id) ? 'selected' : ''; */
                                 $sel = '';
                                 ?>
-                                <option value="{{$c->id}}" {{$sel}}>{{ $cDesc ? $cDesc->country_name : $c->currency_code }}</option>
+                                <option value="{{$c->id}}" data-code="{{$cCode}}" data-country-name="{{$cNameLower}}" {{$sel}}>{{ $cDesc ? $cDesc->country_name : $c->currency_code }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -2375,6 +2753,12 @@ if (count($cart) == 0 && session()->has('customized_order_details')) {
                             {{-- <input type="hidden" id="existing_custom_city_name" value="{{ isset($existingCust['customer']['city']) ? $existingCust['customer']['city'] : '' }}"> --}}
                             <input type="hidden" id="existing_custom_city_id" value="">
                             <input type="hidden" id="existing_custom_city_name" value="">
+                        </div>
+                        <div class="col-md-6 form-item cust_state_box" style="display:none;">
+                            <input type="text" name="cust_state" value="" class="form-control" placeholder="{{__('web.state')}}">
+                        </div>
+                        <div class="col-md-6 form-item cust_pin_code_box" style="display:none;">
+                            <input type="text" name="cust_pin_code" value="" class="form-control" placeholder="{{__('web.pin_code')}}">
                         </div>
                         <div class="col-md-6 form-item">
                             {{-- <input type="text" name="cust_block" value="{{ isset($existingCust['customer']['block']) ? $existingCust['customer']['block'] : '' }}" class="form-control" placeholder="{{__('web.block')}}" data-req-msg="{{__('web.error-req-block')}}"> --}}
@@ -2786,7 +3170,9 @@ if (count($cart) == 0 && session()->has('customized_order_details')) {
                 },
                 success: function (response) {
                     if (response.status && response.data) {
-                        $('input[name="cust_email"]').val(response.data.email || email);
+                        // Keep user-entered email if already provided, otherwise populate from fetched customer
+                        let currentEmailVal = $('input[name="cust_email"]').val().trim();
+                        $('input[name="cust_email"]').val(currentEmailVal || response.data.email || email || '');
                         $('input[name="cust_phone"]').val(response.data.phone || phone);
 
                         let addresses = response.data.addresses || [];
@@ -2832,6 +3218,12 @@ if (count($cart) == 0 && session()->has('customized_order_details')) {
                             $('#address_dropdown_wrapper').hide();
                             enableManualAddress();
                         }
+                    } else {
+                        // Customer not found — clear any stale address selection
+                        // so no old customer_address_id is accidentally submitted
+                        window.customerAddresses = [];
+                        $('#address_dropdown_wrapper').hide();
+                        enableManualAddress();
                     }
                     if (typeof callback === 'function') callback();
                 },
@@ -2886,6 +3278,8 @@ if (count($cart) == 0 && session()->has('customized_order_details')) {
             $('input[name="cust_street"]').val(addr?.street || '');
             $('input[name="cust_house_number"]').val(addr?.house_number || '');
             $('input[name="cust_floor"]').val(addr?.floor || '');
+            $('input[name="cust_state"]').val(addr?.state || addr?.state_or_province_code || '');
+            $('input[name="cust_pin_code"]').val(addr?.pin_code || '');
             $('input[name="cust_address_detail"]').val(addr?.address_detail || '');
             $('input[name="cust_address_url"]').val(addr?.address_url || '');
 
@@ -2914,6 +3308,8 @@ if (count($cart) == 0 && session()->has('customized_order_details')) {
             $('input[name="cust_street"]').val('');
             $('input[name="cust_house_number"]').val('');
             $('input[name="cust_floor"]').val('');
+            $('input[name="cust_state"]').val('');
+            $('input[name="cust_pin_code"]').val('');
             $('input[name="cust_city"]').val('');
             $('input[name="cust_address_detail"]').val('');
             $('input[name="cust_address_url"]').val('');
@@ -2932,10 +3328,67 @@ if (count($cart) == 0 && session()->has('customized_order_details')) {
             $('#existing_custom_city_name').val('');
         }
 
+        function isCustomizedCountryKuwait(countryId) {
+            var $opt = $('select[name="cust_country_id"]').find('option:selected');
+            var code = ($opt.data('code') || '').toString().toUpperCase();
+            var countryName = ($opt.data('country-name') || $opt.text() || '').toString().toLowerCase();
+            return (countryId == 2 || code === 'KW' || code === 'KUWAIT' || countryName.indexOf('kuwait') !== -1);
+        }
+
+        function isCustomizedCountryStateRequired(countryId) {
+            var $opt = $('select[name="cust_country_id"]').find('option:selected');
+            var code = ($opt.data('code') || '').toString().toUpperCase();
+            var stateStrictCountries = ['US', 'CA', 'MX', 'BR', 'AU'];
+            return stateStrictCountries.indexOf(code) !== -1;
+        }
+
+        function toggleCustomizedCountryFields(countryId) {
+            var hasCountry = !!countryId;
+            var isKw = isCustomizedCountryKuwait(countryId);
+            var reqState = isCustomizedCountryStateRequired(countryId);
+
+            var $stateBox = $('.cust_state_box');
+            var $stateInput = $('input[name="cust_state"]');
+            var $pinBox = $('.cust_pin_code_box');
+            var $pinInput = $('input[name="cust_pin_code"]');
+            var $blockInput = $('input[name="cust_block"]');
+
+            if (!hasCountry) {
+                $stateBox.hide();
+                $stateInput.val('');
+                $pinBox.hide();
+                $pinInput.val('');
+                $blockInput.attr('placeholder', "{{__('web.block')}}");
+                return;
+            }
+
+            if (isKw) {
+                $stateBox.hide();
+                $stateInput.val('');
+                $pinBox.hide();
+                $pinInput.val('');
+                $blockInput.attr('placeholder', "{{__('web.block')}}");
+            } else {
+                $pinBox.show();
+                $pinInput.attr('placeholder', "{{__('web.pin_code')}}");
+
+                $stateBox.show();
+                if (reqState) {
+                    $stateInput.attr('placeholder', "{{__('web.state')}} (e.g. NY, CA)");
+                } else {
+                    $stateInput.attr('placeholder', "{{__('web.state')}}");
+                }
+
+                $blockInput.attr('placeholder', "{{__('web.block')}}");
+            }
+        }
+
         // Helper to fetch city list for customized modal and optionally select a city by id
         function getCustomCity(countryId, cityId) {
              if (isResettingAddress) return; // 🚫 STOP auto city fill during reset
             if (!countryId) return;
+            var isKw = isCustomizedCountryKuwait(countryId);
+
             $.ajax({
                 url: "{{route('web.user.get_city')}}",
                 method: "POST",
@@ -2955,7 +3408,7 @@ if (count($cart) == 0 && session()->has('customized_order_details')) {
                     // Create temp select to inspect options
                     var tmp = $('<select>').html(data);
                     var opts = tmp.find('option');
-                    if (opts.length > 1) {
+                    if (opts.length > 1 && isKw) {
                         // Show select and hide text input
                         $('.cust_city_list').show();
                         $('.cust_city_text').hide();
@@ -3018,9 +3471,18 @@ if (count($cart) == 0 && session()->has('customized_order_details')) {
                         // trigger change so any listeners update
                         $('.cust_city_id').trigger('change');
                     } else {
-                        // No city list available: show text input
+                        // No city list available or international country: show text input
                         $('.cust_city_list').hide();
                         $('.cust_city_text').show();
+                        $('.cust_city_id').val('');
+                        if (isCustomizedCountryKuwait(countryId) === false) {
+                            // If switching to an international country and no explicit cityId was requested, clear cust_city
+                            if (!cityId) {
+                                $('input[name="cust_city"]').val('');
+                                $('#existing_custom_city_id').val('');
+                                $('#existing_custom_city_name').val('');
+                            }
+                        }
                     }
                 }
             });
@@ -3037,6 +3499,8 @@ if (count($cart) == 0 && session()->has('customized_order_details')) {
             $('input[name="cust_street"]').val('');
             $('input[name="cust_house_number"]').val('');
             $('input[name="cust_floor"]').val('');
+            $('input[name="cust_state"]').val('');
+            $('input[name="cust_pin_code"]').val('');
             $('input[name="cust_city"]').val('');
             $('input[name="cust_address_detail"]').val('');
             $('input[name="cust_address_url"]').val('');
@@ -3049,6 +3513,8 @@ if (count($cart) == 0 && session()->has('customized_order_details')) {
             // Hide dropdowns
             $('.cust_city_list').hide();
             $('.cust_city_text').show();
+            $('.cust_state_box').hide();
+            $('.cust_pin_code_box').hide();
 
             $('#address_dropdown_wrapper').hide();
 
@@ -3068,14 +3534,24 @@ if (count($cart) == 0 && session()->has('customized_order_details')) {
         // Bind country change to fetch cities
         $('select[name="cust_country_id"]').change(function() {
             var countryId = $(this).val();
+            // Clear previous city/area values and dropdowns when country changes
+            $('input[name="cust_city"]').val('');
+            $('.cust_city_id').html('<option value="">{{__("web.select_area")}}</option>').val('');
+            $('#existing_custom_city_id').val('');
+            $('#existing_custom_city_name').val('');
+
+            toggleCustomizedCountryFields(countryId);
             getCustomCity(countryId);
         });
         // When city select changes, copy its text into cust_city input so server always receives a city name
         $(document).on('change', '.cust_city_id', function() {
             if (isResettingAddress) return;
-            var txt = $(this).find('option:selected').text().trim();
-            if (txt) {
-                $('input[name="cust_city"]').val(txt);
+            var countryId = $('select[name="cust_country_id"]').val();
+            if (isCustomizedCountryKuwait(countryId)) {
+                var txt = $(this).find('option:selected').text().trim();
+                if (txt && $(this).val()) {
+                    $('input[name="cust_city"]').val(txt);
+                }
             }
         });
 
@@ -3183,13 +3659,17 @@ if (count($cart) == 0 && session()->has('customized_order_details')) {
                                     $('input[name="cust_street"]').val(cust.street || '');
                                     $('input[name="cust_house_number"]').val(cust.house_number || '');
                                     $('input[name="cust_floor"]').val(cust.floor || '');
+                                    $('input[name="cust_state"]').val(cust.state || cust.state_or_province_code || '');
+                                    $('input[name="cust_pin_code"]').val(cust.pin_code || '');
                                     $('input[name="cust_address_detail"]').val(cust.address_detail || '');
                                     $('input[name="cust_address_url"]').val(cust.address_url || '');
                                     if (cust.country_id) {
                                         $('select[name="cust_country_id"]').val(cust.country_id);
+                                        toggleCustomizedCountryFields(cust.country_id);
                                         getCustomCity(cust.country_id, cust.city_id);
                                     } else {
                                         $('select[name="cust_country_id"]').val('');
+                                        toggleCustomizedCountryFields('');
                                     }
                                     if (cust.city) {
                                         $('input[name="cust_city"]').val(cust.city);
@@ -3206,10 +3686,13 @@ if (count($cart) == 0 && session()->has('customized_order_details')) {
                             $('input[name="cust_street"]').val(cust.street || '');
                             $('input[name="cust_house_number"]').val(cust.house_number || '');
                             $('input[name="cust_floor"]').val(cust.floor || '');
+                            $('input[name="cust_state"]').val(cust.state || cust.state_or_province_code || '');
+                            $('input[name="cust_pin_code"]').val(cust.pin_code || '');
                             $('input[name="cust_address_detail"]').val(cust.address_detail || '');
                             $('input[name="cust_address_url"]').val(cust.address_url || '');
                             if (cust.country_id) {
                                 $('select[name="cust_country_id"]').val(cust.country_id);
+                                toggleCustomizedCountryFields(cust.country_id);
                                 getCustomCity(cust.country_id, cust.city_id);
                             }
                             if (cust.city) {
@@ -3306,7 +3789,7 @@ if (count($cart) == 0 && session()->has('customized_order_details')) {
                         // Financials
                         $('input[name="custom_shipping"]').val(parseFloat(draft.shipping || 0).toFixed(3));
                         $('select[name="custom_discount_type"]').val(draft.discount_type || '');
-                        var discountVal = parseFloat(draft.discount_val || 0);
+                        var discountVal = draft.discount_type === 'percentage' ? parseFloat(draft?.calculation?.discount_value || 0) : parseFloat(draft?.calculation?.discount_amount || 0);
                         $('input[name="custom_discount_val"]').val(draft.discount_type === 'percentage' ? String(discountVal) : discountVal.toFixed(3));
                         var advanceVal = parseFloat((draft.payment && draft.payment.advance) || 0);
                         var $advanceInput = $('input[name="advance_payment"]');
@@ -4238,6 +4721,8 @@ if (count($cart) == 0 && session()->has('customized_order_details')) {
             $('input[name="cust_address_title"]').val('');
             $('input[name="cust_country_id"]').val('');
             $('input[name="cust_city"]').val('');
+            $('input[name="cust_state"]').val('');
+            $('input[name="cust_pin_code"]').val('');
             $('input[name="cust_block"]').val('');
             $('input[name="cust_street"]').val('');
             $('input[name="cust_house_number"]').val('');
@@ -4250,6 +4735,8 @@ if (count($cart) == 0 && session()->has('customized_order_details')) {
             $('.cust_city_id').empty().append('<option value="">{{ __('web.select_area') }}</option>').prop('selectedIndex', 0).val('').trigger('change');
             $('.cust_city_list').hide();
             $('.cust_city_text').show();
+            $('.cust_state_box').hide();
+            $('.cust_pin_code_box').hide();
             $('.cust_address_title_wrapper').removeClass('d-none');
             $('#address_dropdown_wrapper').hide();
             $('#existing_custom_city_id').val('');
@@ -4453,6 +4940,8 @@ if (count($cart) == 0 && session()->has('customized_order_details')) {
                 ['cust_country_id', customer.country_id || ''],
                 ['cust_city', customer.city || ''],
                 ['cust_city_id', customer.city_id || ''],
+                ['cust_state', customer.state || customer.state_or_province_code || ''],
+                ['cust_pin_code', customer.pin_code || ''],
                 ['cust_block', customer.block || ''],
                 ['cust_street', customer.street || ''],
                 ['cust_house_number', customer.house_number || ''],

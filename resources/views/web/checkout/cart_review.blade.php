@@ -3,6 +3,118 @@
 @section('body_class', 'menubg configMonogram')
 @section('content')
 <style>
+    @media screen and (max-width: 991px) {
+        .cart-item.main-info.gift-wrap-item {
+            padding: 15px !important;
+            margin-bottom: 20px !important;
+        }
+        .cart-item.main-info.gift-wrap-item > .v-flex {
+            padding: 0 !important;
+            width: 100% !important;
+        }
+        .cart-item.main-info.gift-wrap-item .gift-wrap-item-container {
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            width: 100% !important;
+        }
+        .cart-item.main-info.gift-wrap-item .prod-image {
+            max-width: 70px !important;
+            min-width: 70px !important;
+            width: 70px !important;
+            margin-right: 15px !important;
+            flex: 0 0 70px !important;
+        }
+        .cart-item.main-info.gift-wrap-item .prod-image a {
+            width: 70px !important;
+            height: 70px !important;
+            max-width: 70px !important;
+            min-width: 70px !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
+        .cart-item.main-info.gift-wrap-item .prod-image img {
+            max-width: 100% !important;
+            max-height: 100% !important;
+            width: auto !important;
+            height: auto !important;
+            object-fit: contain !important;
+        }
+        .cart-item.main-info.gift-wrap-item .options.v-flex {
+            flex: 1 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: center !important;
+            align-items: flex-start !important;
+            min-width: 0 !important;
+        }
+        .cart-item.main-info.gift-wrap-item .options .h-flex {
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            flex-wrap: wrap !important;
+            gap: 6px !important;
+            margin-bottom: 5px !important;
+        }
+        .cart-item.main-info.gift-wrap-item .checkbox {
+            margin: 0 !important;
+            min-width: 0 !important;
+            display: inline-flex !important;
+            align-items: center !important;
+        }
+        .cart-item.main-info.gift-wrap-item .checkbox label {
+            font-size: 13px !important;
+            white-space: normal !important;
+            margin-bottom: 0 !important;
+            line-height: 1.3 !important;
+            padding-left: 24px !important;
+        }
+        .cart-item.main-info.gift-wrap-item .prod-price {
+            font-size: 14px !important;
+            margin-top: 2px !important;
+            display: block !important;
+            font-weight: 600 !important;
+            color: #000 !important;
+        }
+        .cart-item.main-info.gift-wrap-item .prod-details {
+            margin: 15px 0 0 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+        }
+        .cart-item.main-info.gift-wrap-item .gift-wrap-information {
+            width: 100% !important;
+            padding: 12px !important;
+            box-sizing: border-box !important;
+            border: 1px solid #d7d7d7 !important;
+            border-radius: 8px !important;
+        }
+        .cart-item.main-info.gift-wrap-item .gift-wrap-information .form-item {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: stretch !important;
+            width: 100% !important;
+            margin-bottom: 10px !important;
+        }
+        .cart-item.main-info.gift-wrap-item .gift-wrap-information .form-item:last-child {
+            margin-bottom: 0 !important;
+        }
+        .cart-item.main-info.gift-wrap-item .gift-wrap-information .form-item label {
+            max-width: 100% !important;
+            width: 100% !important;
+            margin-bottom: 4px !important;
+            font-size: 12px !important;
+            color: #333 !important;
+        }
+        .cart-item.main-info.gift-wrap-item .gift-wrap-information .form-item input,
+        .cart-item.main-info.gift-wrap-item .gift-wrap-information .form-item textarea {
+            width: 100% !important;
+            box-sizing: border-box !important;
+            border: 1px solid #d7d7d7 !important;
+            border-radius: 4px !important;
+        }
+    }
+
     .main-info .product-actions a {
         width: auto;
         margin: 0 15px 0 0;
@@ -128,13 +240,37 @@
     }
 
     @media (max-width: 768px) {
+        /* Mobile: Hide first Buy Now (inside Payment Method box) so only the bottom Buy Now button is shown */
         .payment-gateway-buy-now {
-            padding: 15px 20px;
-            justify-content: center;
+            display: none !important;
         }
 
-        .payment-gateway-buy-now .btn {
-            width: 100%;
+        /* Cart Summary Dropdown Buttons on Mobile / Tablet */
+        .cart-bag .actions,
+        .cart-bag .actions.h-flex {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: stretch !important;
+            justify-content: center !important;
+            gap: 10px !important;
+            padding-top: 15px !important;
+            margin-top: 5px !important;
+            width: 100% !important;
+        }
+
+        .cart-bag .actions .btn {
+            width: 100% !important;
+            margin: 0 0 10px 0 !important;
+            display: block !important;
+            text-align: center !important;
+            padding: 10px 15px !important;
+            height: auto !important;
+            box-sizing: border-box !important;
+            font-size: 13px !important;
+        }
+
+        .cart-bag .actions .btn:last-child {
+            margin-bottom: 0 !important;
         }
 
         .payment-method-store-actions-row {
@@ -146,6 +282,403 @@
         .payment-method-store-actions-row .payment-store-action-wrapper > .payment-store-action-btn {
             width: 100%;
         }
+    }
+
+    @media screen and (min-width: 992px) and (max-width: 1092px) {
+        .cart-item .monogram-information > .h-flex:first-child {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: flex-start !important;
+        }
+
+        .cart-item .monogram-information > .h-flex:first-child > .h-flex:first-child {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: flex-start !important;
+            flex: 1 1 auto !important;
+            min-width: 0 !important;
+        }
+
+        .cart-item .monogram-information > .h-flex:first-child > .h-flex:first-child label {
+            margin: 0 !important;
+            white-space: nowrap !important;
+        }
+
+        .cart-item .monogram-information > .h-flex:first-child > .h-flex:first-child .monogram-price {
+            margin: 2px 0 0 0 !important;
+            white-space: nowrap !important;
+        }
+
+        .cart-item .monogram-information > .h-flex:first-child > .link-button.edit_monogram2,
+        .cart-item .monogram-information > .h-flex:first-child > .link-button.removeMonogram2 {
+            align-self: flex-start !important;
+            margin-top: 0 !important;
+            margin-left: 10px !important;
+            white-space: nowrap !important;
+            flex-shrink: 0 !important;
+        }
+
+        .cart-item .monogram-information .border-panel > .h-flex {
+            padding: 10px 5px !important;
+        }
+
+        .cart-item .monogram-information .border-panel .monogram-options {
+            margin: 0 4px !important;
+        }
+
+        .cart-item .monogram-information .border-panel span.color-plate {
+            min-width: 22px !important;
+            min-height: 22px !important;
+            margin-right: 5px !important;
+        }
+
+        .cart-item .monogram-information .border-panel .h-flex .info img {
+            max-width: 35px !important;
+        }
+    }
+
+    /* Product card options and Counter UI Fix (Mobile & iPhone) */
+    .cart-item.main-info .prod-details {
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .cart-item.main-info .product-options {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 12px 24px;
+        margin: 10px 0;
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .cart-item.main-info .product-options .form-item {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        min-width: 60px;
+        margin-right: 0;
+        flex: 0 0 auto;
+    }
+
+    .cart-item.main-info .product-options .form-item.barcode-cell {
+        min-width: 120px;
+    }
+
+    .cart-item.main-info .product-options .form-item label {
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #111;
+        margin-bottom: 4px;
+        white-space: nowrap;
+        letter-spacing: 0.5px;
+    }
+
+    .cart-item.main-info .product-options .form-item span {
+        font-size: 14px;
+        color: #333;
+        white-space: normal;
+        word-break: normal;
+        overflow-wrap: break-word;
+    }
+
+    @media (max-width: 991px) {
+        /* Product Card Mobile Layout */
+        .cart-item.main-info {
+            width: 100% !important;
+            margin-bottom: 20px !important;
+            border-radius: 8px !important;
+            padding: 0 !important;
+            background: #f0f0f0 !important;
+            border: 1px solid #e5e5e5 !important;
+            box-sizing: border-box !important;
+        }
+
+        .cart-item.main-info > .h-flex {
+            display: flex !important;
+            flex-direction: column !important;
+            width: 100% !important;
+            padding: 16px !important;
+            box-sizing: border-box !important;
+            margin: 0 !important;
+        }
+
+        .cart-item.main-info .prod-image {
+            width: 100% !important;
+            min-width: 0 !important;
+            margin: 0 0 12px 0 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: flex-start !important;
+        }
+
+        .cart-item.main-info .prod-image a,
+        .cart-item.main-info .custom-order-image-wrap {
+            width: 100% !important;
+            max-width: 110px !important;
+            height: 110px !important;
+            min-width: 0 !important;
+            margin: 0 0 10px 0 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            overflow: hidden !important;
+            border-radius: 6px !important;
+        }
+
+        .cart-item.main-info .prod-image img {
+            max-height: 110px !important;
+            max-width: 100% !important;
+            width: auto !important;
+            height: auto !important;
+            object-fit: contain !important;
+        }
+
+        .cart-item.main-info .prod-details {
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            flex: none !important;
+        }
+
+        .cart-item.main-info .v-flex.sm-visible {
+            display: flex !important;
+            flex-direction: row !important;
+            justify-content: space-between !important;
+            align-items: baseline !important;
+            flex-wrap: wrap !important;
+            gap: 8px !important;
+            margin-bottom: 12px !important;
+            width: 100% !important;
+        }
+
+        .cart-item.main-info .v-flex.sm-visible .prod-name h3 {
+            font-size: 16px !important;
+            font-weight: 700 !important;
+            margin: 0 !important;
+            color: #111 !important;
+        }
+
+        .cart-item.main-info .v-flex.sm-visible .prod-price {
+            font-size: 16px !important;
+            font-weight: 700 !important;
+            color: #111 !important;
+            white-space: nowrap !important;
+        }
+
+        .cart-item.main-info .product-options {
+            display: flex !important;
+            flex-direction: row !important;
+            flex-wrap: wrap !important;
+            align-items: flex-start !important;
+            gap: 12px 20px !important;
+            margin: 10px 0 !important;
+            width: 100% !important;
+        }
+
+        .cart-item.main-info .product-options .form-item {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: flex-start !important;
+            min-width: 65px !important;
+            max-width: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            flex: 0 0 auto !important;
+        }
+
+        .cart-item.main-info .product-options .form-item label {
+            font-size: 12px !important;
+            font-weight: 700 !important;
+            text-transform: uppercase !important;
+            color: #111 !important;
+            margin-bottom: 4px !important;
+            white-space: nowrap !important;
+            letter-spacing: 0.5px !important;
+        }
+
+        .cart-item.main-info .product-options .form-item span {
+            font-size: 14px !important;
+            color: #333 !important;
+            white-space: normal !important;
+            word-break: normal !important;
+            overflow-wrap: break-word !important;
+        }
+                .cart-item.main-info .product-options .form-item.qty-item,
+        .cart-item.main-info .product-options .form-item:has(.counter) {
+            min-width: 105px !important;
+            width: 105px !important;
+            max-width: 105px !important;
+            flex: 0 0 105px !important;
+        }
+
+        .cart-item.main-info .product-options .counter {
+            height: 36px !important;
+            width: 105px !important;
+            min-width: 105px !important;
+            max-width: 105px !important;
+            flex: 0 0 105px !important;
+            margin: 0 !important;
+            display: block !important;
+        }
+
+        .cart-item.main-info .product-options .counter .h-flex {
+            height: 36px !important;
+            width: 105px !important;
+            min-width: 105px !important;
+            max-width: 105px !important;
+            flex: 0 0 105px !important;
+            border: 1px solid #d7d7d7 !important;
+            border-radius: 6px !important;
+            background: #fff !important;
+            display: flex !important;
+            flex-direction: row !important;
+            flex-wrap: nowrap !important;
+            align-items: stretch !important;
+            justify-content: center !important;
+            box-sizing: border-box !important;
+            overflow: hidden !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+
+        .cart-item.main-info .product-options .counter button,
+        .cart-item.main-info .product-options .counter .decrease,
+        .cart-item.main-info .product-options .counter .increase {
+            width: 32px !important;
+            min-width: 32px !important;
+            max-width: 32px !important;
+            flex: 0 0 32px !important;
+            height: 100% !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            -webkit-appearance: none !important;
+            -moz-appearance: none !important;
+            appearance: none !important;
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            outline: none !important;
+            cursor: pointer !important;
+            touch-action: manipulation !important;
+            box-sizing: border-box !important;
+        }
+
+        .cart-item.main-info .product-options .counter .decrease {
+            border-right: 1px solid #d7d7d7 !important;
+        }
+
+        .cart-item.main-info .product-options .counter .increase {
+            border-left: 1px solid #d7d7d7 !important;
+        }
+
+        .cart-item.main-info .product-options .counter button i,
+        .cart-item.main-info .product-options .counter .decrease i,
+        .cart-item.main-info .product-options .counter .increase i {
+            width: 14px !important;
+            height: 14px !important;
+            margin: 0 !important;
+            display: inline-block !important;
+            background: #000 !important;
+            flex-shrink: 0 !important;
+        }
+
+        .cart-item.main-info .product-options .counter input.qty_add,
+        .cart-item.main-info .product-options .counter input.prod-count {
+            width: 39px !important;
+            min-width: 30px !important;
+            max-width: 45px !important;
+            flex: 1 1 auto !important;
+            height: 100% !important;
+            line-height: 34px !important;
+            text-align: center !important;
+            font-size: 14px !important;
+            font-weight: 600 !important;
+            color: #111111 !important;
+            border: none !important;
+            background: transparent !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            box-sizing: border-box !important;
+            border-radius: 0 !important;
+            -webkit-appearance: none !important;
+            -moz-appearance: none !important;
+            appearance: none !important;
+        }
+
+        .cart-item.main-info .product-actions.sm-visible {
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            gap: 10px !important;
+            margin-top: 14px !important;
+            width: 100% !important;
+            padding: 0 !important;
+        }
+
+        .cart-item.main-info .product-actions.sm-visible .btn {
+            height: 38px !important;
+            padding: 6px 14px !important;
+            font-size: 13px !important;
+            font-weight: 500 !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            border-radius: 4px !important;
+            margin: 0 !important;
+        }
+
+        .cart-item.main-info .product-options-description {
+            width: 100% !important;
+            margin-top: 10px !important;
+        }
+
+        .cart-item.main-info .product-options-description .form-item {
+            width: 100% !important;
+            max-width: 100% !important;
+        }
+
+        .cart-item.main-info .product-options-description span {
+            display: block !important;
+            font-size: 13px !important;
+            line-height: 1.45 !important;
+            color: #444 !important;
+            word-break: break-word !important;
+        }
+    }
+
+    .cart-item.main-info .product-options.product-options-description {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        margin-top: 10px;
+        margin-bottom: 10px;
+    }
+
+    .cart-item.main-info .product-options.product-options-description .form-item {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    .cart-item.main-info .product-options.product-options-description span {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        font-size: 13px;
+        line-height: 1.5;
+        color: #444;
+        white-space: normal;
+        word-break: normal;
+        overflow-wrap: break-word;
     }
 </style>
 <?php
@@ -166,19 +699,21 @@ $appliedCoupon = session('couponCode');
 $hasCheckoutError = session()->has('checkout_error');
 
 if ($user && session('default_address')) {
-    $address =  Helper::getPickupStoreAddress();
+    // Use the controller-resolved address when available (already validated),
+    // otherwise fall back to getPickupStoreAddress().
+    $address = isset($useraddress) && $useraddress ? $useraddress : Helper::getPickupStoreAddress();
 
     if ($address) {
         $countryData = $address->getcountry();
     }
 
-
-
-    $city = $address ? $address->city : '';
-    if (!$city && $address->city_id) {
+    $city = $address ? ($address->city ?? '') : '';
+    if ($address && !$city && $address->city_id) {
         $city = $address->getUserCity($language->id) ? $address->getUserCity($language->id)->city_name : '';
     }
-    $address->city = $city;
+    if ($address) {
+        $address->city = $city;
+    }
 } else {
     $appliedCoupon = [];
 }
@@ -297,10 +832,11 @@ $isPhysicalStoreUser = auth()->user() && (
                                 $cartQuantity = $record['quantity'];
 
                                 $product = Helper::getProductDetail($record['product_id']);
-
-                                if (!$product) {
-                                    continue;
-                                }
+                                ?>
+                                @if(!$product)
+                                    @continue
+                                @endif
+                                <?php
                                 $has_monogram = Helper::isMonogranm($product->id);
                                 $productimage = $product->getDefaultImage();
                                 $productDetail = $product->getProductDescription($language->id);
@@ -505,13 +1041,13 @@ $isPhysicalStoreUser = auth()->user() && (
                                                     $data_show = $productQuantity;
                                                 }
                                                 ?>
-                                                <div class="form-item">
+                                                <div class="form-item qty-item">
                                                     <label>{{__('web.qty')}}</label>
                                                     <div class="counter counter2" data-maximum="{{$max}}" data-show="{{$data_show}}">
                                                         <div class="h-flex">
-                                                            <button type="button" class="decrease decrease_cart" data-maximum="{{$max}}" data-id="{{$id}}" data-product="{{$record['product_id']}}"><i class="icon-minus"></i></button>
-                                                            <input type="text" name="quantity_{{$id}}" data-product="{{$record['product_id']}}" data-id="{{$id}}" class="qty_add prod-count quantity number-input quantity_{{$record['product_id']}}" value="{{$min}}">
-                                                            <button type="button" class="increase increase_cart " data-maximum="{{$max}}" data-id="{{$id}}" data-product="{{$record['product_id']}}"><i class="icon-plus"></i></button>
+                                                            <button type="button" class="decrease decrease_cart" data-maximum="{{$max}}" data-id="{{$id}}" data-product="{{$id}}"><i class="icon-minus"></i></button>
+                                                            <input type="text" name="quantity_{{$id}}" data-product="{{$id}}" data-id="{{$id}}" class="qty_add prod-count quantity number-input quantity_{{$id}}" value="{{$min}}">
+                                                            <button type="button" class="increase increase_cart " data-maximum="{{$max}}" data-id="{{$id}}" data-product="{{$id}}"><i class="icon-plus"></i></button>
                                                         </div>
                                                         <!--<span class="remains"></span>-->
                                                         <!-- <span class="remains show" data-show="10">(Only 5 left)</span> -->
@@ -530,12 +1066,15 @@ $isPhysicalStoreUser = auth()->user() && (
                                                 $colors = \App\Helpers\Helper::getMonogramColor($monogramVal['monogram_color_id']);
                                                 $placement = \App\Helpers\Helper::getPlacement($monogramVal['placement']);
                                                 $placement = \App\Helpers\Helper::getPlacement($monogramVal['placement']);
+                                                $currencyRate = (float)($currency->value ?? 1);
+                                                $convertedMonogramPrice = $monogramPrice * ($currencyRate > 0 ? $currencyRate : 1);
                                                 if ($record['is_same'] == 1) {
 
-                                                    $total = $total + ($monogramPrice * $min);
+                                                    $total = $total + ($convertedMonogramPrice * $min);
                                                 } else {
-                                                    $total = $total + $monogramPrice;
+                                                    $total = $total + $convertedMonogramPrice;
                                                 }
+                                                $displayMonogramPrice = $monogramPrice;
                                                 //                                        
                                                 ?>
 
@@ -543,9 +1082,9 @@ $isPhysicalStoreUser = auth()->user() && (
                                                     <div class="h-flex">
                                                         <div class="h-flex">
                                                             <label>Selected Monogram</label>
-                                                            <span class="monogram-price nowrap"> {{$monogramPrice >0  ? '(+'.Helper::formatNumber($monogramPrice * $currency->value).' '.$currencyCode.')' : ''}}</span>
+                                                            <span class="monogram-price nowrap"> {{$displayMonogramPrice > 0  ? '(+'.Helper::formatNumber($displayMonogramPrice * $currency->value).' '.$currencyCode.')' : ''}}</span>
                                                         </div>
-                                                        <span class="link-button edit_monogram2" data-productId="{{$product->id}}" data-id="{{$id}}" data-colorexist="{{ $color_id ? 1 : 0}}" data-sizeexist="{{$sizeId ? 1 : 0}}" data-color="{{$color_id ? $color_id : 'c'}}" data-size="{{$sizeId ? $sizeId : 's'}}" data-monogram="{{$key}}">Edit</span>
+                                                        <span class="link-button edit_monogram2" data-productId="{{$product->id}}" data-id="{{$id}}" data-cart-monogram-id="{{$monogramVal['id']}}" data-colorexist="{{ $color_id ? 1 : 0}}" data-sizeexist="{{$sizeId ? 1 : 0}}" data-color="{{$color_id ? $color_id : 'c'}}" data-size="{{$sizeId ? $sizeId : 's'}}" data-monogram="{{$key}}">Edit</span>
                                                         <span class="link-button removeMonogram2" data-productid="{{$product->id}}" data-id="{{$id}}" data-colorexist="{{ $color_id ? 1 : 0}}" data-sizeexist="{{$sizeId ? 1 : 0}}" data-colorId="{{$color_id ? $color_id : 'c'}}" data-sizeId="{{$sizeId ? $sizeId : 's'}}" data-monogram="{{$user ? $monogramVal['id'] : $key}}">Remove</span>
                                                     </div>
 
@@ -614,10 +1153,19 @@ $isPhysicalStoreUser = auth()->user() && (
                                                     </div>
                                                 </div>
                                             </div>
-                                                @if(isset($record['shipping_cost']) && $record['shipping_cost'] > 0)
-                                                <div class="delivery-information">
+                                                @php
+                                                    $isKwd = (strtoupper($currencyCode) === strtoupper(config('custom.currency_convert_default_country', 'KWD')));
+                                                    $productShippingAmt = 0;
+                                                    if (isset($productShipping[$id])) {
+                                                        $productShippingAmt = (float) str_replace(',', '', (string) $productShipping[$id]);
+                                                    } elseif (isset($productShipping[$record->product_id])) {
+                                                        $productShippingAmt = (float) str_replace(',', '', (string) $productShipping[$record->product_id]);
+                                                    }
+                                                @endphp
+                                                @if(!$isKwd && $productShippingAmt > 0)
+                                                <div class="delivery-information" style="{{ (isset($useraddress) && $useraddress && isset($useraddress->pickupstore) && $useraddress->pickupstore == 1) ? 'display: none;' : '' }}">
                                                     <label>{{__('web.shipping_charges')}}</label>
-                                                    <span>{{ Helper::formatNumber($record['shipping_cost']) }} {{$currencyCode}}</span>
+                                                    <span class="product-shipping-charge" data-item-id="{{ $id }}" data-product-id="{{ $record->product_id }}">{{ Helper::formatNumber($productShippingAmt) }} {{$currencyCode}}</span>
                                                 </div>
                                                 @endif
                                         </div>
@@ -916,14 +1464,24 @@ $isPhysicalStoreUser = auth()->user() && (
                         if (!empty($cust['block'])) {
                             $rightCustomerDetails[] = ['label' => __('web.apartment'), 'value' => $cust['block']];
                         }
-                        if (!empty($cust['floor'])) {
-                            $rightCustomerDetails[] = ['label' => __('web.floor'), 'value' => $cust['floor']];
+                        if (!empty($cust['street'])) {
+                            $rightCustomerDetails[] = ['label' => __('web.street'), 'value' => $cust['street']];
                         }
                         if (!empty($cust['house_number'])) {
                             $rightCustomerDetails[] = ['label' => __('web.house_number'), 'value' => $cust['house_number']];
                         }
+                        if (!empty($cust['floor'])) {
+                            $rightCustomerDetails[] = ['label' => __('web.floor'), 'value' => $cust['floor']];
+                        }
                         if (!empty($cust['city'])) {
                             $rightCustomerDetails2[] = ['label' => __('web.city'), 'value' => $cust['city']];
+                        }
+                        if (!empty($cust['state']) || !empty($cust['state_or_province_code'])) {
+                            $stateVal = !empty($cust['state']) ? $cust['state'] : $cust['state_or_province_code'];
+                            $rightCustomerDetails2[] = ['label' => __('web.state'), 'value' => $stateVal];
+                        }
+                        if (!empty($cust['pin_code'])) {
+                            $rightCustomerDetails2[] = ['label' => __('web.pin_code'), 'value' => $cust['pin_code']];
                         }
                         if (!empty($cust['country_id'])) {
                             $cn = App\AdminModel\AdminCountryDescription::where('country_id', $cust['country_id'])->first();
@@ -935,7 +1493,7 @@ $isPhysicalStoreUser = auth()->user() && (
                             $rightCustomerDetails2[] = ['label' => __('web.address_detail'), 'value' => $cust['address_detail']];
                         }
                     ?>
-                    @if(!empty($leftCustomerDetails) || !empty($rightCustomerDetails))
+                    @if(!empty($leftCustomerDetails) || !empty($rightCustomerDetails) || !empty($rightCustomerDetails2) || !empty($bottomNote))
                     <div class="cart-details mb-4">
                         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
                             <h4 style="margin: 0;">{{ __('web.customized_order_details') }}</h4>
@@ -964,22 +1522,26 @@ $isPhysicalStoreUser = auth()->user() && (
                                 @endforeach
                             </div>
                             @endif
-                            @if(!empty($rightCustomerDetails))
+                            @if(!empty($rightCustomerDetails) || !empty($rightCustomerDetails2))
                             <div class="col-md-7">
                                 <div style="font-size: 13px;">
                                     <span style="font-weight: bold; color: #555;">{{__('web.address_details')}}:</span>
                                 </div>
                                 <div class="row w-100">
+                                    @if(!empty($rightCustomerDetails))
                                     <div class="col-md-6">
                                         @foreach($rightCustomerDetails as $detail)
                                         <div><strong>{{ $detail['label'] }}:</strong> {{ $detail['value'] }}</div>
                                         @endforeach
                                     </div>
+                                    @endif
+                                    @if(!empty($rightCustomerDetails2))
                                     <div class="col-md-6">
                                         @foreach($rightCustomerDetails2 as $detail)
                                         <div><strong>{{ $detail['label'] }}:</strong> {{ $detail['value'] }}</div>
                                         @endforeach
                                     </div>
+                                    @endif
                                 </div>
                             </div>
                             @endif
@@ -1059,7 +1621,7 @@ $isPhysicalStoreUser = auth()->user() && (
                                                         $data_show = $item['quantity'];
                                                     }
                                                 ?>
-                                                <div class="form-item">
+                                                <div class="form-item qty-item">
                                                     <label>{{__('web.qty')}}</label>
                                                     <div class="counter counter2" data-maximum="{{$max}}" data-show="{{$data_show}}">
                                                         <div class="h-flex">
@@ -1071,7 +1633,7 @@ $isPhysicalStoreUser = auth()->user() && (
                                                 </div>
                                             @endif
                                         </div>
-                                        <div class="product-options">
+                                        <div class="product-options product-options-description">
                                             @if(isset($item['description']) && !empty($item['description']))
                                                 <div class="form-item">
                                                     <label>{{__('web.description')}}</label>
@@ -1091,7 +1653,7 @@ $isPhysicalStoreUser = auth()->user() && (
                     @endif
                     @endif
 
-                    @if(count($cart) > 0)
+                    @if(count($cart) > 0 && $address)
                     <div class="shipping-address mt-0">
                         <div class="address-item selected">
                             <label class="contact">
@@ -1140,11 +1702,47 @@ $isPhysicalStoreUser = auth()->user() && (
                         <h4>{{__('web.price_details')}}</h4>
                         <div class="v-flex">
                                     @if(count($cart) > 0)
+                                    @if($isPhysicalStoreUser && $hasCustomizedInvoice)
                                     <h6>{{__('web.regular_order')}}</h6>
+                                    @endif
                                     <div class="total">
                                         <div class="item">{{__('web.sub_total')}}</div>
-                                        <div class="item-price" data-subtotal="{{$total}}"> {{Helper::formatNumber($total)}} {{$currencyCode}}</div>
+                                        <div class="item-price sub_total" data-subtotal="{{$total}}"> {{Helper::formatNumber($total)}} {{$currencyCode}}</div>
                                     </div>
+                                    <div class="total">
+                                        <div class="item">{{__('web.shipping_charges')}}</div>
+                                        <div class="item-price shipping-price">{{Helper::formatNumber($totalShipping)}} {{$currencyCode}}</div>
+                                    </div>
+                                    @if($taxValue > 0)
+                                    <div class="total">
+                                        <div class="item">{{__('web.tax')}}</div>
+                                        <div class="item-price">{{Helper::formatNumber($taxValue)}} {{$currencyCode}}</div>
+                                    </div>
+                                    @endif
+                                    @if(!empty($setting['31']) && $setting['31']->setting_val == 1)
+                                    <div class="total gift_wrap_item {{$gift_wrap['is_gift'] == 1? 'show': 'hide'}}">
+                                        <div class="item">{{__('web.gift_wrap')}}</div>
+                                        <div class="item-price gift_wrap_price">{{$giftAmount > 0 ? Helper::formatNumber(($giftAmount  * $currency->value)) : '0.000' }} {{$currencyCode}}</div>
+                                    </div>
+                                    @endif
+                                    @if(!empty($setting['41']) && $setting['41']->setting_val == 1)
+                                    <div class="total gift_box_item {{$gift_box['is_gift'] == 1? 'show': 'hide'}}">
+                                        <div class="item">{{__('web.gift_box')}}</div>
+                                        <div class="item-price gift_box_price">{{$giftBoxAmount > 0 ? Helper::formatNumber(($giftBoxAmount  * $currency->value)) : '0.000' }} {{$currencyCode}}</div>
+                                    </div>
+                                    @endif
+                                    @if(config('custom_web.apply_discount') )
+                                    <?php
+                                    $coup = 'hide';
+                                    if (isset($appliedCoupon) && isset($appliedCoupon['user_id'])) {
+                                        $coup = 'show';
+                                    }
+                                    ?>
+                                    <div class="total coupon-total {{$coup}}">
+                                        <div class="item"><span class="coupon_name">{{isset($appliedCoupon['coupon_code']) ? $appliedCoupon['coupon_code'] : '-'}}</span> <span class="link-button remove-coupon-code">Remove</span></div>
+                                        <div class="item-price coupon-final-discount">{{Helper::formatNumber($couponDiscountFinal)}} {{$currencyCode}}</div>
+                                    </div>
+                                    @endif
                                     @endif
                                     
                                     {{-- Custom Order Logic --}}
@@ -1157,7 +1755,11 @@ $isPhysicalStoreUser = auth()->user() && (
                                         $customAmountPayable = $customDisplayAmountPayable;
                                     ?>
 
-                                    <h4>{{ __('web.custom_order_price_details') }}</h4>
+                                    @if($isPhysicalStoreUser && $hasCustomizedInvoice && ($customDisplaySubTotal > 0 || $customDisplayShipping > 0 || $customDisplayDiscount > 0 || $customDisplayAdvancePaid > 0))
+                                    @if(count($cart) > 0)
+                                    <div class="custom-order-summary-divider"></div>
+                                    @endif
+                                    <h6 class="{{ count($cart) > 0 ? 'mt-3' : 'mt-0' }}">{{ __('web.custom_order_price_details') }}</h6>
                                     <div class="total">
                                         <div class="item">{{__('web.sub_total')}}</div>
                                         <div class="item-price">{{ Helper::formatNumber($customSubTotal) }} {{$currencyCode}}</div>
@@ -1172,7 +1774,6 @@ $isPhysicalStoreUser = auth()->user() && (
                                         <div class="item-price">- {{ Helper::formatNumber($customDiscount) }} {{$currencyCode}}</div>
                                     </div>
                                     @endif
-                                     <div class="custom-order-summary-divider"></div>
                                      <div class="total">
                                          <div class="item">{{ __('web.total_order_value') }}</div>
                                          <div class="item-price">{{ Helper::formatNumber($customDisplayOrderValue) }} {{$currencyCode}}</div>
@@ -1183,60 +1784,21 @@ $isPhysicalStoreUser = auth()->user() && (
                                          <div class="item-price custom-advance">- {{ Helper::formatNumber($customDisplayAdvancePaid) }} {{$currencyCode}}</div>
                                      </div>
                                      @endif
+                                     @if(($customOrder && $customOrder['type'] != 'quotation'))
                                      <div class="total">
                                          <div class="item">{{__('web.pending_amount')}}</div>
                                          <div class="item-price amount-payable custom-order-pending">{{ Helper::formatNumber($customDisplayPendingAmount) }} {{$currencyCode}}</div>
                                      </div>
-                                     <div class="custom-order-summary-divider"></div>
-
-                                    @if($taxValue > 0 && count($cart) > 0)
-                                    <div class="total">
-                                        <div class="item">{{__('web.tax')}}</div>
-                                        <div class="item-price">{{Helper::formatNumber($taxValue)}} {{$currencyCode}}</div>
-                                    </div>
+                                     @endif
                                     @endif
 
-                                    @if(count($cart) > 0)
-                                    <div class="total">
-                                        <div class="item">{{__('web.shipping_charges')}}</div>
-                                        <div class="item-price shipping-price">{{Helper::formatNumber($totalShipping)}} {{$currencyCode}}</div>
+                                    @if(count($cart) > 0 || ($isPhysicalStoreUser && $hasCustomizedInvoice && ($customDisplaySubTotal > 0 || $customDisplayShipping > 0 || $customDisplayDiscount > 0 || $customDisplayAdvancePaid > 0)))
+                                    <div class="custom-order-summary-divider"></div>
+                                    <div class="total grandtotal">
+                                        <div class="item">{{ __('web.grand_total') }}</div>
+                                        <div class="item-price grand-total" data-grand-total='{{ number_format((float) $finalTotal, 3, '.', '') }}' data-cart-base-total="{{ number_format((float) ($finalTotal - $customDisplayAmountPayable), 3, '.', '') }}">{{ Helper::formatNumber($finalTotal) }} {{$currencyCode}}</div>
                                     </div>
                                     @endif
-                                    @if(count($cart) > 0)
-                                    @if(!empty($setting['31']) && $setting['31']->setting_val == 1)
-
-                                    <div class="total gift_wrap_item {{$gift_wrap['is_gift'] == 1? 'show': 'hide'}}">
-                                        <div class="item">{{__('web.gift_wrap')}}</div>
-                                        <div class="item-price gift_wrap_price">{{$giftAmount > 0 ? Helper::formatNumber(($giftAmount  * $currency->value)) : '0.000' }} {{$currencyCode}}</div>
-                                    </div>
-                                    @endif
-                                    @if(!empty($setting['41']) && $setting['41']->setting_val == 1)
-
-                                    <div class="total gift_box_item {{$gift_box['is_gift'] == 1? 'show': 'hide'}}">
-                                        <div class="item">{{__('web.gift_box')}}</div>
-                                        <div class="item-price gift_box_price">{{$giftBoxAmount > 0 ? Helper::formatNumber(($giftBoxAmount  * $currency->value)) : '0.000' }} {{$currencyCode}}</div>
-                                    </div>
-                                    @endif
-                                    @endif
-                                    @if(config('custom_web.apply_discount') )
-                                    <?php
-                                    $coup = 'hide';
-                                    if (isset($appliedCoupon) && isset($appliedCoupon['user_id'])) {
-                                        $coup = 'show';
-                                    }
-                                    ?>
-                                    <div class="total coupon-total {{$coup}}">
-                                        <div class="item"><span class="coupon_name">{{isset($appliedCoupon['coupon_code']) ? $appliedCoupon['coupon_code'] : '-'}}</span> <span class="link-button remove-coupon-code">Remove</span></div>
-                                        <div class="item-price coupon-final-discount">{{Helper::formatNumber($couponDiscountFinal)}} {{$currencyCode}}</div>
-                                    </div>
-                                    @endif
-                                    <?php
-                                    // Removed redundant double addition of gift charges to finalTotal
-                                    ?>
-                            <div class="total grandtotal">
-                                <div class="item">{{__('web.total_payable')}}</div> <!-- Changed label to Total Payable to be clear -->
-                                <div class="item-price grand-total" data-grand-total='{{ number_format((float) $finalTotal, 3, '.', '') }}' data-cart-base-total="{{ number_format((float) ($finalTotal - $customDisplayAmountPayable), 3, '.', '') }}">{{ Helper::formatNumber($finalTotal) }} {{$currencyCode}}</div>
-                            </div>
                             
                             </div>
                             @if($isPhysicalStoreUser)
@@ -1249,7 +1811,7 @@ $isPhysicalStoreUser = auth()->user() && (
 
                                 @if($hasCustomizedInvoice)
                                 <div class="customized-preview-action" id="customized_pdf_preview_action">
-                                    <a href="{{ route('web.cart.customized_preview', ['source' => 'review']) }}" target="_blank" class="btn btn-secondary mt-3 no-loader preview-pdf-button">{{ __('web.preview_pdf') }}</a>
+                                    <a href="{{ route('web.cart.customized_preview_pdf', ['source' => 'review']) }}" target="_blank" class="btn btn-secondary mt-3 no-loader preview-pdf-button">{{ __('web.preview_pdf') }}</a>
                                 </div>
                                 <div class="customized-delete-action" style="margin-top: 12px;">
                                     <button type="button" class="btn btn-primary buy_now continue-action-button delete-customized-invoice">{{ __('web.delete_invoice') }}</button>
@@ -1279,9 +1841,7 @@ $isPhysicalStoreUser = auth()->user() && (
                             <div class="options">
                                 @foreach($paymentMethod as $record)
                                 @if($record->id==4)
-                                @php
-                                continue;
-                                @endphp
+                                    @continue
                                 @endif
                                 @if(
                                     $record->id==6
@@ -1289,9 +1849,7 @@ $isPhysicalStoreUser = auth()->user() && (
                                     && auth()->user()->id!=config('config.store_admin_id')
                                     && auth()->user()->user_type != "physical_store_user"
                                 )
-                                @php
-                                continue;
-                                @endphp
+                                    @continue
                                 @endif
                                 <div class="radio ">
                                     <input type="radio" name="paymentMethod" class='paymentMethod' {{$record->is_default? 'checked' : ''}} value="{{$record->id}}">
@@ -1325,7 +1883,7 @@ $isPhysicalStoreUser = auth()->user() && (
                                     <button type="button" class="btn btn-primary buy_now continue-action-button delete-customized-invoice payment-store-action-btn">{{ __('web.delete_invoice') }}</button>
                                 </div>
                                 <div class="customized-preview-action payment-store-action-wrapper" id="customized_pdf_preview_action">
-                                    <a href="{{ route('web.cart.customized_preview', ['source' => 'review']) }}" target="_blank" class="btn btn-secondary no-loader preview-pdf-button payment-store-action-btn">{{ __('web.preview_pdf') }}</a>
+                                    <a href="{{ route('web.cart.customized_preview_pdf', ['source' => 'review']) }}" target="_blank" class="btn btn-secondary no-loader preview-pdf-button payment-store-action-btn">{{ __('web.preview_pdf') }}</a>
                                 </div>
                                 @endif
 
@@ -1349,7 +1907,7 @@ $isPhysicalStoreUser = auth()->user() && (
                                     <button type="button" class="btn btn-primary buy_now continue-action-button delete-customized-invoice payment-store-action-btn">{{ __('web.delete_invoice') }}</button>
                                 </div>
                                 <div class="customized-preview-action payment-store-action-wrapper" id="customized_pdf_preview_action">
-                                    <a href="{{ route('web.cart.customized_preview', ['source' => 'review']) }}" target="_blank" class="btn btn-secondary no-loader preview-pdf-button payment-store-action-btn">{{ __('web.preview_pdf') }}</a>
+                                    <a href="{{ route('web.cart.customized_preview_pdf', ['source' => 'review']) }}" target="_blank" class="btn btn-secondary no-loader preview-pdf-button payment-store-action-btn">{{ __('web.preview_pdf') }}</a>
                                 </div>
                                 @endif
 
@@ -1372,7 +1930,7 @@ $isPhysicalStoreUser = auth()->user() && (
                     <div class="cart-details">
                         <h4>{{__('web.price_details')}}</h4>
                         <div class="v-flex">
-                            @if(count($cart) == 0)
+                            @if(count($cart) == 0 && $isPhysicalStoreUser && $hasCustomizedInvoice)
                             <?php
                                 $customSubTotal = 0;
                                 if (!empty($customOrder['items']) && is_array($customOrder['items'])) {
@@ -1420,10 +1978,12 @@ $isPhysicalStoreUser = auth()->user() && (
                                 <div class="item-price custom-advance">- {{ Helper::formatNumber($customDisplayAdvancePaid) }} {{$currencyCode}}</div>
                             </div>
                             @endif
+                            @if(($customOrder && $customOrder['type'] != 'quotation'))
                             <div class="total">
                                 <div class="item">{{__('web.pending_amount')}}</div>
                                 <div class="item-price amount-payable custom-order-pending">{{ Helper::formatNumber($customDisplayPendingAmount) }} {{$currencyCode}}</div>
                             </div>
+                            @endif
                             <div class="custom-order-summary-divider"></div>
                             <div class="total grandtotal" style="margin-top:10px;">
                                 <div class="item">{{__('web.grand_total')}} </div>
@@ -1431,6 +1991,9 @@ $isPhysicalStoreUser = auth()->user() && (
                             </div>
                             @else
                             @if(count($cart) > 0)
+                            @if($isPhysicalStoreUser && $hasCustomizedInvoice)
+                            <h6>{{__('web.regular_order')}}</h6>
+                            @endif
                             <div class="total">
                                 <div class="item">{{__('web.sub_total')}}</div>
                                 <div class="item-price sub_total sub_total_price_detail" data-subtotal="{{$regularDisplaySubTotal}}">{{Helper::formatNumber($regularDisplaySubTotal)}} {{$currencyCode}}</div>
@@ -1465,7 +2028,7 @@ $isPhysicalStoreUser = auth()->user() && (
                             @endif
                             @endif
 
-                            @if($customDisplaySubTotal > 0 || $customDisplayShipping > 0 || $customDisplayDiscount > 0 || $customDisplayAdvancePaid > 0)
+                            @if($isPhysicalStoreUser && $hasCustomizedInvoice && ($customDisplaySubTotal > 0 || $customDisplayShipping > 0 || $customDisplayDiscount > 0 || $customDisplayAdvancePaid > 0))
                             @if(count($cart) > 0)
                             <div class="custom-order-summary-divider"></div>
                             @endif
@@ -1494,12 +2057,14 @@ $isPhysicalStoreUser = auth()->user() && (
                                 <div class="item-price custom-advance">- {{ Helper::formatNumber($customDisplayAdvancePaid) }} {{$currencyCode}}</div>
                             </div>
                             @endif
+                            @if(($customOrder && $customOrder['type'] != 'quotation'))
                             <div class="total">
                                 <div class="item">{{__('web.pending_amount')}}</div>
                                 <div class="item-price amount-payable custom-order-pending">{{ Helper::formatNumber($customDisplayPendingAmount) }} {{$currencyCode}}</div>
                             </div>
                             @endif
-                            @if(count($cart) > 0 || $customDisplaySubTotal > 0 || $customDisplayShipping > 0 || $customDisplayDiscount > 0 || $customDisplayAdvancePaid > 0)
+                            @endif
+                            @if(count($cart) > 0 || ($isPhysicalStoreUser && $hasCustomizedInvoice && ($customDisplaySubTotal > 0 || $customDisplayShipping > 0 || $customDisplayDiscount > 0 || $customDisplayAdvancePaid > 0)))
                             <div class="custom-order-summary-divider"></div>
                             <div class="total grandtotal">
                                 <div class="item">{{__('web.grand_total')}}</div>
@@ -1518,7 +2083,7 @@ $isPhysicalStoreUser = auth()->user() && (
 
                                 @if($hasCustomizedInvoice)
                                 <div class="customized-preview-action" id="customized_pdf_preview_action">
-                                    <a href="{{ route('web.cart.customized_preview', ['source' => 'review']) }}" target="_blank" class="btn btn-secondary mt-3 no-loader preview-pdf-button">{{ __('web.preview_pdf') }}</a>
+                                    <a href="{{ route('web.cart.customized_preview_pdf', ['source' => 'review']) }}" target="_blank" class="btn btn-secondary mt-3 no-loader preview-pdf-button">{{ __('web.preview_pdf') }}</a>
                                 </div>
                                 <div class="customized-delete-action" style="margin-top: 12px;">
                                     <button type="button" class="btn btn-primary buy_now continue-action-button delete-customized-invoice">{{ __('web.delete_invoice') }}</button>
@@ -1540,7 +2105,7 @@ $isPhysicalStoreUser = auth()->user() && (
                 @if($isPhysicalStoreUser)
                                 @if($hasCustomizedInvoice)
                                 <div class="customized-preview-action" id="customized_pdf_preview_action">
-                                    <a href="{{ route('web.cart.customized_preview', ['source' => 'review']) }}" target="_blank" class="btn btn-secondary mt-3 no-loader preview-pdf-button">{{ __('web.preview_pdf') }}</a>
+                                    <a href="{{ route('web.cart.customized_preview_pdf', ['source' => 'review']) }}" target="_blank" class="btn btn-secondary mt-3 no-loader preview-pdf-button">{{ __('web.preview_pdf') }}</a>
                                 </div>
                                 <div class="customized-delete-action" style="margin-top: 12px;">
                                     <button type="button" class="btn btn-primary buy_now continue-action-button delete-customized-invoice">{{ __('web.delete_invoice') }}</button>
@@ -1557,10 +2122,10 @@ $isPhysicalStoreUser = auth()->user() && (
     window.customizedReviewBaseGrandTotal = null;
     window.customizedReviewInitialAdvance = @json($customAdvance);
     window.customizedReviewCurrentAdvance = 0;
-    window.customizedReviewBaseGrandTotal = parseFloat($('.grand-total').first().data('cart-base-total')) || null;
+    // window.customizedReviewBaseGrandTotal = parseFloat($('.grand-total').first().data('cart-base-total')) || null;
 </script>
 @endsection
-
+@include('web.checkout.checkout_address')
 @section('page_specific_js')
 <script>
     $(function() {
@@ -1843,6 +2408,8 @@ $isPhysicalStoreUser = auth()->user() && (
                 ['cust_country_id', customer.country_id || ''],
                 ['cust_city', customer.city || ''],
                 ['cust_city_id', customer.city_id || ''],
+                ['cust_state', customer.state || customer.state_or_province_code || ''],
+                ['cust_pin_code', customer.pin_code || ''],
                 ['cust_block', customer.block || ''],
                 ['cust_street', customer.street || ''],
                 ['cust_house_number', customer.house_number || ''],
@@ -2040,7 +2607,6 @@ $isPhysicalStoreUser = auth()->user() && (
 @endsection
 
 @section('page_specific_html')
-@include('web.checkout.checkout_address')
 <div class="psd" style="top: -19px; left: 0; display: none;">
     <img src="{{asset('front/img/checkout.jpg')}}">
 </div>

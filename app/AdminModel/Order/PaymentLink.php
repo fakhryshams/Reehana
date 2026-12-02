@@ -27,7 +27,8 @@ class PaymentLink extends Model
         'is_advance_payment',
         'customer_email',
         'email_sent_count',
-        'last_email_sent_at'
+        'last_email_sent_at',
+        'linked_order_id'
     ];
 
     protected $casts = [

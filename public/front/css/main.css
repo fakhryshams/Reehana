@@ -578,6 +578,14 @@ textarea:focus {
   left: 2px;
   z-index: 1;
 }
+#customizedOrderModal .radio input[type="radio"] {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  width: 0 !important;
+  height: 0 !important;
+  pointer-events: none !important;
+}
 
 input[type="radio"]:checked+label:after {
   position: absolute;
@@ -1691,6 +1699,8 @@ section.breadcrumbs {
   justify-content: flex-end;
   z-index: 16;
   overflow-y: auto;
+  visibility: hidden;
+  pointer-events: none;
   transform: translateX(-100%);
 }
 
@@ -1874,6 +1884,8 @@ section.breadcrumbs {
   -o-transition: all 0.3s;
   transition: all 0.3s;
   max-width: 380px;
+  visibility: visible !important;
+  pointer-events: auto !important;
   -webkit-transform: none;
   transform: none;
 }
@@ -1882,6 +1894,8 @@ section.breadcrumbs {
   -webkit-transition: all 0.3s;
   -o-transition: all 0.3s;
   transition: all 0.3s;
+  visibility: hidden;
+  pointer-events: none;
   -webkit-transform: translateX(-100%);
   transform: translateX(-100%);
 }

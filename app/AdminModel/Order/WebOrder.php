@@ -833,16 +833,110 @@ class WebOrder extends Model
         return $this->hasOne(AdminCoupon::class, 'id', 'coupon_id')->withTrashed()->first();
     }
 
+    /**
+     * Check if this order is handled by FedEx courier.
+     *
+     * @return bool
+     */
+    public function isFedexOrder()
+    {
+        if (!\App\Helpers\Helper::isFedexEnabled()) {
+            return false;
+        }
+
+        if ($this->carrier === 'FedEx') {
+            return true;
+        }
+
+        if (!empty($this->courier_id)) {
+            $courier = \App\AdminModel\CourierCompany\CourierCompany::find($this->courier_id);
+            if ($courier && strtolower($courier->company_name) === 'fedex') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function canRequestPickup()
     {
-        return $this->carrier === 'FedEx'
-            && $this->shipment_status === 'CREATED'
+        if (!$this->isFedexOrder()) { return false; }
+        return $this->shipment_status === 'CREATED'
             && $this->order_type === 'regular'
             && $this->order_status == 1 && $this->pickup_status == NULL;
     }
 
+    /**
+     * Get destination country code for FedEx routing/pricing.
+     *
+     * @return string
+     */
+    public function getDestinationCountryCode()
+    {
+        $shippingAddress = $this->getShippingAddress();
+        if ($shippingAddress) {
+            $country = $shippingAddress->getcountry();
+            if ($country && !empty($country->country_code)) {
+                return strtoupper(trim($country->country_code));
+            }
+        }
+        return 'US';
+    }
+
+    /**
+     * Check if the order is picked up / in-transit with FedEx.
+     * Must have a pickup request made or picked up / in-transit tracking status.
+     *
+     * @return bool
+     */
+    public function isFedexInTransit()
+    {
+        if (!$this->isFedexOrder() || empty($this->tracking_number)) {
+            return false;
+        }
+
+        // Must have had a pickup requested / confirmed or picked up
+        if (empty($this->pickup_status) && empty($this->pickup_confirmation_code)) {
+            return false;
+        }
+
+        // If pickup_status is explicitly picked up
+        if ($this->pickup_status === 'PICKED_UP') {
+            return true;
+        }
+
+        // If fedex_tracking_status is in transit/picked up/departed/at facility
+        $inTransitCodes = ['PU', 'DP', 'AF', 'IT', 'OD'];
+        if (in_array($this->fedex_tracking_status, $inTransitCodes)) {
+            return true;
+        }
+
+        // Order status is Shipped (3) AND pickup was requested/done
+        if ($this->order_status == 3 && !empty($this->pickup_status)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Check if admin can request Return to Shipper.
+     *
+     * @return bool
+     */
+    public function canRequestReturnToShipper()
+    {
+        return $this->isFedexOrder()
+            && !empty($this->tracking_number)
+            && $this->isFedexInTransit()
+            && !in_array($this->order_status, [config('custom_web.cancel', 5), config('custom_web.return', 6), config('custom_web.delivered', 4)])
+            && $this->pickup_status !== 'RETURN_REQUESTED'
+            && $this->pickup_status !== 'RETURNED';
+    }
+
     public function canUploadTradeDocuments()
     {
+        if (!$this->isFedexOrder()) { return false; }
         $shippingAddress = $this->getShippingAddress();
 
         $shippingCountry = $shippingAddress->country_id ?? null;
@@ -853,12 +947,12 @@ class WebOrder extends Model
         $isInternational = $shippingCountry && $warehouseCountry 
                             && $shippingCountry != $warehouseCountry;
 
-        return $this->carrier === 'FedEx'
-            && $this->shipment_status === 'CREATED'
+        // Allow upload or re-upload before FedEx has picked up the package
+        return $this->shipment_status === 'CREATED'
             && $this->order_type === 'regular'
-            && $this->order_status == 1
-            && $this->pickup_status == NULL
-            && empty($this->trade_document)
+            && in_array($this->order_status, [1, 2]) // Process (1) or Ready to Ship (2)
+            && !$this->isFedexInTransit()
+            && $this->pickup_status !== 'PICKED_UP'
             && $isInternational;
     }
 
@@ -871,15 +965,21 @@ class WebOrder extends Model
             if ($cn) $countryName = $cn->country_name;
         }
 
+        $shippingAddr = $order->getShippingAddress();
+        $customDetails = json_decode($order->custom_order_details, true);
+        $cust = $customDetails['customer'] ?? [];
+
         return [
-            'block' => $order['custom_billing_block'],
-            'street' => $order['custom_billing_street'],
-            'floor' => $order['custom_billing_floor'],
-            'house_number' => $order['custom_billing_house_number'],
-            'city' => $order['custom_billing_city'],
+            'block' => $order['custom_billing_block'] ?: ($cust['block'] ?? ($shippingAddr->block ?? null)),
+            'street' => $order['custom_billing_street'] ?: ($cust['street'] ?? ($shippingAddr->street ?? null)),
+            'floor' => $order['custom_billing_floor'] ?: ($cust['floor'] ?? ($shippingAddr->floor ?? null)),
+            'house_number' => $order['custom_billing_house_number'] ?: ($cust['house_number'] ?? ($shippingAddr->house_number ?? null)),
+            'city' => $order['custom_billing_city'] ?: ($cust['city'] ?? ($shippingAddr->city ?? null)),
+            'state' => !empty($cust['state']) ? $cust['state'] : (!empty($cust['state_or_province_code']) ? $cust['state_or_province_code'] : (!empty($shippingAddr->state_or_province_code) ? $shippingAddr->state_or_province_code : (!empty($shippingAddr->state) ? $shippingAddr->state : null))),
+            'pin_code' => !empty($cust['pin_code']) ? $cust['pin_code'] : ($shippingAddr->pin_code ?? null),
             'country' => $countryName,
-            'address_detail' => $order['custom_billing_address_detail'],
-            'address_url' => $order['custom_billing_address_url'],
+            'address_detail' => $order['custom_billing_address_detail'] ?: ($cust['address_detail'] ?? ($shippingAddr->address_detail ?? null)),
+            'address_url' => $order['custom_billing_address_url'] ?: ($cust['address_url'] ?? ($shippingAddr->address_url ?? null)),
         ];
     }
 

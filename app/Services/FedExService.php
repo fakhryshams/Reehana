@@ -32,6 +32,25 @@ class FedExService
     }
 
     /**
+     * Get FedEx account number by destination/recipient country code.
+     * Falls back to default accountNumber from config.
+     *
+     * @param string|null $countryCode
+     * @return string
+     */
+    public function getAccountNumber($countryCode = null)
+    {
+        if (!empty($countryCode)) {
+            $country = \App\AdminModel\AdminCountry::where('country_code', strtoupper(trim($countryCode)))->first();
+            if ($country && !empty($country->fedex_account_number)) {
+                return trim($country->fedex_account_number);
+            }
+        }
+
+        return $this->accountNumber;
+    }
+
+    /**
      * Get the OAuth access token from FedEx.
      *
      * @return string
@@ -39,12 +58,12 @@ class FedExService
      */
     public function getAccessToken()
     {
-        // if (Cache::has('fedex_access_token')) {
-        //     return Cache::get('fedex_access_token');
-        // }
+        if (Cache::has('fedex_access_token')) {
+            return Cache::get('fedex_access_token');
+        }
 
         try {
-            $response = Http::asForm()->post($this->baseUrl . '/oauth/token', [
+            $response = Http::asForm()->timeout(10)->post($this->baseUrl . '/oauth/token', [
                 'grant_type' => 'client_credentials',
                 'client_id' => $this->clientId,
                 'client_secret' => $this->clientSecret
@@ -53,7 +72,9 @@ class FedExService
             if ($response->successful()) {
                 $data = $response->json();
 
-                \Log::info('FedEx Auth Response', $data);
+                \Log::info('FedEx Auth: token obtained successfully', [
+                    'expires_in' => $data['expires_in'] ?? 3600,
+                ]);
 
                 $token = $data['access_token'];
                 // Default to 3600 seconds if not provided
@@ -106,7 +127,7 @@ class FedExService
 
         $shipper = $this->getShipperAddress();
 
-        \Log::error('FedEx Rate Shipper: ' . json_encode($shipper));
+        \Log::info('FedEx Rate Shipper: ' . json_encode($shipper));
 
         // Recipient Address
         $streetLines = is_array($recipientAddress['address_lines'] ?? []) 
@@ -146,8 +167,11 @@ class FedExService
             $recipient['address']['postalCode'] = $recipientAddressForRate['postal_code'];
         }
 
-        if (!empty($recipientAddressForRate['state_or_province_code'])) {
-            $recipient['address']['stateOrProvinceCode'] = $recipientAddressForRate['state_or_province_code'];
+        // Rule: Only send stateOrProvinceCode for countries that strictly use it (US, CA, MX, BR, AU)
+        $stateRequiredCountries = ['US', 'CA', 'MX', 'BR', 'AU'];
+        $recipientCountryCode = strtoupper($recipientAddressForRate['country_code'] ?? 'KW');
+        if (in_array($recipientCountryCode, $stateRequiredCountries) && !empty($recipientAddressForRate['state_or_province_code'])) {
+            $recipient['address']['stateOrProvinceCode'] = strtoupper(trim($recipientAddressForRate['state_or_province_code']));
         }
 
         // Add contact details if available
@@ -165,79 +189,90 @@ class FedExService
 
         foreach ($packages as $pkg) {
             $qty = isset($pkg['count']) && $pkg['count'] > 1 ? (int) $pkg['count'] : 1;
-            $weightVal = max((float) ($pkg['weight'] ?? 1), 0.1);
-            $length = max((int) ($pkg['length'] ?? 10), 1);
-            $width = max((int) ($pkg['width'] ?? 10), 1);
-            $height = max((int) ($pkg['height'] ?? 10), 1);
+            // Rule: Min weight 0.1 KG, Max weight per parcel 68 KG
+            $weightVal = min(max((float) ($pkg['weight'] ?? 1), 0.1), 68.0);
 
+            // Rule: Realistic packaging box bounds (min 15x15x10, max 150cm to stay within girth)
+            $length = min(max((int) ($pkg['length'] ?? 15), 15), 150);
+            $width = min(max((int) ($pkg['width'] ?? 15), 15), 150);
+            $baseHeight = min(max((int) ($pkg['height'] ?? 10), 10), 100);
+            $effectiveHeight = ($qty > 1) ? min($baseHeight * $qty, 100) : $baseHeight;
+
+            $price = isset($pkg['price']) ? (float)$pkg['price'] : 10.0;
+            $lineTotalValue = round($price * $qty, 2);
+
+            // One consolidated package line item per product
             $item = [
-                'groupPackageCount' => 1,
                 'weight' => [
                     'units' => 'KG',
-                    'value' => $weightVal
+                    'value' => round($weightVal, 2)
                 ],
                 'dimensions' => [
                     'length' => $length,
                     'width' => $width,
-                    'height' => $height,
+                    'height' => $effectiveHeight,
                     'units' => 'CM'
                 ]
             ];
 
-            if ($qty > 1) {
-                $item['groupPackageCount'] = $qty;
-            }
-
-            if (isset($pkg['price'])) {
-                $item['declaredValue'] = [
-                    'currency' => $requestCurrencyCode,
-                    'amount' => (float)$pkg['price']
-                ];
-            }
-
             $requestedPackageLineItems[] = $item;
 
-            // Commodity
-            $price = isset($pkg['price']) ? (float)$pkg['price'] : 1.0;
-            $description = $pkg['description'] ?? 'Item';
-            if (strlen($description) > 400) $description = substr($description, 0, 400);
+            // Commodity: Clean description (alphanumeric, max 400 chars)
+            $rawDesc = $pkg['description'] ?? 'Merchandise Item';
+            $cleanDesc = preg_replace('/[^A-Za-z0-9\s\-_,\.]/', '', $rawDesc);
+            if (empty(trim($cleanDesc))) {
+                $cleanDesc = 'Merchandise Item';
+            }
+            if (strlen($cleanDesc) > 400) {
+                $cleanDesc = substr($cleanDesc, 0, 400);
+            }
 
             $commodity = [
                 'numberOfPieces' => $qty,
-                'description' => $description,
+                'description' => $cleanDesc,
                 'countryOfManufacture' => 'KW', 
                 'weight' => [
                     'units' => 'KG',
-                    'value' => $weightVal * $qty
+                    'value' => round($weightVal, 2)
                 ],
                 'quantity' => $qty,
                 'quantityUnits' => 'EA',
                 'unitPrice' => [
-                    'amount' => $price,
+                    'amount' => round($price, 2),
                     'currency' => $requestCurrencyCode
                 ],
                 'customsValue' => [
-                    'amount' => $price * $qty,
+                    'amount' => round($lineTotalValue, 2),
                     'currency' => $requestCurrencyCode
                 ]
             ];
 
             if (!empty($pkg['hs_code'])) {
-                $commodity['harmonizedCode'] = $pkg['hs_code'];
+                $commodity['harmonizedCode'] = preg_replace('/[^0-9]/', '', (string)$pkg['hs_code']);
             }
 
             $commodities[] = $commodity;
-            $totalCustomsValue += ($price * $qty);
+            $totalCustomsValue += $lineTotalValue;
         }
+
+        $totalCustomsValue = round($totalCustomsValue, 2);
 
         $shipperCountry = $shipper['address']['countryCode'] ?? 'KW';
         $recipientCountry = $recipient['address']['countryCode'] ?? 'KW';
+        $effectiveAccountNumber = $this->getAccountNumber($recipientCountry);
         
         $customsClearanceDetail = null;
         if ($shipperCountry !== $recipientCountry) {
              $customsClearanceDetail = [
                 'dutiesPayment' => [
-                    'paymentType' => 'SENDER'
+                    'paymentType' => 'SENDER',
+                    'payor' => [
+                        'responsibleParty' => [
+                            'accountNumber' => [
+                                'value' => $effectiveAccountNumber
+                            ]
+                        ]
+                    ]
                 ],
                 'commodities' => $commodities,
                 'totalCustomsValue' => [
@@ -247,8 +282,14 @@ class FedExService
             ];
         }
 
+        // Rule: shipDateStamp must be a valid weekday (never Sunday)
+        $shipDate = now()->addDay();
+        if ($shipDate->isSunday()) {
+            $shipDate = $shipDate->addDay(); // Move to Monday
+        }
+
         $payload = [
-            'accountNumber' => ['value' => $this->accountNumber],
+            'accountNumber' => ['value' => $effectiveAccountNumber],
             'rateRequestControlParameters' => [
                 'rateSortOrder' => 'SERVICENAMETRADITIONAL',
                 'returnTransitTimes' => true
@@ -256,7 +297,7 @@ class FedExService
             'requestedShipment' => [
                 'shipper' => $shipper,
                 'recipient' => $recipient,
-                'shipDateStamp' => now()->addDay()->format('Y-m-d'), 
+                'shipDateStamp' => $shipDate->format('Y-m-d'),
                 'pickupType' => 'USE_SCHEDULED_PICKUP',
                 'packagingType' => 'YOUR_PACKAGING',
                 'rateRequestType' => ['ACCOUNT'],
@@ -268,34 +309,90 @@ class FedExService
              $payload['requestedShipment']['customsClearanceDetail'] = $customsClearanceDetail;
         }
 
-        \Log::error('FedEx Rate Service Payload: ' . json_encode($payload));
+        \Log::info('FedEx Rate Service Payload: ' . json_encode($payload));
 
-        try {
-            $response = Http::withHeaders([
-                'Authorization' => 'Bearer ' . $token,
-                'Content-Type' => 'application/json'
-            ])->post($this->baseUrl . '/rate/v1/rates/quotes', $payload);
+        // Retry only the HTTP rate call — auth, address validation, and payload
+        // building are done once above and do not need to repeat on transient failures.
+        $transientCodes = ['SERVICE.UNAVAILABLE.ERROR', 'SYSTEM.UNAVAILABLE.EXCEPTION', 'SYSTEM.UNEXPECTED.ERROR'];
+        $maxAttempts = 3;
+        $attempt = 0;
+        $lastException = null;
 
-            \Log::error('FedEx Rate Service Response: ' . json_encode($response->json()));
+        while ($attempt < $maxAttempts) {
+            $attempt++;
+            try {
+                $response = Http::withHeaders([
+                    'Authorization' => 'Bearer ' . $token,
+                    'Content-Type' => 'application/json'
+                ])->timeout(15)->post($this->baseUrl . '/rate/v1/rates/quotes', $payload);
 
-            if ($response->successful()) {
-                return $response->json();
-            }
+                \Log::info('FedEx Rate Service Response (HTTP ' . $response->status() . '): ' . json_encode($response->json()));
 
-            throw new FedExRateException(
-                $this->extractFedexApiErrorMessage(
-                    $response->json(),
+                if ($response->successful()) {
+                    return $response->json();
+                }
+
+                // On 401 Unauthorized, the cached token may be stale — bust it so the
+                // next request re-authenticates rather than failing repeatedly.
+                if ($response->status() === 401) {
+                    Cache::forget('fedex_access_token');
+                    \Log::warning('FedEx Rate: 401 Unauthorized — cleared cached token for re-auth');
+                }
+
+                $responseBody = $response->json();
+                $errorCode = $responseBody['errors'][0]['code'] ?? 'UNKNOWN';
+                $friendlyMessage = $this->extractFedexApiErrorMessage(
+                    $responseBody,
                     $response->body(),
                     'FedEx could not return rates for the shipping address.'
-                )
-            );
-        } catch (FedExRateException $e) {
-            \Log::error('FedEx Rate Service Error: ' . $e->getMessage());
-            throw $e;
-        } catch (Exception $e) {
-            \Log::error('FedEx Rate Service Error: ' . $e->getMessage());
-            throw new Exception('FedEx Rate Service Error: ' . $e->getMessage());
+                );
+
+                $exceptionMessage = '[' . $errorCode . '] ' . $friendlyMessage;
+                $isTransient = in_array($errorCode, $transientCodes, true);
+
+                if ($isTransient && $attempt < $maxAttempts) {
+                    \Log::warning('FedEx Rate Service error', [
+                        'message' => $exceptionMessage,
+                        'http_status' => $response->status(),
+                    ]);
+                    \Log::warning('FedEx rate retrying after transient error', [
+                        'attempt' => $attempt,
+                        'max_attempts' => $maxAttempts,
+                        'error_code' => $errorCode,
+                    ]);
+                    usleep($attempt * 500000); // 0.5s × attempt
+                    continue;
+                }
+
+                throw new FedExRateException($exceptionMessage);
+
+            } catch (FedExRateException $e) {
+                $lastException = $e;
+                \Log::warning('FedEx Rate Service error', [
+                    'message' => $e->getMessage(),
+                    'http_status' => isset($response) ? $response->status() : null,
+                    'attempt' => $attempt,
+                ]);
+                break; // Non-transient or exhausted — stop retrying
+            } catch (Exception $e) {
+                $lastException = $e;
+                $isTransient = false;
+                foreach ($transientCodes as $code) {
+                    if (strpos($e->getMessage(), $code) !== false) { $isTransient = true; break; }
+                }
+                if ($isTransient && $attempt < $maxAttempts) {
+                    \Log::warning('FedEx rate retrying after connection error', [
+                        'attempt' => $attempt, 'error' => $e->getMessage()
+                    ]);
+                    usleep($attempt * 500000);
+                    continue;
+                }
+                \Log::error('FedEx Rate Service unexpected error', ['message' => $e->getMessage()]);
+                throw new Exception('FedEx Rate Service Error: ' . $e->getMessage());
+            }
         }
+
+        throw $lastException ?? new FedExRateException('[RETRY_EXHAUSTED] FedEx rate retries exhausted.');
     }
 
     public function validateAddress(array $recipientAddress, ?string $token = null): array
@@ -337,6 +434,8 @@ class FedExService
                 'Authorization' => 'Bearer ' . $token,
                 'Content-Type' => 'application/json',
             ])->post($this->baseUrl . '/address/v1/addresses/resolve', $payload);
+
+            Log::info($response);
 
             if (!$response->successful()) {
                 throw new FedExAddressValidationException(
@@ -634,16 +733,17 @@ class FedExService
     /**
      * Create a Pickup Request
      */
-    public function createPickupRequest($pickupDetails)
+    public function createPickupRequest($pickupDetails, $destinationCountryCode = null)
     {
         $token = $this->getAccessToken();
         
         $shipperAddress = $this->getShipperAddress();
+        $effectiveAccountNumber = $this->getAccountNumber($destinationCountryCode);
 
         if (app()->environment('local', 'sandbox')) {
             $payload = [
                 'associatedAccountNumber' => [
-                    'value' => $this->accountNumber
+                    'value' => $effectiveAccountNumber
                 ],
                 'originDetail' => [
                     'pickupLocation' => [
@@ -669,7 +769,7 @@ class FedExService
         else {
             $payload = [
                 'associatedAccountNumber' => [
-                    'value' => $this->accountNumber
+                    'value' => $effectiveAccountNumber
                 ],
                 'originDetail' => [
                     'pickupLocation' => [
@@ -713,6 +813,8 @@ class FedExService
                 'Authorization' => 'Bearer ' . $token,
                 'Content-Type' => 'application/json'
             ])->post($this->baseUrl . '/pickup/v1/pickups', $payload);
+
+            Log::info($response);
 
             if ($response->successful()) {
                 return $response->json();
@@ -783,13 +885,23 @@ class FedExService
 
                     $commodities[] = $commodity;
 
-                    $totalCustomsValue += ($price * $qty);
+                    $totalCustomsValue += round($price * $qty, 2);
                 }
             }
 
+            $totalCustomsValue = round($totalCustomsValue, 2);
+            $effectiveAccountNumber = $this->getAccountNumber($recipientCountry);
+
             $customsClearanceDetail = [
                 'dutiesPayment' => [
-                    'paymentType' => 'SENDER'
+                    'paymentType' => 'SENDER',
+                    'payor' => [
+                        'responsibleParty' => [
+                            'accountNumber' => [
+                                'value' => $effectiveAccountNumber
+                            ]
+                        ]
+                    ]
                 ],
                 'commodities' => $commodities,
                 'totalCustomsValue' => [
@@ -799,10 +911,12 @@ class FedExService
             ];
         }
 
+        $effectiveAccountNumber = $this->getAccountNumber($recipientCountry);
+
         $basePayload = [
             'labelResponseOptions' => 'LABEL',
             'accountNumber' => [
-                'value' => $this->accountNumber
+                'value' => $effectiveAccountNumber
             ],
             'requestedShipment' => [
                 'shipper' => $this->getShipperAddress(),
@@ -816,7 +930,7 @@ class FedExService
                     'payor' => [
                         'responsibleParty' => [
                             'accountNumber' => [
-                                'value' => $this->accountNumber
+                                'value' => $effectiveAccountNumber
                             ]
                         ]
                     ]
@@ -945,6 +1059,8 @@ class FedExService
                 'Content-Type' => 'application/json'
             ])->post($this->baseUrl . '/ship/v1/shipments', $payload);
 
+            Log::info($response);
+
             \Log::info('FedEx Shipment Service Payload: ' . json_encode($payload));
 
             if ($response->successful()) {
@@ -967,36 +1083,52 @@ class FedExService
      * @param array $files Array of ['name', 'contents', 'contentType']
      * @param array $metaData Array of ['workflowName', 'carrierCode', 'name', 'contentType']
      */
-    public function uploadTradeDocument($trackingNumber, $fileName, $base64Content)
+    public function uploadTradeDocument($trackingNumber, $fileName, $base64Content, $destinationCountryCode = 'US', $originCountryCode = null, $shipmentDate = null)
     {
         $token = $this->getAccessToken();
 
-        $url = rtrim($this->baseUrl, '/') . '/documents/v1/etds/upload';
+        $baseUrl = $this->documentUploadBaseUrl ?: 'https://documentapitest.prod.fedex.com/sandbox';
+        $url = rtrim($baseUrl, '/') . '/documents/v1/etds/upload';
 
-        $payload = [
-            'document' => [
-                'documentType'   => 'COMMERCIAL_INVOICE',
+        if (!$originCountryCode) {
+            $shipper = $this->getShipperAddress();
+            $originCountryCode = $shipper['address']['countryCode'] ?? 'KW';
+        }
+
+        $formattedShipmentDate = $shipmentDate ? \Carbon\Carbon::parse($shipmentDate)->format('Y-m-d\TH:i:s') : now()->format('Y-m-d\TH:i:s');
+
+        $binaryContent = base64_decode($base64Content);
+        if ($binaryContent === false) {
+            $binaryContent = $base64Content;
+        }
+
+        $documentMeta = [
+            'workflowName' => 'ETDPostshipment',
+            'carrierCode' => 'FDXE',
+            'name' => $fileName,
+            'contentType' => 'application/pdf',
+            'meta' => [
+                'shipDocumentType' => 'COMMERCIAL_INVOICE',
                 'trackingNumber' => $trackingNumber,
-                'shipmentDate'   => now()->format('Y-m-d'), // VERY IMPORTANT
-                'fileName'       => $fileName,
-                'contentType'    => 'application/pdf',
-                'content'        => $base64Content
+                'shipmentDate' => $formattedShipmentDate,
+                'originCountryCode' => strtoupper($originCountryCode),
+                'destinationCountryCode' => strtoupper($destinationCountryCode)
             ]
         ];
 
         \Log::info('Uploading ETD for tracking:', [
-            'tracking' => $trackingNumber
+            'url' => $url,
+            'tracking' => $trackingNumber,
+            'document' => $documentMeta
         ]);
 
-
         $response = Http::withToken($token)
-            ->acceptJson()
-            ->post($url, $payload);
+            ->attach('attachment', $binaryContent, $fileName)
+            ->post($url, [
+                'document' => json_encode($documentMeta)
+            ]);
 
-
-            \Log::info('FedEx Document Upload Response: ' . json_encode($response));
-
-        //     dd($response->json());
+        \Log::info('FedEx Document Upload Response: ' . $response->body());
 
         if (!$response->successful()) {
             throw new \Exception($response->body());
@@ -1017,6 +1149,8 @@ class FedExService
                 'client_id' => $this->basicIntegratedVisibilityClientId,
                 'client_secret' => $this->basicIntegratedVisibilityClientSecret
             ]);
+
+            Log::info($response);
 
             if ($response->successful()) {
                 $data = $response->json();
@@ -1064,12 +1198,125 @@ class FedExService
                 'Content-Type' => 'application/json'
             ])->post($this->baseUrl . '/track/v1/trackingnumbers', $payload);
 
+            Log::info($response);
+
             if ($response->successful()) {
                 return $response->json();
             }
             throw new Exception('FedEx Tracking Error: ' . $response->body());
         } catch (Exception $e) {
             throw new Exception('FedEx Tracking Service Error: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Cancel / Void a Shipment before pickup.
+     *
+     * @param string $trackingNumber
+     * @param string|null $countryCode
+     * @return array
+     */
+    public function cancelShipment($trackingNumber, $countryCode = null)
+    {
+        $token = $this->getAccessToken();
+        $accountNumber = $this->getAccountNumber($countryCode);
+
+        $payload = [
+            'accountNumber' => [
+                'value' => $accountNumber
+            ],
+            'trackingNumber' => $trackingNumber
+        ];
+
+        try {
+            Log::info('FedEx Cancel Shipment Request:', [
+                'url' => $this->baseUrl . '/ship/v1/shipments/cancel',
+                'trackingNumber' => $trackingNumber,
+                'accountNumber' => $accountNumber
+            ]);
+
+            $response = Http::withHeaders([
+                'Authorization' => 'Bearer ' . $token,
+                'Content-Type'  => 'application/json'
+            ])->put($this->baseUrl . '/ship/v1/shipments/cancel', $payload);
+
+            Log::info('FedEx Cancel Shipment Response: ' . $response->body());
+
+            if ($response->successful()) {
+                return [
+                    'status' => true,
+                    'data'   => $response->json()
+                ];
+            }
+
+            return [
+                'status'  => false,
+                'message' => $response->body()
+            ];
+        } catch (Exception $e) {
+            Log::error('FedEx Cancel Shipment Exception: ' . $e->getMessage());
+            return [
+                'status'  => false,
+                'message' => $e->getMessage()
+            ];
+        }
+    }
+
+    /**
+     * Cancel a Pickup Request before pickup.
+     *
+     * @param string $pickupConfirmationCode
+     * @param string|null $scheduledDate (Y-m-d)
+     * @param string|null $countryCode
+     * @return array
+     */
+    public function cancelPickup($pickupConfirmationCode, $scheduledDate = null, $countryCode = null)
+    {
+        $token = $this->getAccessToken();
+        $accountNumber = $this->getAccountNumber($countryCode);
+        $pickupDate = $scheduledDate ? \Carbon\Carbon::parse($scheduledDate)->format('Y-m-d') : now()->format('Y-m-d');
+
+        $payload = [
+            'associatedAccountNumber' => [
+                'value' => $accountNumber
+            ],
+            'pickupConfirmationCode' => $pickupConfirmationCode,
+            'scheduledDate'          => $pickupDate,
+            'carrierCode'            => 'FDXE',
+            'remarks'                => 'Order cancelled by merchant'
+        ];
+
+        try {
+            Log::info('FedEx Cancel Pickup Request:', [
+                'url' => $this->baseUrl . '/pickup/v1/pickups/cancel',
+                'code' => $pickupConfirmationCode,
+                'accountNumber' => $accountNumber
+            ]);
+
+            $response = Http::withHeaders([
+                'Authorization' => 'Bearer ' . $token,
+                'Content-Type'  => 'application/json'
+            ])->put($this->baseUrl . '/pickup/v1/pickups/cancel', $payload);
+
+            Log::info('FedEx Cancel Pickup Response: ' . $response->body());
+
+            if ($response->successful()) {
+                return [
+                    'status' => true,
+                    'data'   => $response->json()
+                ];
+            }
+
+            return [
+                'status'  => false,
+                'message' => $response->body()
+            ];
+        } catch (Exception $e) {
+            Log::error('FedEx Cancel Pickup Exception: ' . $e->getMessage());
+            return [
+                'status'  => false,
+                'message' => $e->getMessage()
+            ];
         }
     }
 }

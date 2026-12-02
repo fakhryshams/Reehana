@@ -38,6 +38,7 @@ return [
     ],
 
     'fedex' => [
+        'enabled' => env('FEDEX_SHIPPING_ENABLED', false),
         'key' => env('FEDEX_CLIENT_ID'),
         'secret' => env('FEDEX_CLIENT_SECRET'),
         'account_number' => env('FEDEX_ACCOUNT_NUMBER'),
@@ -45,5 +46,14 @@ return [
         'document_upload_base_url' => env('FEDEX_DOCUMENT_UPLOAD_BASE_URL', 'https://documentapitest.prod.fedex.com/sandbox'),
         'basic_integrated_visibility_client_id' => env('FEDEX_BASIC_INTEGRATED_VISIBILITY_CLIENT_CLIENT_ID'),
         'basic_integrated_visibility_client_secret' => env('FEDEX_BASIC_INTEGRATED_VISIBILITY_CLIENT_SECRET'),
+    ],
+
+    'upayments' => [
+        'merchant'   => env('PAYMENT_MERCHANT', ''),
+        'username'   => env('PAYMENT_USERNAME', ''),
+        'password'   => env('PAYMENT_PASSWORD', ''),
+        'base_url'   => env('PAYMENT_URL', 'https://uapi.upayments.com/api/v1/'),
+        'api_key'    => env('PAYMENT_API_KEY', ''),
+        'hmac_secret'=> env('PAYMENT_HMAC_SECRET_KEY', ''),
     ],
 ];

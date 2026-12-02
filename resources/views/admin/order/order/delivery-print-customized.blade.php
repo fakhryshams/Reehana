@@ -72,14 +72,26 @@
                     <div class="col-sm-4 invoice-col" style="font-size:20px;">
                         <b>{{__('admin.customer-info')}}</b>
                         <address>
-                            {{$user?ucfirst($user->first_name):''}} {{$user?ucfirst($user->last_name):''}}<br>
-                            {{__('admin.email')}} : {{$user->email}}<br>
-                            <strong>{{__('admin.phone')}} : </strong>{{$userAddress->phone ?? ""}}
+                            @php
+                                $cDetails = json_decode($orderDetail->custom_order_details, true);
+                                $cCust = $cDetails['customer'] ?? null;
+                                $actualShippingAddr = $orderDetail->getShippingAddress();
+                                $sName = $actualShippingAddr ? ($actualShippingAddr->first_name . ' ' . $actualShippingAddr->last_name) : '';
+                                $sEmail = $actualShippingAddr ? $actualShippingAddr->email : '';
+                                $sPhone = $actualShippingAddr ? $actualShippingAddr->phone : '';
+                                
+                                $resolvedCustName = !empty($cCust['name']) ? ucfirst($cCust['name']) : (!empty(trim($sName)) ? ucfirst(trim($sName)) : ($user ? ucfirst($user->first_name . ' ' . $user->last_name) : ''));
+                                $resolvedCustEmail = !empty($cCust['email']) ? $cCust['email'] : (!empty($orderDetail->email) ? $orderDetail->email : (!empty($sEmail) ? $sEmail : ($user ? $user->email : '')));
+                                $resolvedCustPhone = !empty($cCust['phone']) ? $cCust['phone'] : (!empty($sPhone) ? $sPhone : ($userAddress->phone ?? ''));
+                            @endphp
+                            {{ $resolvedCustName }}<br>
+                            @if($resolvedCustEmail){{__('admin.email')}} : {{ $resolvedCustEmail }}<br>@endif
+                            <strong>{{__('admin.phone')}} : </strong>{{ $resolvedCustPhone ?? ""}}
                         </address>
                     </div>
 
                     <div class="col-sm-4">
-                        <b><u>{{__('admin.billing-info')}}</u></b>
+                        <b><u>{{__('admin.shipping-info')}}</u></b>
                         <?php
                                 $customOrderDetails = json_decode($orderDetail->custom_order_details, true);
                                 $customerInfo = isset($customOrderDetails['customer']) ? $customOrderDetails['customer'] : null;
@@ -98,29 +110,16 @@
                                 ?>
                                 @if(isset($cust['block']) && $cust['block'])<div><strong>Appartment :</strong> {{ e($cust['block']) }}</div>@endif
                                 @if(isset($cust['floor']) && $cust['floor'])<div><strong>Floor :</strong> {{ e($cust['floor']) }}</div>@endif
+                                @if(isset($cust['street']) && $cust['street'])<div><strong>Street :</strong> {{ e($cust['street']) }}</div>@endif
                                 @if(isset($cust['house_number']) && $cust['house_number'])<div><strong>House Number :</strong> {{ e($cust['house_number']) }}</div>@endif
                                 @if(isset($cust['city']) && $cust['city'])<div><strong>City :</strong> {{ e(ucfirst($cust['city'])) }}</div>@endif
+                                @if(!empty($cust['state']) || !empty($cust['state_or_province_code']))<div><strong>State :</strong> {{ e(!empty($cust['state']) ? $cust['state'] : $cust['state_or_province_code']) }}</div>@endif
+                                @if(isset($cust['pin_code']) && $cust['pin_code'])<div><strong>Pin Code :</strong> {{ e($cust['pin_code']) }}</div>@endif
                                 @if($countryName)<div><strong>Country :</strong> {{ e($countryName) }}</div>@endif
                                 @if(isset($cust['address_detail']) && $cust['address_detail'])<div><strong>Address Detail :</strong> {{ e($cust['address_detail']) }}</div>@endif
                                 @if(isset($cust['note']) && $cust['note'])<div><strong>{{ __('admin.note') }} :</strong> {!! nl2br(e($cust['note'])) !!}</div>@endif
                                 <strong>{{__('admin.email')}} : </strong>{{ $customerInfo['email'] ?? '' }}<br>
                                 <strong>{{__('admin.phone')}} : </strong>{{ $customerInfo['phone'] ?? '' }}<br>
-                            </address>
-                            @elseif($shippingAddress->is_billing_address==0)
-                            <address>
-                                {{$userAddress?ucfirst($userAddress->billing_first_name):''}} {{$userAddress?ucfirst($userAddress->billing_last_name):''}}<br>
-                                {!! $billingAddress->billing_appartment ? '<strong>Appartment :</strong> '.$billingAddress->billing_appartment."<br>" : ''!!}
-                                {!!$billingAddress->billing_floor?'<strong>Floor :</strong> '.$billingAddress->billing_floor."<br> ":''!!}
-                                    {!! $billingAddress->billing_area? '<strong>Area :</strong> '. $billingAddress->billing_area."<br>":''!!}
-                                {!!$billingAddress->billing_block? '<strong>Block :</strong> '. $billingAddress->billing_block."<br>":''!!}
-                                {!! $billingAddress->billing_street? '<strong>Street : </strong>'. $billingAddress->billing_street."<br>":''!!}
-                                {!!$billingAddress->billing_house_number? '<strong>House Number : </strong>'.$billingAddress->billing_house_number."<br> ":''!!}
-                                
-                                {!!$billingCity ? '<strong>City : </strong>'. ucfirst($billingCity).'<br>' : ''!!}
-                                {!!isset($billingAddressCountry->country_name)? '<strong>Country :</strong> '.ucfirst($billingAddressCountry->country_name)." ":''!!}<br>
-                                {!!$billingAddress->pin_code? '<strong>Pin Code :</strong> '.$billingAddress->pin_code:""!!}
-                                {!!$shippingAddress->billing_address_detail?'<strong>Address Detail : </strong>'.$shippingAddress->billing_address_detail ."<br>":''!!}
-                                <strong>{{__('admin.phone')}} : </strong>{{$billingAddress->billing_phone}}<br>
                             </address>
                             @else
                             <address>
@@ -133,6 +132,7 @@
                                 
                                 {!!$shippingAddress->house_number? '<strong>House Number : </strong> '. $shippingAddress->house_number:''!!}<br>
                                 {!! $shippingCity ? '<strong>City :</strong> '. ucfirst($shippingCity).'<br>' : ''!!}
+                                 {!!$shippingAddress->state_or_province_code? '<strong>State Or Province Code : </strong> '. $shippingAddress->state_or_province_code:''!!}<br>
                                 {!!$shippingAddressCountry->country_name? '<strong>Country :</strong> '.$shippingAddressCountry->country_name." ":''!!}
                                 {!!$shippingAddress->pin_code?'<strong> Pin Code :</strong> '. $shippingAddress->pin_code:""!!}<br>
                                 {!!$shippingAddress->address_detail?'<strong>Address Detail : </strong>'.$shippingAddress->address_detail ."<br>":''!!}

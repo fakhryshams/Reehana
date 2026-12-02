@@ -21,6 +21,7 @@ use App\AdminModel\City\AdminCityDescription;
 use App\Exceptions\FedExAddressValidationException;
 use App\Exceptions\FedExRateException;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Log;
 
 class CartController extends Controller {
 
@@ -35,6 +36,7 @@ class CartController extends Controller {
 		$country  = AdminCountry::getCountry(1);
 		$cart = [];
 		$totalShipping = 0;
+		$productShipping = [];
 		$customizedOrder = session('customized_order_details');
 		if (!empty($customizedOrder) && is_array($customizedOrder)) {
 			$sanitizedCustomOrder = $this->sanitizeCustomizedOrderDetails($customizedOrder);
@@ -92,23 +94,130 @@ class CartController extends Controller {
 						$user->id
 					);
 					session()->forget('checkout_error');
-				} catch (FedExAddressValidationException | FedExRateException $e) {
+				} catch (FedExAddressValidationException $e) {
 					session()->flash('checkout_error', $e->getMessage());
+					$shippingData = ['totalShipping' => 0, 'productShipping' => []];
+				} catch (FedExRateException $e) {
+					// FedEx required for international — surface unavailable message
+					session()->flash('checkout_error', 'Shipping charges are currently unavailable. Please refresh the page to try again.');
 					$shippingData = ['totalShipping' => 0, 'productShipping' => []];
 				}
 				
 				$totalShipping = $shippingData['totalShipping'];
 				$productShipping = $shippingData['productShipping'];
 
+				$cartSubTotal = 0;
 				foreach ($cart as $record) {
-					$record->shipping_cost = $productShipping[$record->product_id] ?? 0;
+					$product = AdminProduct::find($record->product_id);
+					if (!$product) continue;
+					$pReg = $product->product_regular_price;
+					$pSale = $product->product_sale_price;
+					if ($record->size_id || $record->color_id) {
+						$attr = $product->getProductAttributeProductPage($product->id, $record->size_id, $record->color_id);
+						if ($attr) {
+							$pReg = $attr->product_regular_price;
+							$pSale = $attr->product_sale_price;
+						}
+					}
+					$price = ($product->is_product_sale_price_null == 0 && $pSale) ? $pSale : $pReg;
+					$cartSubTotal += ($price * $record->quantity);
+					if ($record->is_monogram == 1) {
+						$currency = Helper::getDefaultCurrency();
+						$currencyRate = (float)($currency->value ?? 1);
+						$monogramPrice = Helper::getMonogramPrice() * ($currencyRate > 0 ? $currencyRate : 1);
+						if ($record->is_same == 1) {
+							$cartSubTotal += ($monogramPrice * $record->quantity);
+						} else {
+							$monogramCount = \App\UserModel\Cart\MonogramShoppingCartDetail::where('shopping_cart_detail_id', $record->id)->count();
+							$cartSubTotal += ($monogramPrice * $monogramCount);
+						}
+					}
+				}
+
+				$totalShipping = Helper::getShippingAmount($cartSubTotal, $totalShipping, $address);
+
+				// Scale productShipping proportionally if getShippingAmount changed or returned 0 (free shipping)
+				$totalShippingFloat = (float) str_replace(',', '', (string) $totalShipping);
+				$rawShippingFloat = (float) str_replace(',', '', (string) ($shippingData['totalShipping'] ?? 0));
+				if ($totalShippingFloat <= 0) {
+					foreach ($productShipping as $pid => $v) {
+						$productShipping[$pid] = Helper::formatNumber(0);
+					}
+				} elseif ($rawShippingFloat > 0 && abs($totalShippingFloat - $rawShippingFloat) > 0.0001) {
+					$runningSum = 0;
+					$keys = array_keys($productShipping);
+					$lastKey = end($keys);
+					foreach ($productShipping as $pid => $v) {
+						if ($pid === $lastKey) {
+							$itemShipping = round($totalShippingFloat - $runningSum, 3);
+						} else {
+							$oldVal = (float) str_replace(',', '', (string) $v);
+							$itemShipping = round($totalShippingFloat * ($oldVal / $rawShippingFloat), 3);
+							$runningSum += $itemShipping;
+						}
+						$productShipping[$pid] = Helper::formatNumber($itemShipping);
+					}
+				}
+
+				foreach ($cart as $record) {
+					$record->shipping_cost = $totalShipping;
 				}
 			}
 		} elseif (session('cart')) {
 			$cart = Helper::getShoppingCart();
+			if (count($cart) > 0) {
+				$cartSubTotal = 0;
+				foreach ($cart as $record) {
+					$product = AdminProduct::find($record->product_id);
+					if (!$product) continue;
+					$pReg = $product->product_regular_price;
+					$pSale = $product->product_sale_price;
+					if ($record->size_id || $record->color_id) {
+						$attr = $product->getProductAttributeProductPage($product->id, $record->size_id, $record->color_id);
+						if ($attr) {
+							$pReg = $attr->product_regular_price;
+							$pSale = $attr->product_sale_price;
+						}
+					}
+					$price = ($product->is_product_sale_price_null == 0 && $pSale) ? $pSale : $pReg;
+					$cartSubTotal += ($price * $record->quantity);
+				}
+				$shippingService = new ShippingService();
+				try {
+					$shippingData = $shippingService->getShippingWithCache(null, $cart, null);
+					$rawShipping = (float) str_replace(',', '', (string) ($shippingData['totalShipping'] ?? 0));
+					$productShipping = $shippingData['productShipping'] ?? [];
+				} catch (\Exception $e) {
+					$rawShipping = 0;
+				}
+				$totalShipping = Helper::getShippingAmount($cartSubTotal, $rawShipping, null);
+				$totalShippingFloat = (float) str_replace(',', '', (string) $totalShipping);
+				if ($totalShippingFloat <= 0) {
+					foreach ($productShipping as $pid => $v) {
+						$productShipping[$pid] = Helper::formatNumber(0);
+					}
+				} elseif ($rawShipping > 0 && abs($totalShippingFloat - $rawShipping) > 0.0001) {
+					$runningSum = 0;
+					$keys = array_keys($productShipping);
+					$lastKey = end($keys);
+					foreach ($productShipping as $pid => $v) {
+						if ($pid === $lastKey) {
+							$itemShipping = round($totalShippingFloat - $runningSum, 3);
+						} else {
+							$oldVal = (float) str_replace(',', '', (string) $v);
+							$itemShipping = round($totalShippingFloat * ($oldVal / $rawShipping), 3);
+							$runningSum += $itemShipping;
+						}
+						$productShipping[$pid] = Helper::formatNumber($itemShipping);
+					}
+				}
+				foreach ($cart as $record) {
+					$record->shipping_cost = $totalShipping;
+				}
+			}
 		}
 
-		return view('web.cart.index', compact('country', 'totalShipping', 'cart', 'pendingDrafts', 'activeDraftId'));
+		return view('web.cart.index', compact('country', 'totalShipping', 'cart', 'pendingDrafts', 'activeDraftId', 'productShipping'));
 	}
 
 	public function removeCart($id, $sizeId = '', $colorId = '') {
@@ -129,7 +238,22 @@ class CartController extends Controller {
 				if ($shoppingCartDetail->delete()) {
 					$shoppingCartCount = ShoppingCartDetail::where('user_id', $user->id)->count();
 					DB::commit();
-					return array('status' => true, 'message' => \Lang::get($this->langFile . '.product-remove-cart-message'), 'count' => $shoppingCartCount, 'data' => $this->getUpdatedProduct(), 'view' => \View::make('web.product.cart')->render());
+					$shippingDataFull = $this->getShippingData();
+					$shippingCharge = 0;
+					$data = $this->getUpdatedProduct();
+					if (count($data) > 0 && isset($data[count($data) - 1]['shipping'])) {
+						$shippingCharge = (float) str_replace(',', '', (string) $data[count($data) - 1]['shipping']);
+					}
+					return array(
+						'status' => true,
+						'message' => \Lang::get($this->langFile . '.product-remove-cart-message'),
+						'count' => $shoppingCartCount,
+						'data' => $data,
+						'shipping' => Helper::formatNumber($shippingCharge),
+						'productShipping' => $shippingDataFull['productShipping'] ?? [],
+						'shippingUnavailable' => !empty($shippingDataFull['unavailable']),
+						'view' => \View::make('web.product.cart')->render()
+					);
 				} else {
 					DB::rollback();
 					return array('status' => false, 'message' => \Lang::get($this->langFile . '.error-message'));
@@ -157,7 +281,22 @@ class CartController extends Controller {
 						// session::forget('cart');
 					}
 					DB::commit();
-					return array('status' => true, 'message' => \Lang::get($this->langFile . '.product-remove-cart-message'), 'count' => $shoppingCartCount, 'data' => $this->getUpdatedProduct(), 'view' => \View::make('web.product.cart')->render());
+					$shippingDataFull = $this->getShippingData();
+					$shippingCharge = 0;
+					$data = $this->getUpdatedProduct();
+					if (count($data) > 0 && isset($data[count($data) - 1]['shipping'])) {
+						$shippingCharge = (float) str_replace(',', '', (string) $data[count($data) - 1]['shipping']);
+					}
+					return array(
+						'status' => true,
+						'message' => \Lang::get($this->langFile . '.product-remove-cart-message'),
+						'count' => $shoppingCartCount,
+						'data' => $data,
+						'shipping' => Helper::formatNumber($shippingCharge),
+						'productShipping' => $shippingDataFull['productShipping'] ?? [],
+						'shippingUnavailable' => !empty($shippingDataFull['unavailable']),
+						'view' => \View::make('web.product.cart')->render()
+					);
 				} else {
 					DB::rollback();
 					return array('status' => false, 'message' => \Lang::get($this->langFile . '.error-message'));
@@ -170,54 +309,119 @@ class CartController extends Controller {
 	public function getUpdatedProduct() {
 		$cart = [];
 		$priceUpdate = [];
-		$total = 0;
 		$user = Auth::user();
 		$tax = Helper::getTax();
 		$monogramPrice = \App\Helpers\Helper::getMonogramPrice();
-		$ismonogram = false;
+		$currency = Helper::getDefaultCurrency();
 
 		if ($user) {
 			$cart = ShoppingCartDetail::where('user_id', $user->id)->get();
 		} elseif (session('cart')) {
-
 			$cart = ShoppingCartDetail::where('shopping_cart_id', session('cart'))->get();
 		}
 
-		$appliedCoupon = [];
-
-		$appliedCoupon = session('couponCode');
-		if ($user) {
-			if ($appliedCoupon && isset($appliedCoupon['user_id'])) {
-				if ($user && $appliedCoupon['user_id'] != $user->id) {
-					$appliedCoupon = [];
+		// 1. Calculate regular cart subtotal across all items
+		$regularCartTotal = 0;
+		foreach ($cart as $record) {
+			if (isset($record->is_active) && $record->is_active == 0) {
+				continue;
+			}
+			$product = AdminProduct::find($record->product_id);
+			if (!$product) continue;
+			$pReg = $product->product_regular_price;
+			$pSale = $product->product_sale_price;
+			if ($record->size_id || $record->color_id) {
+				$attr = $product->getProductAttributeProductPage($product->id, $record->size_id, $record->color_id);
+				if ($attr) {
+					$pReg = $attr->product_regular_price;
+					$pSale = $attr->product_sale_price;
+				}
+			}
+			$price = ($product->is_product_sale_price_null == 0 && $pSale) ? $pSale : $pReg;
+			$regularCartTotal += ($price * $record->quantity);
+			if ($record->is_monogram == 1) {
+				$currencyRate = (float)($currency->value ?? 1);
+				$convertedMonogramPrice = $monogramPrice * ($currencyRate > 0 ? $currencyRate : 1);
+				if ($record->is_same == 1) {
+					$regularCartTotal += ($convertedMonogramPrice * $record->quantity);
+				} else {
+					$monogramCount = \App\UserModel\Cart\MonogramShoppingCartDetail::where('shopping_cart_detail_id', $record->id)->count();
+					$regularCartTotal += ($convertedMonogramPrice * $monogramCount);
 				}
 			}
 		}
 
-		$shippingcharge = 0;
+		// 2. Authoritative regular shipping calculation using configured threshold
+		$baseShipping = $this->getUpdatedShipping();
+		$shippingcharge = Helper::getShippingAmount($regularCartTotal, $baseShipping);
+
+		// 3. Coupon calculation on regular subtotal
+		$appliedCoupon = session('couponCode');
+		if ($user && $appliedCoupon && isset($appliedCoupon['user_id']) && $appliedCoupon['user_id'] != $user->id) {
+			$appliedCoupon = [];
+		}
+		$couponDiscountFinal = 0;
+		if ($appliedCoupon) {
+			$couponDiscountIn = $appliedCoupon['coupon_discount_in'] ?? '';
+			$couponDiscount = $appliedCoupon['coupon_discount'] ?? 0;
+			if ($couponDiscountIn && $couponDiscount) {
+				if ($couponDiscountIn == 'P') {
+					$couponDiscountFinal = ($regularCartTotal * $couponDiscount) / 100;
+				} else if ($couponDiscountIn == 'F') {
+					$couponDiscountFinal = $regularCartTotal - $couponDiscount;
+				}
+			}
+		}
+
+		// 4. Gift wrap and Gift box calculations
+		$setting = \App\Helpers\Helper::getSetting();
+		$giftprice = 0;
+		if (session('gift_wrap')) {
+			$giftWrapSetting = $setting->firstWhere('id', 33);
+			$giftprice = $giftWrapSetting ? (float)$giftWrapSetting->setting_val : 0;
+			$giftMinPrice = \App\Helpers\Helper::getGiftMinPrice() * ($currency->value ?? 1);
+			if ($regularCartTotal >= $giftMinPrice) {
+				$giftprice = 0;
+			}
+		}
+
+		$giftboxprice = 0;
+		if (session('gift_box')) {
+			$giftBoxSetting = $setting->firstWhere('id', 43);
+			$giftboxprice = $giftBoxSetting ? (float)$giftBoxSetting->setting_val : 0;
+			$giftboxMinPrice = \App\Helpers\Helper::getGiftBoxMinPrice() * ($currency->value ?? 1);
+			if ($regularCartTotal >= $giftboxMinPrice) {
+				$giftboxprice = 0;
+			}
+		}
+
+		$giftprice = $giftprice * ($currency->value ?? 1);
+		$giftboxprice = $giftboxprice * ($currency->value ?? 1);
+
+		// Custom order advance
+		$customOrderDetails = session('customized_order_details');
+		$customAdvance = 0;
+		if ($customOrderDetails && isset($customOrderDetails['payment']['advance']) && is_numeric($customOrderDetails['payment']['advance'])) {
+			$customAdvance = (float) str_replace(',', '', (string)$customOrderDetails['payment']['advance']);
+		}
+
+		$taxval = ($regularCartTotal * $tax) / 100;
+		$regularPayable = max(0, $regularCartTotal + $shippingcharge + $giftprice + $giftboxprice - $couponDiscountFinal);
+		$final_total = $regularPayable + $customAdvance;
 
 		foreach ($cart as $id => $record) {
 			$intlShipFlag = true;
-
 			$id = $record->product_id;
-			if ($record->is_monogram == 1) {
-				$ismonogram = true;
-
-				$monogramCount = \App\UserModel\Cart\MonogramShoppingCartDetail::where('shopping_cart_detail_id', $record->id)->count();
-			} else {
-				$ismonogram = false;
-			}
-
 			$product = AdminProduct::find($id);
+			if (!$product) continue;
 
 			$sizeId = $record['size_id'];
 			$colorId = $record['color_id'];
 			$product_weight = $product->product_weight;
 
-			
-			$product_regular_price      =  $product->product_regular_price;
-            $product_sale_price         = $product->product_sale_price ;
-            $is_product_sale_price_null = $product->is_product_sale_price_null;
+			$product_regular_price = $product->product_regular_price;
+			$product_sale_price = $product->product_sale_price;
+			$is_product_sale_price_null = $product->is_product_sale_price_null;
 
 			if ($sizeId || $colorId) {
 				$attributePrice = $product->getProductAttributeProductPage($product->id, $sizeId, $colorId);
@@ -228,102 +432,20 @@ class CartController extends Controller {
 					$product_weight = $attributePrice->weight;
 				}
 			}
-			$price = $product_sale_price ? $product_sale_price : $product_regular_price;
-
-			/*
-				                             *  Convert Currency Rate
-			*/
-			$currency = Helper::getDefaultCurrency();
-
-			if ($currency) {
-			//	$price = $price * $currency->value;
-			}
-
+			$price = ($is_product_sale_price_null == 0 && $product_sale_price) ? $product_sale_price : $product_regular_price;
 			$sub_total = $price * $record['quantity'];
 
 			if (isset($record->is_active) && $record->is_active == 0) {
-				//Do not update total... as in this case product does not allow intl ship
 				$intlShipFlag = false;
-			} else {
-				$total += $sub_total;
 			}
-
-			if ($ismonogram) {
-				if ($record['is_same'] == 1) {
-					$total = $total + ($monogramPrice * $record['quantity']);
-				} else {
-					$total = $total + ($monogramPrice * $monogramCount);
-				}
-			}
-			$taxval = ($total * $tax) / 100;
-
-			// Preserve main order total (exclude customized advance), compute coupon on mainTotal
-			$mainTotal = $total;
-			$customOrderDetails = session('customized_order_details');
-			$customAdvance = 0;
-			if($customOrderDetails && isset($customOrderDetails['payment']['advance']) && is_numeric($customOrderDetails['payment']['advance'])) {
-				$customAdvance = (float) str_replace(',', '', $customOrderDetails['payment']['advance']);
-			}
-			// total now includes customized advance for final display
-			$total = $mainTotal + $customAdvance;
-
-			$couponDiscountFinal = 0;
-
-			if ($appliedCoupon) {
-				$couponDiscountIn = isset($appliedCoupon['coupon_discount_in']) ? $appliedCoupon['coupon_discount_in'] : '';
-				$couponDiscount = isset($appliedCoupon['coupon_discount']) ? $appliedCoupon['coupon_discount'] : '';
-
-				if ($couponDiscountIn && $couponDiscount) {
-					if ($couponDiscountIn == 'P') {
-						$couponDiscountFinal = ($mainTotal * $couponDiscount) / 100;
-					} else if ($couponDiscountIn == 'F') {
-						$couponDiscountFinal = $mainTotal - $couponDiscount;
-					}
-				}
-			}
-			$giftprice = 0;
-
-			$gift_wrap = ['is_gift' => 0, 'title' => '', 'message' => ''];
-			if (session('gift_wrap')) {
-				$setting = \App\Helpers\Helper::getSetting();
-				$gift_wrap = session('gift_wrap');
-				$giftWrapSetting = $setting->firstWhere('id', 33);
-				$giftprice = $giftWrapSetting ? $giftWrapSetting->setting_val : 0;
-				$giftMinPrice = \App\Helpers\Helper::getGiftMinPrice() * ($currency->value ?? 1);
-
-				if ($total >= $giftMinPrice) {
-					$giftprice = 0;
-				}
-			}
-
-			$giftboxprice = 0;
-			$gift_box = ['is_gift' => 0, 'title' => '', 'message' => ''];
-			if (session('gift_box')) {
-				$setting = \App\Helpers\Helper::getSetting();
-				$gift_box = session('gift_box');
-				$giftBoxSetting = $setting->firstWhere('id', 43);
-				$giftboxprice = $giftBoxSetting ? $giftBoxSetting->setting_val : 0;
-				$giftboxMinPrice = \App\Helpers\Helper::getGiftBoxMinPrice() * ($currency->value ?? 1);
-
-				if ($total >= $giftboxMinPrice) {
-					$giftboxprice = 0;
-				}
-			}
-
-			$shippingcharge = $this->getUpdatedShipping();
-			$giftprice = $giftprice * $currency->value;
-			$giftboxprice = $giftboxprice * $currency->value;
-			
-			$shippingcharge =  Helper::getShippingAmount($total, $shippingcharge);
-				
-			$final_total = $total + $shippingcharge + $giftprice + $giftboxprice - $couponDiscountFinal;
 
 			$priceUpdate[] = array(
 				'id' => $id,
 				'size_id' => $sizeId,
 				'color_id' => $colorId,
 				'price' => Helper::formatNumber($sub_total),
-				'total' => Helper::formatNumber($total),
+				'total' => Helper::formatNumber($regularCartTotal + $customAdvance),
+				'regular_total' => Helper::formatNumber($regularCartTotal),
 				'shipping' => Helper::formatNumber($shippingcharge),
 				'tax' => Helper::formatNumber($taxval),
 				'final_total' => Helper::formatNumber($final_total),
@@ -336,37 +458,62 @@ class CartController extends Controller {
 
     public function getUpdatedShipping()
     {
+        $shippingData = $this->getShippingData();
+        return (float)($shippingData['totalShipping'] ?? 0);
+    }
+
+    /**
+     * Returns both the cart-level total shipping AND per-product weight-split amounts.
+     * Used by cart update and remove AJAX responses so each product box shows its own share.
+     */
+    public function getShippingData(): array
+    {
         $user = Auth::user();
         $cart = [];
         $address = null;
 
         if ($user) {
             $cart = ShoppingCartDetail::where('user_id', $user->id)->get();
-            $address = UserAddress::where('user_id', $user->id)->where('is_default', 1)->first();
+            $selectedAddressId = session('default_address');
+            if ($selectedAddressId) {
+                $address = UserAddress::where('id', $selectedAddressId)->where('is_active', 1)->first();
+            }
+            if (!$address) {
+                $address = UserAddress::where('user_id', $user->id)->where('is_default', 1)->first();
+            }
         } elseif (session('cart')) {
             $cart = ShoppingCartDetail::where('shopping_cart_id', session('cart'))->get();
+        }
+
+        if (count($cart) == 0) {
+            return ['totalShipping' => 0, 'productShipping' => []];
         }
 
         $shippingService = new ShippingService();
         try {
             $shippingData = $shippingService->getShippingWithCache(
-        		$address,
-    			$cart,
-    			$user ? $user->id : null
-    		);
+                $address,
+                $cart,
+                $user ? $user->id : null
+            );
         } catch (FedExAddressValidationException | FedExRateException $e) {
             session()->flash('checkout_error', $e->getMessage());
-            return 0;
+            return ['totalShipping' => 0, 'productShipping' => [], 'unavailable' => true];
+        } catch (\Exception $e) {
+            return ['totalShipping' => 0, 'productShipping' => [], 'unavailable' => true];
         }
 
-        return $shippingData['totalShipping'];
+        return [
+            'totalShipping'   => (float) str_replace(',', '', (string) ($shippingData['totalShipping'] ?? 0)),
+            'productShipping' => $shippingData['productShipping'] ?? [],
+        ];
     }
 
 	public function getCustomizedItem() {
 		return view('web.cart.custimized-order-item');
 	}
 
-	public function customizedPreview(\Illuminate\Http\Request $request)
+	private function data(\Illuminate\Http\Request $request): array
 	{
 		$customizedOrder = session('customized_order_details', []);
 		if ($request->filled('temporary_order_id')) {
@@ -392,7 +539,7 @@ class CartController extends Controller {
 		$items = $customizedOrder['items'] ?? [];
 
 		if (empty($items)) {
-			return redirect()->route('web.cart.index');
+			return [];
 		}
 
 		$language = Helper::getLanguage();
@@ -488,7 +635,7 @@ class CartController extends Controller {
 		$previewSource = $request->get('source', session('customized_preview_source', 'cart'));
 		session(['customized_preview_source' => $previewSource]);
 
-		return view('web.cart.customized-preview', compact(
+		return compact(
 			'customizedOrder',
 			'previewItems',
 			'customer',
@@ -507,7 +654,305 @@ class CartController extends Controller {
 			'language',
 			'previewSource',
 			'temporaryOrderId'
-		));
+		);
+	}
+
+	public function customizedPreview(\Illuminate\Http\Request $request)
+	{
+		$data = $this->data($request);
+		if (empty($data) || empty($data['previewItems'])) {
+			return redirect()->route('web.cart.index');
+		}
+
+		return view('web.cart.customized-preview', $data);
+	}
+
+	public function pdf(\Illuminate\Http\Request $request)
+	{
+		try {
+			$data = $this->data($request);
+			if (empty($data) || empty($data['previewItems'])) {
+				abort(404, 'No items found for customized order preview.');
+			}
+
+			// Pre-calculate extra view attributes for PDF consistency
+			$data['customerCountry'] = '';
+			if (!empty($data['customer']['country_id'])) {
+				$cn = \App\AdminModel\AdminCountryDescription::where('country_id', $data['customer']['country_id'])->first();
+				$data['customerCountry'] = $cn ? $cn->country_name : '';
+			}
+
+			$data['documentDate'] = now()->format('d M, Y');
+			$data['tempDocPrefix'] = $data['isPurchaseOrder'] ? 'T-PO' : 'T-QO';
+			$data['headPrefix'] = $data['tempDocPrefix'];
+			$data['summaryLabel'] = $data['isPurchaseOrder'] ? __('web.po_summary') : __('web.qo_summary');
+			$data['itemsCount'] = count($data['previewItems']);
+			$data['pendingAmount'] = $data['isPurchaseOrder'] ? max(0, $data['grandTotal'] - $data['advance']) : $data['grandTotal'];
+
+			// Dynamic columns
+			$showColor = false;
+			$showSize = false;
+			$showItemCode = false;
+			foreach ($data['previewItems'] as $pi) {
+				if (!empty($pi['color'])) $showColor = true;
+				if (!empty($pi['size'])) $showSize = true;
+				if (!empty($pi['item_code'])) $showItemCode = true;
+			}
+			$data['showColor'] = $showColor;
+			$data['showSize'] = $showSize;
+			$data['showItemCode'] = $showItemCode;
+
+			// Sort items identical to preview
+			$visibleItems = collect($data['previewItems'])->values()->all();
+			usort($visibleItems, function ($a, $b) {
+				$aHasData = !empty($a['product_title'])
+					|| !empty($a['item_code'])
+					|| !empty($a['description'])
+					|| !empty($a['image'])
+					|| !empty($a['color'])
+					|| !empty($a['size'])
+					|| !empty($a['quantity'])
+					|| !empty($a['price'])
+					|| !empty($a['total']);
+
+				$bHasData = !empty($b['product_title'])
+					|| !empty($b['item_code'])
+					|| !empty($b['description'])
+					|| !empty($b['image'])
+					|| !empty($b['color'])
+					|| !empty($b['size'])
+					|| !empty($b['quantity'])
+					|| !empty($b['price'])
+					|| !empty($b['total']);
+
+				if ($aHasData === $bHasData) {
+					return 0;
+				}
+				return $aHasData ? 1 : -1;
+			});
+			$data['visibleItems'] = $visibleItems;
+
+			// Image path resolver with absolute local path fallback & rounded-corners generator
+			$data['pdfLogo'] = public_path('front/img/Rehana-Logo-HD-Left.png');
+			$defaultImg = public_path('storage/default.png');
+			if (!file_exists($defaultImg)) {
+				$defaultImg = storage_path('app/public/default.png');
+			}
+			$data['defaultImagePath'] = $defaultImg;
+			$data['resolveImagePath'] = function ($rawPath) use ($defaultImg) {
+				if (empty($rawPath)) {
+					$matched = $defaultImg;
+				} else {
+					$clean = ltrim(str_replace('\\', '/', $rawPath), '/');
+					$clean = preg_replace('/^public\//', '', $clean);
+					$clean = preg_replace('/^storage\//', '', $clean);
+
+					$candidates = [
+						public_path('storage/' . $clean),
+						storage_path('app/public/' . $clean),
+						public_path($clean),
+					];
+					$matched = null;
+					foreach ($candidates as $cand) {
+						if (file_exists($cand)) {
+							$matched = $cand;
+							break;
+						}
+					}
+					if (!$matched) {
+						$matched = $defaultImg;
+					}
+				}
+
+				if (!$matched || !file_exists($matched)) {
+					return null;
+				}
+
+				// Generate cached rounded-corner thumbnail with border
+				try {
+					$cacheDir = storage_path('app/mpdf/rounded_thumbs');
+					if (!is_dir($cacheDir)) {
+						@mkdir($cacheDir, 0775, true);
+					}
+					$cacheFile = $cacheDir . '/' . md5($matched . filemtime($matched)) . '.png';
+					if (file_exists($cacheFile)) {
+						return $cacheFile;
+					}
+
+					$info = @getimagesize($matched);
+					if (!$info) {
+						return $matched;
+					}
+					$mime = $info['mime'] ?? '';
+					if ($mime === 'image/jpeg' || $mime === 'image/jpg') {
+						$srcImg = @imagecreatefromjpeg($matched);
+					} elseif ($mime === 'image/png') {
+						$srcImg = @imagecreatefrompng($matched);
+					} elseif ($mime === 'image/webp' && function_exists('imagecreatefromwebp')) {
+						$srcImg = @imagecreatefromwebp($matched);
+					} else {
+						return $matched;
+					}
+
+					if (!$srcImg) {
+						return $matched;
+					}
+
+					$w = 208; // 52px * 4 for sharp PDF quality
+					$h = 208;
+					$radius = 16; // proportional rounded corners
+
+					$origW = imagesx($srcImg);
+					$origH = imagesy($srcImg);
+
+					$resized = imagecreatetruecolor($w, $h);
+					imagealphablending($resized, false);
+					imagesavealpha($resized, true);
+					$transparent = imagecolorallocatealpha($resized, 0, 0, 0, 127);
+					imagefilledrectangle($resized, 0, 0, $w, $h, $transparent);
+					imagecopyresampled($resized, $srcImg, 0, 0, 0, 0, $w, $h, $origW, $origH);
+					imagedestroy($srcImg);
+
+					// Mask with rounded corners
+					$mask = imagecreatetruecolor($w, $h);
+					imagealphablending($mask, false);
+					imagesavealpha($mask, true);
+					imagefilledrectangle($mask, 0, 0, $w, $h, $transparent);
+					$opaque = imagecolorallocate($mask, 255, 255, 255);
+					imagefilledrectangle($mask, $radius, 0, $w - $radius, $h, $opaque);
+					imagefilledrectangle($mask, 0, $radius, $w, $h - $radius, $opaque);
+					imagefilledellipse($mask, $radius, $radius, $radius * 2, $radius * 2, $opaque);
+					imagefilledellipse($mask, $w - $radius, $radius, $radius * 2, $radius * 2, $opaque);
+					imagefilledellipse($mask, $radius, $h - $radius, $radius * 2, $radius * 2, $opaque);
+					imagefilledellipse($mask, $w - $radius, $h - $radius, $radius * 2, $radius * 2, $opaque);
+
+					for ($x = 0; $x < $w; $x++) {
+						for ($y = 0; $y < $h; $y++) {
+							$alpha = (imagecolorat($mask, $x, $y) >> 24) & 0x7F;
+							if ($alpha > 0) {
+								$c = imagecolorat($resized, $x, $y);
+								$r = ($c >> 16) & 0xFF;
+								$g = ($c >> 8) & 0xFF;
+								$b = $c & 0xFF;
+								$newC = imagecolorallocatealpha($resized, $r, $g, $b, 127);
+								imagesetpixel($resized, $x, $y, $newC);
+							}
+						}
+					}
+					imagedestroy($mask);
+
+					// Draw neat border matching table bottom border (#dddddd) around rounded box
+					// Note: Resized canvas is 208px, displayed at 52px (ratio 4x). A 2px line rendered at 4x gives crisp 0.5px border matching table border.
+					$borderColor = imagecolorallocate($resized, 205, 205, 205);
+					imagesetthickness($resized, 2);
+					imageline($resized, $radius, 1, $w - $radius, 1, $borderColor);
+					imageline($resized, $radius, $h - 2, $w - $radius, $h - 2, $borderColor);
+					imageline($resized, 1, $radius, 1, $h - $radius, $borderColor);
+					imageline($resized, $w - 2, $radius, $w - 2, $h - $radius, $borderColor);
+					imagearc($resized, $radius, $radius, $radius * 2, $radius * 2, 180, 270, $borderColor);
+					imagearc($resized, $w - $radius - 1, $radius, $radius * 2, $radius * 2, 270, 360, $borderColor);
+					imagearc($resized, $w - $radius - 1, $h - $radius - 1, $radius * 2, $radius * 2, 0, 90, $borderColor);
+					imagearc($resized, $radius, $h - $radius - 1, $radius * 2, $radius * 2, 90, 180, $borderColor);
+
+					imagepng($resized, $cacheFile);
+					imagedestroy($resized);
+
+					return $cacheFile;
+				} catch (\Exception $e) {
+					return $matched;
+				}
+			};
+
+			$tempDir = storage_path('app/mpdf');
+			if (!is_dir($tempDir)) {
+				@mkdir($tempDir, 0775, true);
+			}
+
+			// $mpdf = new \Mpdf\Mpdf([
+			// 	'mode' => 'utf-8',
+			// 	'format' => 'A4',
+			// 	'margin_top' => 12,
+			// 	'margin_left' => 15,
+			// 	'margin_right' => 15,
+			// 	'margin_bottom' => 28,
+			// 	'margin_footer' => 6,
+			// 	'margin_header' => 5,
+			// 	'tempDir' => $tempDir,
+			// 	'autoScriptToLang' => true,
+			// 	'autoLangToFont' => true,
+			// ]);
+
+			$defaultConfig = (new \Mpdf\Config\ConfigVariables())->getDefaults();
+			$fontDirs = $defaultConfig['fontDir'];
+			$customFontDirs = array_merge($fontDirs, [
+				resource_path('fonts'),
+				storage_path('app/mpdf'),
+			]);
+
+			$defaultFontConfig = (new \Mpdf\Config\FontVariables())->getDefaults();
+			$fontData = $defaultFontConfig['fontdata'];
+			$customFontData = $fontData + [
+				'futura' => [
+					'R' => 'GOTHIC.TTF',
+					'B' => 'GOTHICB.TTF',
+					'I' => 'GOTHICI.TTF',
+					'BI' => 'GOTHICBI.TTF',
+				],
+				'poppinsmedium' => [
+					'R' => 'Poppins-Medium.ttf',
+				],
+				'poppinslight' => [
+					'R' => 'Poppins-Regular.ttf',
+				],
+			];
+
+			$mpdf = new \Mpdf\Mpdf([
+				'mode' => 'utf-8',
+				'format' => 'A4',
+
+				'margin_top' => 25,
+				'margin_left' => 8,
+				'margin_right' => 8,
+				'margin_bottom' => 25,
+
+				'margin_header' => 5,
+				'margin_footer' => 8,
+
+				'tempDir' => $tempDir,
+				'autoScriptToLang' => true,
+				'autoLangToFont' => true,
+
+				'useFixedNormalLineHeight' => true,
+				'normalLineheight' => 1.4,
+
+				'fontDir' => $customFontDirs,
+				'fontdata' => $customFontData,
+				'default_font' => 'futura',
+			]);
+
+			// $footerHtml = view('partials.pdf-footer-mpdf', $data)->render();
+
+			// // Apply footer to odd and even pages
+			// $mpdf->SetHTMLFooter($footerHtml, 'O');
+			// $mpdf->SetHTMLFooter($footerHtml, 'E');
+
+			$html = view('customized-preview-pdf', $data)->render();
+
+			$mpdf->WriteHTML($html);
+
+			$poNumber = !empty($data['temporaryOrderId']) ? $data['temporaryOrderId'] : 'ORDER';
+			$filename = "T-PO-{$poNumber}.pdf";
+
+			return response($mpdf->Output($filename, \Mpdf\Output\Destination::STRING_RETURN))
+				->header('Content-Type', 'application/pdf')
+				->header('Content-Disposition', 'inline; filename="' . $filename . '"');
+		} catch (\Exception $e) {
+			Log::error('mPDF PDF Generation Error: ' . $e->getMessage(), [
+				'exception' => $e,
+				'trace' => $e->getTraceAsString(),
+			]);
+			return response('Unable to generate PDF at this time. Please try again later.', 500);
+		}
 	}
 
 	public function submitCustomizedOrder(\Illuminate\Http\Request $request) {
@@ -519,6 +964,8 @@ class CartController extends Controller {
 			// structured address fields
 			'cust_country_id' => 'nullable',
 			'cust_city' => 'nullable',
+			'cust_state' => 'nullable',
+			'cust_pin_code' => 'nullable',
 			'cust_block' => 'nullable',
 			'cust_street' => 'nullable',
 			'cust_house_number' => 'nullable',
@@ -679,6 +1126,8 @@ class CartController extends Controller {
 				'country_id' => $request->cust_country_id,
 				'city' => $request->cust_city,
 				'city_id' => $request->cust_city_id ?? null,
+				'state' => $request->cust_state ?? null,
+				'pin_code' => $request->cust_pin_code ?? null,
 				'block' => $request->cust_block,
 				'street' => $request->cust_street,
 				'house_number' => $request->cust_house_number,
@@ -716,38 +1165,59 @@ class CartController extends Controller {
 		$isNewAddress = false;
 
 		if($customerAddressId) {
-			// Validate customer_address_id belongs to the user if provided
+			// Validate customer_address_id belongs to the customer identified by phone/email.
+			// If it belongs to a different user, treat it as a new address to prevent
+			// accidentally updating another customer's address record.
 			$customerAddress = UserAddress::where('id', $customerAddressId)->first();
 			if (!$customerAddress) {
 				$isNewAddress = true;
 			} else {
-				// Update existing address if any field is modified
-				$hasChanges = false;
-				$mappings = [
-					'address_title'  => $request->cust_address_title ?? '',
-					'first_name'     => $request->cust_name ?? null,
-					'email'          => $request->cust_email ?? null,
-					'phone'          => $request->cust_phone ?? null,
-					'country_id'     => $request->cust_country_id ?? null,
-					'city_id'        => $request->cust_city_id ?? null,
-					'city'           => $request->cust_city ?? null,
-					'block'          => $request->cust_block ?? null,
-					'street'         => $request->cust_street ?? null,
-					'house_number'   => $request->cust_house_number ?? null,
-					'floor'          => $request->cust_floor ?? null,
-					'appartment'     => $request->cust_appartment ?? null,
-					'address_detail' => $request->cust_address_detail ?? null,
-				];
+				// Verify ownership: look up the customer the form identifies
+				$ownerByPhone = $request->cust_phone ? \App\User::where('mobile', $request->cust_phone)->first() : null;
+				$ownerByEmail = (!$ownerByPhone && $request->cust_email) ? \App\User::where('email', $request->cust_email)->first() : null;
+				$identifiedUser = $ownerByPhone ?? $ownerByEmail;
 
-				foreach ($mappings as $column => $value) {
-					if ($value !== null && $customerAddress->$column != $value) {
-						$customerAddress->$column = $value;
-						$hasChanges = true;
+				if ($identifiedUser && $customerAddress->user_id !== $identifiedUser->id) {
+					// Address belongs to a different customer — do not update it
+					$isNewAddress = true;
+				} else {
+					// Update existing address if any field is modified
+					$hasChanges = false;
+					$addrRecord = $customerAddress;
+					if ($identifiedUser) {
+						$addrRecord = $identifiedUser;
 					}
-				}
+					[$addrFirstName, $addrLastName] = \App\Helpers\Helper::splitFullName($request->cust_name, $addrRecord);
 
-				if ($hasChanges) {
-					$customerAddress->save();
+					$mappings = [
+						'address_title'  => $request->cust_address_title ?? '',
+						'first_name'     => $addrFirstName ?: null,
+						'last_name'      => $addrLastName !== '' ? $addrLastName : ($customerAddress->last_name ?? ''),
+						'email'          => $request->cust_email ?? null,
+						'phone'          => $request->cust_phone ?? null,
+						'country_id'     => $request->cust_country_id ?? null,
+						'city_id'        => $request->cust_city_id ?? null,
+						'city'           => $request->cust_city ?? null,
+						'pin_code'       => $request->cust_pin_code ?? null,
+						'state_or_province_code' => $request->cust_state ?? null,
+						'block'          => $request->cust_block ?? null,
+						'street'         => $request->cust_street ?? null,
+						'house_number'   => $request->cust_house_number ?? null,
+						'floor'          => $request->cust_floor ?? null,
+						'appartment'     => $request->cust_appartment ?? null,
+						'address_detail' => $request->cust_address_detail ?? null,
+					];
+
+					foreach ($mappings as $column => $value) {
+						if ($value !== null && $customerAddress->$column != $value) {
+							$customerAddress->$column = $value;
+							$hasChanges = true;
+						}
+					}
+
+					if ($hasChanges) {
+						$customerAddress->save();
+					}
 				}
 			}
 		}
@@ -765,16 +1235,50 @@ class CartController extends Controller {
 					$user = \App\User::where('email', $request->cust_email)->first();
 				}
 
+				// Create new customer if no existing user was found
+				if (!$user) {
+					$defaultFirstName = $request->cust_phone ?? ($request->cust_email ?? 'Customer');
+					[$newFirstName, $newLastName] = \App\Helpers\Helper::splitFullName($request->cust_name, null, $defaultFirstName);
+
+					// Build a unique username from phone or email
+					$usernameBase = $request->cust_phone ?? ($request->cust_email ?? ('cust_' . time()));
+					$username = $usernameBase;
+					$usernameSuffix = 1;
+					while (\App\User::where('username', $username)->exists()) {
+						$username = $usernameBase . '_' . $usernameSuffix++;
+					}
+
+					// Use provided email; if absent store empty string (column is NOT NULL, no unique index)
+					$email = $request->cust_email ?? '';
+
+					$user = new \App\User();
+					$user->first_name  = $newFirstName;
+					$user->last_name   = $newLastName;
+					$user->username    = $username;
+					$user->email       = $email;
+					$user->mobile      = $request->cust_phone ?? '';
+					$user->password    = \Illuminate\Support\Facades\Hash::make(\Illuminate\Support\Str::random(32));
+					$user->login_type  = 'guest';
+					$user->user_type   = 'user';
+					$user->is_active   = 1;
+					$user->save();
+				}
+
 				if($user) {
+					[$addrFirstName, $addrLastName] = \App\Helpers\Helper::splitFullName($request->cust_name, $user, $user->first_name ?: 'Customer');
+
 					$model                 = new UserAddress();
-					$model->user_id        = $user->id; //Main Category
+					$model->user_id        = $user->id;
 					$model->address_title  = $request->cust_address_title ?? "";
-					$model->first_name     = $request->cust_name ?? null;
-					$model->email          = $request->cust_email ?? null;
-					$model->phone          = $request->cust_phone ?? null;
-					$model->country_id     = $request->cust_country_id ?? null;
+					$model->first_name     = $addrFirstName;
+					$model->last_name      = $addrLastName;
+					$model->email          = $request->cust_email ?? '';
+					$model->phone          = $request->cust_phone ?? $user->mobile ?? '';
+					$model->country_id     = $request->cust_country_id ?: 0;
 					$model->city_id        = $request->cust_city_id ?? null;
 					$model->city           = $request->cust_city ?? null;
+					$model->pin_code       = $request->cust_pin_code ?? null;
+					$model->state_or_province_code = $request->cust_state ?? null;
 					//$model->area           = $request->area;
 					$model->block          = $request->cust_block ?? null;
 					$model->street         = $request->cust_street ?? null;
@@ -782,6 +1286,7 @@ class CartController extends Controller {
 					$model->floor          = $request->cust_floor ?? null;
 					$model->appartment     = $request->cust_appartment ?? null;
 					$model->address_detail = $request->cust_address_detail ?? null;
+					$model->address_url    = $request->cust_address_url ?? null;
 					$model->is_default     = 1;
 
 					$model->save();
@@ -878,6 +1383,8 @@ class CartController extends Controller {
 				$tempOrder->country_id = $request->cust_country_id ?: null;
 				$tempOrder->city_id = $request->cust_city_id ?: null;
 				$tempOrder->city = $request->cust_city;
+				$tempOrder->pin_code = $request->cust_pin_code ?: null;
+				$tempOrder->state_or_province_code = $request->cust_state ?: null;
 				$tempOrder->block = $request->cust_block;
 				$tempOrder->street = $request->cust_street;
 				$tempOrder->house_number = $request->cust_house_number;
@@ -1438,7 +1945,7 @@ class CartController extends Controller {
 			 return response()->json([
 				 'status' => true,
 				 'data' => [
-					'name' => $user->first_name . ' ' . $user->last_name,
+					'name' => trim(($user->first_name ?? '') . ' ' . ($user->last_name ?? '')),
 					'email' => $user->email,
 					'phone' => $user->mobile,
 					'address' => $address
@@ -1485,7 +1992,7 @@ class CartController extends Controller {
 			return response()->json([
 				'status' => true,
 				'data' => [
-					'name' => $user->first_name . ' ' . $user->last_name,
+					'name' => trim(($user->first_name ?? '') . ' ' . ($user->last_name ?? '')),
 					'email' => $user->email,
 					'phone' => $user->mobile,
 					'addresses' => $addresses,
@@ -1566,6 +2073,9 @@ class CartController extends Controller {
 			'country_id' => $draft->country_id,
 			'city' => $draft->city,
 			'city_id' => $draft->city_id,
+			'state' => $draft->state_or_province_code,
+			'state_or_province_code' => $draft->state_or_province_code,
+			'pin_code' => $draft->pin_code,
 			'block' => $draft->block,
 			'street' => $draft->street,
 			'house_number' => $draft->house_number,

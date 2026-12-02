@@ -19,7 +19,164 @@
         <link rel="stylesheet" href="{{asset('front/css/fonts.css')}}">
         <link rel="stylesheet" href="{{asset('front/css/main.css')}}">
         <link rel="stylesheet" href="{{asset('front/css/media.css')}}">
+        <style>
+            @media print {
+                /* Monogram information section */
+                .monogram-information {
+                    display: block !important;
+                    width: 100% !important;
+                    margin-top: 8px !important;
+                    page-break-inside: avoid !important;
+                    break-inside: avoid !important;
+                }
 
+                .monogram-information > .h-flex {
+                    display: block !important;
+                    width: 100% !important;
+                }
+
+                .monogram-information > .h-flex > .h-flex {
+                    display: flex !important;
+                    flex-direction: column !important;
+                    align-items: flex-start !important;
+                    gap: 3px !important;
+                }
+
+                /* Monogram card - fixed width and equal padding */
+                .monogram-information .border-panel {
+                    display: block !important;
+                    width: 155px !important;
+                    min-width: 155px !important;
+                    max-width: 155px !important;
+                    padding: 10px !important;
+                    margin: 0 !important;
+                    box-sizing: border-box !important;
+                    border: 1px solid #ddd !important;
+                    border-radius: 9px !important;
+                    page-break-inside: avoid !important;
+                    break-inside: avoid !important;
+                }
+
+                /* Two-column layout */
+                .monogram-information .border-panel > .h-flex {
+                    display: grid !important;
+                    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                    grid-template-rows: auto auto !important;
+                    gap: 8px 6px !important;
+                    width: 100% !important;
+                    margin: 0 !important;
+                    align-items: start !important;
+                    justify-items: stretch !important;
+                }
+
+                /* Individual monogram options */
+                .monogram-information .monogram-options {
+                    display: flex !important;
+                    flex-direction: column !important;
+                    align-items: center !important;
+                    justify-content: flex-start !important;
+                    width: 100% !important;
+                    min-width: 0 !important;
+                    margin: 0 !important;
+                    text-align: center !important;
+                    box-sizing: border-box !important;
+                }
+
+                /* All labels remain on a single line */
+                .monogram-information .monogram-options > label {
+                    display: flex !important;
+                    align-items: center !important;
+                    justify-content: center !important;
+                    width: 100% !important;
+                    height: 14px !important;
+                    min-height: 14px !important;
+                    margin: 0 0 4px !important;
+                    padding: 0 !important;
+                    white-space: nowrap !important;
+                    text-align: center !important;
+                    line-height: 14px !important;
+                    box-sizing: border-box !important;
+                }
+
+                /* Information content */
+                .monogram-information .monogram-options .info {
+                    display: flex !important;
+                    align-items: center !important;
+                    justify-content: center !important;
+                    flex-wrap: wrap !important;
+                    width: 100% !important;
+                    min-width: 0 !important;
+                    max-width: 100% !important;
+                    min-height: 24px !important;
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    text-align: center !important;
+                    box-sizing: border-box !important;
+                }
+
+                /* Color information layout */
+                .monogram-information .monogram-options #colorInfo {
+                    display: flex !important;
+                    flex-direction: row !important;
+                    flex-wrap: wrap !important;
+                    align-items: center !important;
+                    justify-content: center !important;
+                    gap: 3px 4px !important;
+                    width: 100% !important;
+                    min-width: 0 !important;
+                    max-width: 100% !important;
+                    white-space: normal !important;
+                    overflow: visible !important;
+                    text-align: center !important;
+                }
+
+                /* Color swatch */
+                .monogram-information #colorInfo .color-plate {
+                    display: inline-block !important;
+                    flex: 0 0 20px !important;
+                    width: 20px !important;
+                    height: 20px !important;
+                    min-width: 20px !important;
+                    box-sizing: border-box !important;
+                }
+
+                /* Color name - automatic wrapping */
+                .monogram-information #colorInfo .monogram-color-name {
+                    display: inline-block !important;
+                    flex: 0 1 auto !important;
+                    width: auto !important;
+                    min-width: 0 !important;
+                    max-width: 100% !important;
+                    white-space: normal !important;
+                    overflow-wrap: anywhere !important;
+                    word-break: break-word !important;
+                    text-align: center !important;
+                    line-height: 1.3 !important;
+                }
+
+                /* Monogram style image */
+                .monogram-information .monogram-options .info img {
+                    display: block !important;
+                    max-width: 55px !important;
+                    max-height: 25px !important;
+                    object-fit: contain !important;
+                }
+
+                /* Price */
+                .monogram-information .monogram-price {
+                    white-space: nowrap !important;
+                }
+
+                /* Preserve colors in print */
+                .monogram-information,
+                .monogram-information .border-panel,
+                .monogram-information .color-plate {
+                    -webkit-print-color-adjust: exact !important;
+                    print-color-adjust: exact !important;
+                }
+
+            }
+        </style>
     </head>
 
     <?php
@@ -209,7 +366,7 @@
                                                                         <label>Color</label>
                                                                         <div class="info" id="colorInfo">
                                                                             <span class="color-plate" style="background:  {{$color->color_hash}};"></span>
-                                                                            {{$color->color_name}}
+                                                                            <span class="monogram-color-name">{{$color->color_name}}</span>
                                                                         </div>
                                                                     </div>
                                                                     <div class="monogram-options">

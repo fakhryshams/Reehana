@@ -35,6 +35,16 @@ use Illuminate\Support\Facades\Config;
 
 class Helper
 {
+    /**
+     * Check if FedEx shipping integration is enabled.
+     *
+     * @return bool
+     */
+    public static function isFedexEnabled(): bool
+    {
+        return (bool) config('services.fedex.enabled', false);
+    }
+
 
     public static function formatCustomizedTitle($title)
     {
@@ -42,6 +52,124 @@ class Helper
             return '';
         }
         return mb_strtoupper((string)$title, 'UTF-8');
+    }
+
+    /**
+     * Parse full name into first_name and last_name.
+     * If an existing record (user or address) is provided, verify whether the submitted full name
+     * matches the combined existing first and last name. If so, preserve the existing breakdown.
+     * Otherwise:
+     * - Empty input => [defaultFirstName, '']
+     * - Single word => [word, '']
+     * - Multiple words => [first N-1 words, last word]
+     *
+     * @param string|null $fullName
+     * @param object|array|null $existingRecord
+     * @param string $defaultFirstName
+     * @return array [first_name, last_name]
+     */
+    public static function splitFullName($fullName, $existingRecord = null, $defaultFirstName = 'Customer')
+    {
+        $trimmed = trim(preg_replace('/\s+/', ' ', (string)$fullName));
+
+        $existingFirst = '';
+        $existingLast = '';
+        if (is_object($existingRecord)) {
+            $existingFirst = trim((string)($existingRecord->first_name ?? ''));
+            $existingLast = trim((string)($existingRecord->last_name ?? ''));
+        } elseif (is_array($existingRecord)) {
+            $existingFirst = trim((string)($existingRecord['first_name'] ?? ''));
+            $existingLast = trim((string)($existingRecord['last_name'] ?? ''));
+        }
+
+        // If existing record exists and combining its names matches trimmed full name, preserve existing breakdown
+        if ($existingFirst !== '' || $existingLast !== '') {
+            $combinedExisting = trim(preg_replace('/\s+/', ' ', $existingFirst . ' ' . $existingLast));
+            if ($trimmed !== '' && strcasecmp($trimmed, $combinedExisting) === 0) {
+                return [$existingFirst, $existingLast];
+            }
+        }
+
+        if ($trimmed === '') {
+            return [$defaultFirstName, ''];
+        }
+
+        $parts = explode(' ', $trimmed);
+        if (count($parts) === 1) {
+            return [$parts[0], ''];
+        }
+
+        $lastName = array_pop($parts);
+        $firstName = implode(' ', $parts);
+
+        return [$firstName, $lastName];
+    }
+
+    public static function formatCustomizedDescription($description)
+    {
+        if ($description === null || $description === '') {
+            return '';
+        }
+        return mb_strtoupper((string)$description, 'UTF-8');
+    }
+
+    public static function formatCustomizedTitle($title)
+    {
+        if ($title === null || $title === '') {
+            return '';
+        }
+        return mb_strtoupper((string)$title, 'UTF-8');
+    }
+
+    /**
+     * Parse full name into first_name and last_name.
+     * If an existing record (user or address) is provided, verify whether the submitted full name
+     * matches the combined existing first and last name. If so, preserve the existing breakdown.
+     * Otherwise:
+     * - Empty input => [defaultFirstName, '']
+     * - Single word => [word, '']
+     * - Multiple words => [first N-1 words, last word]
+     *
+     * @param string|null $fullName
+     * @param object|array|null $existingRecord
+     * @param string $defaultFirstName
+     * @return array [first_name, last_name]
+     */
+    public static function splitFullName($fullName, $existingRecord = null, $defaultFirstName = 'Customer')
+    {
+        $trimmed = trim(preg_replace('/\s+/', ' ', (string)$fullName));
+
+        $existingFirst = '';
+        $existingLast = '';
+        if (is_object($existingRecord)) {
+            $existingFirst = trim((string)($existingRecord->first_name ?? ''));
+            $existingLast = trim((string)($existingRecord->last_name ?? ''));
+        } elseif (is_array($existingRecord)) {
+            $existingFirst = trim((string)($existingRecord['first_name'] ?? ''));
+            $existingLast = trim((string)($existingRecord['last_name'] ?? ''));
+        }
+
+        // If existing record exists and combining its names matches trimmed full name, preserve existing breakdown
+        if ($existingFirst !== '' || $existingLast !== '') {
+            $combinedExisting = trim(preg_replace('/\s+/', ' ', $existingFirst . ' ' . $existingLast));
+            if ($trimmed !== '' && strcasecmp($trimmed, $combinedExisting) === 0) {
+                return [$existingFirst, $existingLast];
+            }
+        }
+
+        if ($trimmed === '') {
+            return [$defaultFirstName, ''];
+        }
+
+        $parts = explode(' ', $trimmed);
+        if (count($parts) === 1) {
+            return [$parts[0], ''];
+        }
+
+        $lastName = array_pop($parts);
+        $firstName = implode(' ', $parts);
+
+        return [$firstName, $lastName];
     }
 
     public static function formatCustomizedDescription($description)
@@ -1068,19 +1196,32 @@ class Helper
 
     public static function getCountryList()
     {
-        return AdminCountry::orderBy('currency_code', 'asc')->get();
+        return self::getActiveCurrencyList();
+    }
+
+    public static function getActiveCurrencyList()
+    {
+        return AdminCountry::where('is_active', 1)
+            ->whereNotNull('currency_code')
+            ->where('currency_code', '!=', '')
+            ->orderBy('is_default', 'desc')
+            ->orderBy('sorting', 'asc')
+            ->orderBy('currency_code', 'asc')
+            ->get()
+            ->unique('currency_code')
+            ->values();
     }
 
     public static function getCurrency()
     {
         if (Session::get('currency')) {
             $currencyId = Session::get('currency');
-            $currency   = AdminCountry::find($currencyId);
+            $currency   = AdminCountry::where('is_active', 1)->find($currencyId);
             if (!$currency) {
-                $currency = AdminCountry::where('is_default', 1)->first();
+                $currency = AdminCountry::where('is_default', 1)->where('is_active', 1)->first();
             }
         } else {
-            $currency = AdminCountry::where('is_default', 1)->first();
+            $currency = AdminCountry::where('is_default', 1)->where('is_active', 1)->first();
         }
         return $currency;
     }
@@ -1181,13 +1322,19 @@ class Helper
                 return $cartproduct;
             } else {
 
-                if ($size) {
+                if ($sizeExist && $colorExist) {
                     $cartKey = $productId . '_' . $size . '_' . $color;
+                } elseif ($sizeExist) {
+                    $cartKey = $productId . '_' . $size . '_c';
+                } elseif ($colorExist) {
+                    $cartKey = $productId . '_s_' . $color;
+                } else {
+                    $cartKey = $productId . '_s_c';
                 }
 
                 if (isset($_COOKIE['temp_monogram'])) {
                     $temp_monogram = json_decode($_COOKIE['temp_monogram'], true);
-                    if ($temp_monogram && isset($temp_monogram[$cartKey][$monogramNo])) {
+                    if ($temp_monogram && isset($temp_monogram[$cartKey])) {
                         return array('monogram' => $temp_monogram[$cartKey], 'is_monogram' => 1);
                     }
                 }
@@ -1251,13 +1398,19 @@ class Helper
                 return $cartproduct;
             } else {
 
-                if ($size) {
+                if ($sizeExist && $colorExist) {
                     $cartKey = $productId . '_' . $size . '_' . $color;
+                } elseif ($sizeExist) {
+                    $cartKey = $productId . '_' . $size . '_c';
+                } elseif ($colorExist) {
+                    $cartKey = $productId . '_s_' . $color;
+                } else {
+                    $cartKey = $productId . '_s_c';
                 }
 
                 if (isset($_COOKIE['temp_monogram'])) {
                     $temp_monogram = json_decode($_COOKIE['temp_monogram'], true);
-                    if ($temp_monogram && isset($temp_monogram[$cartKey][$monogramNo])) {
+                    if ($temp_monogram && isset($temp_monogram[$cartKey])) {
                         return array('monogram' => $temp_monogram[$cartKey], 'is_monogram' => 1);
                     }
                 }
@@ -1311,19 +1464,37 @@ class Helper
     public static function getInitials($count, $left_text, $center_text, $right_text, $long_text)
     {
         $initials     = config('custom_web.initials_front');
-        $count        = $initials[$count];
+        $count        = $initials[$count] ?? (is_numeric($count) ? (int)$count : 3);
         $mongram_text = 'A-B-C';
         if ($count == 1) {
-            $mongram_text = strtoupper($center_text);
+            $val = trim($center_text ?: $left_text);
+            $mongram_text = $val !== '' ? strtoupper($val) : 'A-B-C';
         }
         if ($count == 2) {
-            $mongram_text = strtoupper($left_text) . '-' . strtoupper($right_text);
+            $l = trim($left_text);
+            $r = trim($right_text);
+            if ($l !== '' || $r !== '') {
+                $mongram_text = strtoupper($l) . '-' . strtoupper($r);
+            } else {
+                $mongram_text = 'A-B-C';
+            }
         }
         if ($count == 3) {
-            $mongram_text = strtoupper($left_text) . '-' . strtoupper($center_text) . '-' . strtoupper($right_text);
+            $l = trim($left_text);
+            $c = trim($center_text);
+            $r = trim($right_text);
+            if ($l !== '' || $c !== '' || $r !== '') {
+                $mongram_text = strtoupper($l) . '-' . strtoupper($c) . '-' . strtoupper($r);
+            } else {
+                $mongram_text = 'A-B-C';
+            }
         }
         if ($count == 4) {
-            $mongram_text = strtoupper($long_text);
+            $val = trim($long_text);
+            $mongram_text = $val !== '' ? strtoupper($val) : 'A-B-C';
+        }
+        if ($mongram_text === '--' || $mongram_text === '-' || empty(trim($mongram_text, '-'))) {
+            $mongram_text = 'A-B-C';
         }
         return $mongram_text;
     }
@@ -1351,11 +1522,21 @@ class Helper
 
     public static function getGiftMinPrice()
     {
-        $record = AdminSettings::find(36);
-        if ($record) {
-            return $record = $record->setting_val;
+        $record = AdminSettings::where('setting_key', 'Gift Wrap Min Amount')->first() ?: AdminSettings::find(36);
+        if ($record && is_numeric($record->setting_val)) {
+            return (float) $record->setting_val;
         } else {
-            return 0;
+            return 0.0;
+        }
+    }
+
+    public static function getGiftBoxMinPrice()
+    {
+        $record = AdminSettings::where('setting_key', 'Gift Box Min Amount')->first() ?: AdminSettings::find(47);
+        if ($record && is_numeric($record->setting_val)) {
+            return (float) $record->setting_val;
+        } else {
+            return 0.0;
         }
     }
 
@@ -1382,40 +1563,44 @@ class Helper
         }
     }
 
-    public static function getShippingAmount($total, $shipping_charge)
+    public static function getShippingAmount($total, $shipping_charge, $address = null)
     {
+        $total = (float) str_replace(',', '', (string) $total);
+        $shipping_charge = (float) str_replace(',', '', (string) $shipping_charge);
 
-        $user          = Auth::user();
-        $countryName = 'kuwait';
-
-        if ($user) {
-
-            $address = UserAddress::where('is_default', 1)->where('user_id', $user->id)->first();
-            if (isset($address)) {
-                $countryName = \App\AdminModel\AdminCountryDescription::where('country_id', $address->country_id)->first();
-                $countryName = $countryName ? $countryName->country_name : 'kuwait';
+        $user = Auth::user();
+        if (!$address && $user) {
+            $selectedAddressId = session('default_address');
+            if ($selectedAddressId) {
+                $address = UserAddress::where('id', $selectedAddressId)
+                    ->where('is_active', 1)
+                    ->where(function ($query) use ($user) {
+                        $query->where('user_id', $user->id)
+                            ->orWhere('pickupstore', 1);
+                    })
+                    ->first();
+            }
+            if (!$address) {
+                $address = UserAddress::where('is_default', 1)->where('user_id', $user->id)->first();
             }
         }
-        if (isset($address)) {
 
-            $freeShippingAmout = \App\AdminModel\AdminCountry::where('id', $address->country_id)->first();
-            $freeShippingAmout = $freeShippingAmout ? $freeShippingAmout->free_shipping_amount : 0;
-        } else {
-            $freeShippingAmout = \App\AdminModel\AdminCountry::where('id', 2)->first();
-            $freeShippingAmout = $freeShippingAmout ? $freeShippingAmout->free_shipping_amount : 0;
+        if ($address && isset($address->pickupstore) && $address->pickupstore == 1) {
+            return 0;
         }
 
-        if (strtolower($countryName) == 'kuwait') {
-
-
-            if ($total >= $freeShippingAmout && $freeShippingAmout != 0) {
-                $shipping_charge = 0;
-            }
-        } else {
-            if ($total >= $freeShippingAmout && $freeShippingAmout != 0) {
-                $shipping_charge = 0;
-            }
+        $countryId = 2; // Default Kuwait ID
+        if ($address && !empty($address->country_id)) {
+            $countryId = $address->country_id;
         }
+
+        $country = \App\AdminModel\AdminCountry::where('id', $countryId)->first();
+        $freeShippingAmount = $country ? (float) $country->free_shipping_amount : 0.0;
+
+        if ($freeShippingAmount > 0 && $total >= $freeShippingAmount) {
+            return 0;
+        }
+
         return $shipping_charge;
     }
 

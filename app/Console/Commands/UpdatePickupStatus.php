@@ -60,23 +60,32 @@ class UpdatePickupStatus extends Command
 
     public function handle()
     {
+        \Log::info('[FedEx Cron] Running fedex:update-pickup-status scheduler...');
+
         // Find orders where tracking number is present and status is not final (e.g. delivered, cancelled, returned)
-        // Adjust the status IDs as per your config
+        // and courier is FedEx
         $finalStatuses = [
             config('custom_web.delivered'), 
             config('custom_web.cancel'), 
             config('custom_web.return')
         ];
 
+        $fedexCourier = \App\AdminModel\CourierCompany\CourierCompany::whereRaw('LOWER(company_name) = ?', ['fedex'])->first();
+        $fedexCourierId = $fedexCourier ? $fedexCourier->id : 2;
+
         $orders = WebOrder::whereNotNull('tracking_number')
+                          ->where('tracking_number', '!=', '')
+                          ->where('courier_id', $fedexCourierId)
                           ->whereNotIn('order_status', $finalStatuses)
                           ->get();
         
         if ($orders->isEmpty()) {
-            $this->info('No pending orders with tracking numbers found.');
+            \Log::info('[FedEx Cron] No pending FedEx orders with tracking numbers found.');
+            $this->info('No pending FedEx orders with tracking numbers found.');
             return 0;
         }
 
+        \Log::info('[FedEx Cron] Found ' . $orders->count() . ' FedEx orders to check.');
         $this->info('Found ' . $orders->count() . ' orders to check.');
 
         $fedexService = new FedExService();

@@ -215,6 +215,9 @@
             'country_id' => $addr->country_id,
             'city_id' => $addr->city_id,
             'city' => $addr->city,
+            'state' => $addr->state_or_province_code,
+            'state_or_province_code' => $addr->state_or_province_code,
+            'pin_code' => $addr->pin_code,
             'block' => $addr->block,
             'street' => $addr->street,
             'house_number' => $addr->house_number,
@@ -311,7 +314,7 @@
 
                             <!-- /.col -->
                             <div class="col-sm-4 invoice-col">
-                                <b>{{ __('admin.billing-info') }}</b>
+                                <b>{{ __('admin.shipping-info') }}</b>
                                 <address>
                                     {{ $custName }}<br>
                                     @if($tempOrder->address_title_text)<div><strong>{{ __('admin.address_title') }} :</strong> {{ e($tempOrder->address_title_text) }}</div>@endif
@@ -320,6 +323,7 @@
                                     @if($tempOrder->house_number)<div><strong>House Number :</strong> {{ e($tempOrder->house_number) }}</div>@endif
                                     @if($tempOrder->street)<div><strong>Street :</strong> {{ e($tempOrder->street) }}</div>@endif
                                     @if($tempOrder->city)<div><strong>City :</strong> {{ e(ucfirst($tempOrder->city)) }}</div>@endif
+                                    @if($tempOrder->pin_code)<div><strong>Pin Code :</strong> {{ e($tempOrder->pin_code) }}</div>@endif
                                     @if($countryName)<div><strong>Country :</strong> {{ e($countryName) }}</div>@endif
                                     @if($tempOrder->address_detail)<div><strong>Address Detail :</strong> {{ e($tempOrder->address_detail) }}</div>@endif
                                     @if($tempOrder->address_url)<div><strong>Map Location :</strong> <a href="{{ $tempOrder->address_url }}" target="_blank" class="btn btn-xs btn-outline-primary"><i class="fas fa-location-arrow"></i> {{ __('admin.view_map') }}</a></div>@endif
@@ -505,8 +509,11 @@
                         <div class="col-md-12 form-item mb-2" id="address_dropdown_wrapper">
                             <select class="form-control form-control-sm" id="customer_address_select" name="customer_address_id">
                                 <option value="">{{ __('web.select_address') }}</option>
+                                @php
+                                    $selectedAddressId = $existingCust['customer']['customer_address_id'] ?? ($tempOrder->shipping_address_id ?? '');
+                                @endphp
                                 @foreach ($addresses as $address)
-                                    <option value="{{ $address->id }}">{{ $address->address_title }}</option>
+                                    <option value="{{ $address->id }}" {{ $selectedAddressId == $address->id ? 'selected' : '' }}>{{ $address->address_title }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -523,9 +530,11 @@
                                 @foreach($country as $c)
                                     @php
                                         $cDesc = $c->getCountryDescription($language->id);
+                                        $cNameLower = strtolower($cDesc->country_name ?? '');
+                                        $cCode = $c->country_code ?: ($c->is_default == 1 || $c->id == 2 || $cNameLower == 'kuwait' ? 'KW' : '');
                                         $sel = (isset($existingCust['customer']['country_id']) && $existingCust['customer']['country_id'] == $c->id) ? 'selected' : '';
                                     @endphp
-                                    <option value="{{ $c->id }}" {{ $sel }}>{{ $cDesc ? $cDesc->country_name : $c->currency_code }}</option>
+                                    <option value="{{ $c->id }}" data-code="{{$cCode}}" data-country-name="{{$cNameLower}}" {{ $sel }}>{{ $cDesc ? $cDesc->country_name : $c->currency_code }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -541,7 +550,15 @@
                             <input type="hidden" id="existing_custom_city_id" value="{{ isset($existingCust['customer']['city_id']) ? $existingCust['customer']['city_id'] : '' }}">
                             <input type="hidden" id="existing_custom_city_name" value="{{ isset($existingCust['customer']['city']) ? $existingCust['customer']['city'] : '' }}">
                         </div>
-                        <div class="col-md-6 form-item mb-2">
+                        <div class="col-md-6 form-item mb-2 cust_state_box" style="display:none;">
+                            <label class="cust_state_label" style="font-size:12px; margin-bottom:4px; display:none;">{{__('web.state')}}</label>
+                            <input type="text" name="cust_state" value="{{ isset($existingCust['customer']['state']) ? $existingCust['customer']['state'] : (isset($existingCust['customer']['state_or_province_code']) ? $existingCust['customer']['state_or_province_code'] : '') }}" class="form-control form-control-sm" placeholder="{{__('web.state')}}">
+                        </div>
+                        <div class="col-md-6 form-item mb-2 cust_pin_code_box" style="display:none;">
+                            <label class="cust_pin_code_label" style="font-size:12px; margin-bottom:4px; display:none;">{{__('web.pin_code')}}</label>
+                            <input type="text" name="cust_pin_code" value="{{ isset($existingCust['customer']['pin_code']) ? $existingCust['customer']['pin_code'] : '' }}" class="form-control form-control-sm" placeholder="{{__('web.pin_code')}}">
+                        </div>
+                        <div class="col-md-6 form-item mb-2 cust_block_box">
                             <input type="text" name="cust_block" value="{{ isset($existingCust['customer']['block']) ? $existingCust['customer']['block'] : '' }}" class="form-control form-control-sm" placeholder="{{ __('web.block') }}" data-req-msg="{{ __('web.error-req-block') }}">
                         </div>
                         <div class="col-md-6 form-item mb-2">
@@ -793,6 +810,7 @@
         $('#customizedOrderModal').on('shown.bs.modal', function() {
             var country = $('select[name="cust_country_id"]').val();
             if (country) {
+                toggleCustomizedCountryFields(country);
                 var existingCityId = $('#existing_custom_city_id').val() || $('.cust_city_id').val();
                 getCustomCity(country, existingCityId ? existingCityId : null);
             }
@@ -830,6 +848,8 @@
             $('input[name="cust_street"]').val(addr.street || '').trigger('input');
             $('input[name="cust_house_number"]').val(addr.house_number || '').trigger('input');
             $('input[name="cust_floor"]').val(addr.floor || '').trigger('input');
+            $('input[name="cust_state"]').val(addr.state || addr.state_or_province_code || '').trigger('input');
+            $('input[name="cust_pin_code"]').val(addr.pin_code || '').trigger('input');
             $('input[name="cust_address_detail"]').val(addr.address_detail || '').trigger('input');
 
             // Set country
@@ -903,13 +923,87 @@
                     } else {
                         $('.cust_city_list').hide();
                         $('.cust_city_text').show();
+                        $('.cust_city_id').val('');
+                        if (isCustomizedCountryKuwait(countryId) === false) {
+                            if (!cityId) {
+                                $('input[name="cust_city"]').val('');
+                                $('#existing_custom_city_id').val('');
+                                $('#existing_custom_city_name').val('');
+                            }
+                        }
                     }
                 }
             });
         }
 
+        function isCustomizedCountryKuwait(countryId) {
+            var $opt = $('select[name="cust_country_id"]').find('option:selected');
+            var code = ($opt.data('code') || '').toString().toUpperCase();
+            var countryName = ($opt.data('country-name') || $opt.text() || '').toString().toLowerCase();
+            return (countryId == 2 || code === 'KW' || code === 'KUWAIT' || countryName.indexOf('kuwait') !== -1);
+        }
+
+        function isCustomizedCountryStateRequired(countryId) {
+            var $opt = $('select[name="cust_country_id"]').find('option:selected');
+            var code = ($opt.data('code') || '').toString().toUpperCase();
+            var stateStrictCountries = ['US', 'CA', 'MX', 'BR', 'AU'];
+            return stateStrictCountries.indexOf(code) !== -1;
+        }
+
+        function toggleCustomizedCountryFields(countryId) {
+            var hasCountry = !!countryId;
+            var isKw = isCustomizedCountryKuwait(countryId);
+            var reqState = isCustomizedCountryStateRequired(countryId);
+
+            var $stateBox = $('.cust_state_box');
+            var $stateInput = $('input[name="cust_state"]');
+            var $stateLabel = $('.cust_state_label');
+            var $pinBox = $('.cust_pin_code_box');
+            var $pinInput = $('input[name="cust_pin_code"]');
+            var $pinLabel = $('.cust_pin_code_label');
+            var $blockInput = $('input[name="cust_block"]');
+
+            if (!hasCountry) {
+                $stateBox.hide();
+                $stateInput.val('');
+                $pinBox.hide();
+                $pinInput.val('');
+                $blockInput.attr('placeholder', "{{__('web.block')}}");
+                return;
+            }
+
+            if (isKw) {
+                $stateBox.hide();
+                $stateInput.val('');
+                $pinBox.hide();
+                $pinInput.val('');
+                $blockInput.attr('placeholder', "{{__('web.block')}}");
+            } else {
+                $pinBox.show();
+                $pinInput.attr('placeholder', "{{__('web.pin_code')}}");
+                $pinLabel.html("{{__('web.pin_code')}}");
+
+                $stateBox.show();
+                if (reqState) {
+                    $stateInput.attr('placeholder', "{{__('web.state')}} (e.g. NY, CA)");
+                    $stateLabel.html("{{__('web.state')}}");
+                } else {
+                    $stateInput.attr('placeholder', "{{__('web.state')}}");
+                    $stateLabel.html("{{__('web.state')}}");
+                }
+
+                $blockInput.attr('placeholder', "{{__('web.block')}}");
+            }
+        }
+
         $('select[name="cust_country_id"]').change(function() {
             var countryId = $(this).val();
+            $('input[name="cust_city"]').val('');
+            $('.cust_city_id').html('<option value="">{{__("web.select_area")}}</option>').val('');
+            $('#existing_custom_city_id').val('');
+            $('#existing_custom_city_name').val('');
+
+            toggleCustomizedCountryFields(countryId);
             getCustomCity(countryId);
         });
 

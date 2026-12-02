@@ -35,6 +35,7 @@ use URL;
 use App\AdminModel\Order\PaymentLink;
 use App\Services\PaymentCalculationService;
 use App\Services\FedExService;
+use App\Services\UPaymentsService;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use App\UserModel\TemporaryOrder;
@@ -271,10 +272,36 @@ class OrderController extends Controller
 
             $pickupUser = \App\User::where('pickupstore', 1)->pluck('id');
 
-            $address = \App\UserModel\UserAddress::where('user_id', $orderDetail->user_id)->where('is_active', 1);
-            if ($pickupUser) {
-                $address->orWhereIn('user_id', $pickupUser)->where('is_active', 1);
+            $addressUserIds = [];
+            if ($orderDetail->user_id) {
+                $addressUserIds[] = $orderDetail->user_id;
             }
+            if ($shippingAddressModel = $orderDetail->getShippingAddress()) {
+                if ($shippingAddressModel->user_id && !in_array($shippingAddressModel->user_id, $addressUserIds)) {
+                    $addressUserIds[] = $shippingAddressModel->user_id;
+                }
+            }
+            if (!empty($orderDetail->email)) {
+                $matchedUser = \App\User::where('email', $orderDetail->email)->first();
+                if ($matchedUser && !in_array($matchedUser->id, $addressUserIds)) {
+                    $addressUserIds[] = $matchedUser->id;
+                }
+            }
+
+            $address = \App\UserModel\UserAddress::where('is_active', 1);
+            $address->where(function ($q) use ($addressUserIds, $orderDetail, $pickupUser) {
+                if (!empty($addressUserIds)) {
+                    $q->whereIn('user_id', $addressUserIds);
+                } else {
+                    $q->where('id', 0); // no user
+                }
+                if ($orderDetail->shipping_address_id) {
+                    $q->orWhere('id', $orderDetail->shipping_address_id);
+                }
+                if ($pickupUser && count($pickupUser)) {
+                    $q->orWhereIn('user_id', $pickupUser);
+                }
+            });
             $addresses = $address->orderBy('pickupstore', 'desc')->orderBy('created_at', 'desc')->get();
 
             // if (isset($shippingAddress) && ($shippingAddress['address_url'] || $orderDetail['address_url'])) {
@@ -565,6 +592,23 @@ class OrderController extends Controller
                     $status       = 'success';
                     $message_text = Lang::get($this->langFile . '.update-success');
                     $message_text = str_replace("#module#", Lang::get($this->langFile . $this->module), $message_text);
+
+                    // In updateOrderStatus: FedEx Cancellation / Return Handling
+                    if ($orderDetail->isFedexOrder() && !empty($orderDetail->tracking_number)) {
+                        if ($orderDetail->order_status == config('custom_web.cancel', 5)) {
+                            $fedexResult = $this->handleFedexCancellation($orderDetail);
+                            if (!empty($fedexResult['message'])) {
+                                $message_text .= ' (' . $fedexResult['message'] . ')';
+                                if (!empty($fedexResult['in_transit'])) {
+                                    $status = 'warning';
+                                }
+                            }
+                        } elseif ($orderDetail->order_status == config('custom_web.return', 6)) {
+                            $orderDetail->pickup_status = 'RETURN_REQUESTED';
+                            $orderDetail->save();
+                            $message_text .= ' (FedEx Return to Shipper recorded)';
+                        }
+                    }
                 } else {
                     DB::rollback();
                     $status       = 'error';
@@ -583,6 +627,67 @@ class OrderController extends Controller
             $message_text = str_replace("#module#", (Lang::get($this->langFile . $this->module)), $message_text);
         }
         return redirect()->back()->with($status, $message_text);
+    }
+
+    /**
+     * Handle FedEx cancellation when order is cancelled.
+     * If before pickup: cancels shipment and pickup in FedEx.
+     * If in-transit: does not cancel in FedEx (needs Return to Shipper).
+     *
+     * @param WebOrder $orderDetail
+     * @return array ['fedex_cancelled' => bool, 'in_transit' => bool, 'message' => string]
+     */
+    private function handleFedexCancellation(WebOrder $orderDetail)
+    {
+        if (!$orderDetail->isFedexOrder() || empty($orderDetail->tracking_number)) {
+            return ['fedex_cancelled' => false, 'in_transit' => false, 'message' => ''];
+        }
+
+        if ($orderDetail->isFedexInTransit()) {
+            \Illuminate\Support\Facades\Log::warning("FedEx Order #{$orderDetail->id} cancelled while in transit. Return to Shipper required.");
+            return [
+                'fedex_cancelled' => false,
+                'in_transit' => true,
+                'message' => 'This package has already been picked up by FedEx and is in transit. Please use "Request Return to Shipper" to have FedEx return the package.'
+            ];
+        }
+
+        // Before Pickup - cancel shipment & pickup
+        try {
+            $fedexService = new FedExService();
+            $countryCode = $orderDetail->getDestinationCountryCode();
+
+            // 1. Cancel Shipment
+            $cancelShipmentRes = $fedexService->cancelShipment($orderDetail->tracking_number, $countryCode);
+            \Illuminate\Support\Facades\Log::info("FedEx cancel shipment for order #{$orderDetail->id}: ", $cancelShipmentRes);
+
+            // 2. Cancel Pickup if exists
+            if (!empty($orderDetail->pickup_confirmation_code)) {
+                $cancelPickupRes = $fedexService->cancelPickup(
+                    $orderDetail->pickup_confirmation_code,
+                    $orderDetail->pickup_requested_at,
+                    $countryCode
+                );
+                \Illuminate\Support\Facades\Log::info("FedEx cancel pickup for order #{$orderDetail->id}: ", $cancelPickupRes);
+            }
+
+            $orderDetail->shipment_status = 'CANCELLED';
+            $orderDetail->pickup_status   = 'CANCELLED';
+            $orderDetail->save();
+
+            return [
+                'fedex_cancelled' => true,
+                'in_transit' => false,
+                'message' => 'FedEx shipment and pickup have been cancelled successfully.'
+            ];
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error("Failed to cancel FedEx shipment for order #{$orderDetail->id}: " . $e->getMessage());
+            return [
+                'fedex_cancelled' => false,
+                'in_transit' => false,
+                'message' => 'Could not cancel FedEx shipment: ' . $e->getMessage()
+            ];
+        }
     }
 
     public function cancelOrderStatus(Request $request, $orderId)
@@ -679,6 +784,15 @@ class OrderController extends Controller
                     $status       = 'success';
                     $message_text = Lang::get($this->langFile . '.update-success');
                     $message_text = str_replace("#module#", Lang::get($this->langFile . $this->module), $message_text);
+
+                    // Red Cancel Button: FedEx Cancellation Handling
+                    $fedexResult = $this->handleFedexCancellation($orderDetail);
+                    if (!empty($fedexResult['message'])) {
+                        $message_text .= ' (' . $fedexResult['message'] . ')';
+                        if (!empty($fedexResult['in_transit'])) {
+                            $status = 'warning';
+                        }
+                    }
                 } else {
                     DB::rollback();
                     $status       = 'error';
@@ -923,14 +1037,39 @@ class OrderController extends Controller
         $country = AdminCountry::getCountry(1);
 
         $addresses = collect();
+        $addressUserIds = [];
         if ($tempOrder->user_id) {
-            $pickupUser = \App\User::where('pickupstore', 1)->pluck('id');
-            $addressQuery = \App\UserModel\UserAddress::where('user_id', $tempOrder->user_id)->where('is_active', 1);
-            if ($pickupUser && count($pickupUser)) {
-                $addressQuery->orWhereIn('user_id', $pickupUser)->where('is_active', 1);
-            }
-            $addresses = $addressQuery->orderBy('pickupstore', 'desc')->orderBy('created_at', 'desc')->get();
+            $addressUserIds[] = $tempOrder->user_id;
         }
+        if ($tempOrder->shipping_address_id) {
+            $tempShippingAddr = \App\UserModel\UserAddress::find($tempOrder->shipping_address_id);
+            if ($tempShippingAddr && $tempShippingAddr->user_id && !in_array($tempShippingAddr->user_id, $addressUserIds)) {
+                $addressUserIds[] = $tempShippingAddr->user_id;
+            }
+        }
+        if (!empty($tempOrder->email)) {
+            $matchedUser = \App\User::where('email', $tempOrder->email)->first();
+            if ($matchedUser && !in_array($matchedUser->id, $addressUserIds)) {
+                $addressUserIds[] = $matchedUser->id;
+            }
+        }
+
+        $pickupUser = \App\User::where('pickupstore', 1)->pluck('id');
+        $addressQuery = \App\UserModel\UserAddress::where('is_active', 1);
+        $addressQuery->where(function ($q) use ($addressUserIds, $tempOrder, $pickupUser) {
+            if (!empty($addressUserIds)) {
+                $q->whereIn('user_id', $addressUserIds);
+            } else {
+                $q->where('id', 0);
+            }
+            if ($tempOrder->shipping_address_id) {
+                $q->orWhere('id', $tempOrder->shipping_address_id);
+            }
+            if ($pickupUser && count($pickupUser)) {
+                $q->orWhereIn('user_id', $pickupUser);
+            }
+        });
+        $addresses = $addressQuery->orderBy('pickupstore', 'desc')->orderBy('created_at', 'desc')->get();
 
         return view('admin.order.order.temporary-detail', compact(
             'tempOrder',
@@ -996,6 +1135,12 @@ class OrderController extends Controller
             }
             if ($request->has('cust_city')) {
                 $tempOrder->city = $request->cust_city;
+            }
+            if ($request->has('cust_state')) {
+                $tempOrder->state_or_province_code = $request->cust_state ?: null;
+            }
+            if ($request->has('cust_pin_code')) {
+                $tempOrder->pin_code = $request->cust_pin_code ?: null;
             }
             if ($request->has('cust_block')) {
                 $tempOrder->block = $request->cust_block;
@@ -2015,13 +2160,6 @@ class OrderController extends Controller
 
         session()->put('customer_order_id', $id);
 
-        $merchant   = env('PAYMENT_MERCHANT', ''); #Merchant code
-        $basURL     = env('PAYMENT_URL', '');
-        $username   = env('PAYMENT_USERNAME', '');
-        $password   = env('PAYMENT_PASSWORD', '');
-        $apiKey     = env('PAYMENT_API_KEY', '');
-        $websiteURL = URL::to('/');
-
         $successurl = $this->buildWebUrl(route('web.checkout.payment_success', [], false));
         $failururl  = $this->buildWebUrl(route('web.checkout.payment_error', [], false));
 
@@ -2056,8 +2194,17 @@ class OrderController extends Controller
                     ? $user->first_name . ' ' . $user->last_name
                     : 'Customer'));
 
-        $customerEmail = !empty($customCustomer['email'])
-            ? $customCustomer['email'] : null;
+        if ($isCustomPurchaseOrder) {
+            $customerEmail = !empty($customCustomer['email']) ? trim($customCustomer['email']) : null;
+        } else {
+            $customerEmail = !empty($customCustomer['email'])
+                ? $customCustomer['email'] 
+                : (($address && !empty($address->email))
+                    ? $address->email
+                    : (!empty($order->email)
+                        ? $order->email
+                        : ($user ? $user->email : null)));
+        }
 
         $shouldSendEmail = !empty($customerEmail);
 
@@ -2123,30 +2270,9 @@ class OrderController extends Controller
             ]),
             "total_price" => $linkAmount
         );
-                
-        $curl = curl_init();
 
-        curl_setopt_array($curl, array(
-            CURLOPT_URL => $basURL . 'charge',
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_ENCODING => '',
-            CURLOPT_MAXREDIRS => 10,
-            CURLOPT_TIMEOUT => 0,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-            CURLOPT_CUSTOMREQUEST => 'POST',
-            CURLOPT_POSTFIELDS => json_encode($post_data),
-            CURLOPT_HTTPHEADER => array(
-                'Content-Type: application/json',
-                'Authorization: Bearer ' . $apiKey
-            ),
-        ));
-
-        $response = curl_exec($curl);
-        $http_status = curl_getinfo($curl, CURLINFO_HTTP_CODE); // Get the HTTP status code
-        curl_close($curl);
-
-        $res = json_decode($response);
+        $apiResult = UPaymentsService::executeRequest('POST', 'charge', $post_data);
+        $res = $apiResult['decoded'];
 
         if ($res && isset($res->status) && $res->status) {
             $red_url = $res->data->link;
@@ -2283,8 +2409,18 @@ class OrderController extends Controller
             // Parse custom details once
             $custName = $customCustomer['name'] ?? 'Customer';
 
-            // If this is a quotation, use the quotation view and prefer the customer email from custom details
-            $mailTo = $customCustomer['email'] ?? null;
+            $isCustom = ($order->order_type === 'custom' || !empty($order->custom_order_type) || !empty($order->custom_order_details));
+
+            if ($isCustom) {
+                // For custom order, strictly send only to the customized customer/shipping email
+                $mailTo = !empty($customCustomer['email']) ? trim($customCustomer['email']) : null;
+            } else {
+                $mailTo = !empty($customCustomer['email']) 
+                    ? $customCustomer['email'] 
+                    : (!empty($order->email) 
+                        ? $order->email 
+                        : ($order->getShippingAddress() ? $order->getShippingAddress()->email : ($order->getUser() ? $order->getUser()->email : null)));
+            }
             $view   = 'web.emails.payment_due_link';
 
             if (!$mailTo) return false; // Cannot send without email
@@ -2300,7 +2436,7 @@ class OrderController extends Controller
             // Pass customDetails so the view can render items/customer info
             $message = \View::make($view, [
                 'order'            => $order,
-                'regularOrder'     => null,
+                'regularOrder'     => !empty($order->parent_id) ? \App\UserModel\Order::find($order->parent_id) : ($order->order_type !== 'custom' ? $order : null),
                 'customOrder'      => $order,
                 'paymentLink'      => $paymentLink,
                 'customerName'     => $custName,
@@ -2489,6 +2625,9 @@ class OrderController extends Controller
                     'country_id' => $request->cust_country_id,
                     'city_id' => $request->cust_city_id,
                     'city' => $request->cust_city,
+                    'state' => $request->cust_state,
+                    'state_or_province_code' => $request->cust_state,
+                    'pin_code' => $request->cust_pin_code,
                     'block' => $request->cust_block,
                     'street' => $request->cust_street,
                     'house_number' => $request->cust_house_number,
@@ -2690,6 +2829,66 @@ class OrderController extends Controller
                 'custom_discount' => $request->filled('custom_discount') ? $request->custom_discount : $order->custom_discount,
             ]);
 
+            /** ---------------- UPDATE USER ADDRESS ---------------- */
+            $targetAddressId = $request->input('customer_address_id')
+                ?: ($customOrderDetails['customer']['customer_address_id'] ?? $order->shipping_address_id);
+
+            if ($targetAddressId) {
+                $userAddress = \App\UserModel\UserAddress::where('id', $targetAddressId)->first();
+                if ($userAddress) {
+                    $addressUpdateData = [];
+
+                    if ($request->has('cust_name') && trim($request->cust_name) !== '') {
+                        $nameParts = explode(' ', trim($request->cust_name), 2);
+                        $addressUpdateData['first_name'] = $nameParts[0];
+                        $addressUpdateData['last_name'] = $nameParts[1] ?? '';
+                    }
+                    if ($request->has('cust_phone') && trim($request->cust_phone) !== '') {
+                        $addressUpdateData['phone'] = trim($request->cust_phone);
+                    }
+                    if ($request->has('cust_email') && trim($request->cust_email) !== '') {
+                        $addressUpdateData['email'] = trim($request->cust_email);
+                    }
+                    if ($request->has('cust_country_id') && trim($request->cust_country_id) !== '') {
+                        $addressUpdateData['country_id'] = $request->cust_country_id;
+                    }
+                    if ($request->has('cust_city_id')) {
+                        $addressUpdateData['city_id'] = $request->cust_city_id ?: null;
+                    }
+                    if ($request->has('cust_city')) {
+                        $addressUpdateData['city'] = $request->cust_city;
+                    }
+                    if ($request->has('cust_state')) {
+                        $addressUpdateData['state_or_province_code'] = $request->cust_state;
+                    }
+                    if ($request->has('cust_pin_code')) {
+                        $addressUpdateData['pin_code'] = $request->cust_pin_code;
+                    }
+                    if ($request->has('cust_block')) {
+                        $addressUpdateData['block'] = $request->cust_block;
+                    }
+                    if ($request->has('cust_street')) {
+                        $addressUpdateData['street'] = $request->cust_street;
+                    }
+                    if ($request->has('cust_house_number')) {
+                        $addressUpdateData['house_number'] = $request->cust_house_number;
+                    }
+                    if ($request->has('cust_floor')) {
+                        $addressUpdateData['floor'] = $request->cust_floor;
+                    }
+                    if ($request->has('cust_address_detail')) {
+                        $addressUpdateData['address_detail'] = $request->cust_address_detail;
+                    }
+                    if ($request->has('cust_address_url')) {
+                        $addressUpdateData['address_url'] = $request->cust_address_url;
+                    }
+
+                    if (!empty($addressUpdateData)) {
+                        $userAddress->update($addressUpdateData);
+                    }
+                }
+            }
+
             DB::commit();
 
             return response()->json([
@@ -2793,6 +2992,110 @@ class OrderController extends Controller
         return $rules;
     }
 
+    /**
+     * Request Return to Shipper for an in-transit FedEx order.
+     *
+     * @param Request $request
+     * @param int $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function requestReturnToShipper(Request $request, $id)
+    {
+        $orderDetail = WebOrder::find($id);
+
+        if (!$orderDetail) {
+            return redirect()->back()->with('error', Lang::get($this->langFile . '.record_not_found'));
+        }
+
+        if (!$orderDetail->canRequestReturnToShipper()) {
+            return redirect()->back()->with('error', 'Return to Shipper cannot be requested for this order.');
+        }
+
+        DB::beginTransaction();
+        try {
+            $returnStatusId = config('custom_web.return', 6);
+
+            $orderDetail->order_status  = $returnStatusId;
+            $orderDetail->pickup_status = 'RETURN_REQUESTED';
+            $orderDetail->save();
+
+            // Status history
+            $orderStatusHistory                  = new AdminOrderStatusHistory();
+            $orderStatusHistory->order_id        = $orderDetail->id;
+            $orderStatusHistory->order_status_id = $returnStatusId;
+            $orderStatusHistory->type            = 'admin';
+            $orderStatusHistory->save();
+
+            // Return items back to stock
+            $orderProductData = $orderDetail->getOrderDetail(1);
+            foreach ($orderProductData as $productData) {
+                $orderProductId = $productData->product_id;
+                $orderQuantity  = $productData->quantity;
+                $productDetail  = \App\AdminModel\Product\AdminProduct::withTrashed()->find($orderProductId);
+                if ($productDetail) {
+                    $productDetail->increment('product_quantity', $orderQuantity);
+                    $productDetail->save();
+                }
+
+                $orderSizeId  = $productData->size_id;
+                $orderColorId = $productData->color_id;
+                if ($orderSizeId || $orderColorId) {
+                    $attribute = AdminProductAttribute::where(['products_id' => $orderProductId, 'size_id' => $orderSizeId, 'color_id' => $orderColorId])->first();
+                    if ($attribute) {
+                        $attribute->increment('quantity', $orderQuantity);
+                    }
+                }
+            }
+
+            // Mail Sending
+            $orderStatusPastForm = config('order.pastForm');
+            $orderStatusText     = $orderStatusPastForm[$returnStatusId] ?? 'Returned';
+            $orderProductDetail  = OrderDetail::where('order_id', $orderDetail->id)->get();
+            $currency            = Helper::getDefaultCurrency();
+            $user                = User::withTrashed()->find($orderDetail->user_id);
+
+            $locale = "1";
+            if ($user && isset($user->locale)) {
+                $languagedata = AdminLanguage::find($user->locale);
+                $view = ($languagedata) ? 'admin.order.order.' . $languagedata->code . '.mail' : 'admin.order.order.en.mail';
+                $locale = $languagedata ? $languagedata->id : 1;
+            } else {
+                $view = 'admin.order.order.en.mail';
+            }
+
+            $mailFrom = Helper::sendMailFrom();
+            $appName  = Helper::getAppName();
+            $courier  = ($orderDetail->courier_id) ? CourierCompany::find($orderDetail->courier_id) : "";
+
+            if ($user && !empty($user->email)) {
+                $phpMail           = new \App\Mail\CommonMailSender();
+                $customerCareEmail = Helper::getCustomerCareEmail();
+                $mailFromData      = ['email' => $mailFrom, 'name' => $appName, 'customerCareEmail' => $customerCareEmail];
+                $mailTo            = ['email' => $user->email, 'name' => ucfirst($user->first_name) . " " . ucfirst($user->last_name)];
+                $subject           = $appName . " : " . Lang::get($this->langFile . '.order-status') . ' "' . $orderStatusText . '"';
+                $message           = view($view, [
+                    'user'               => $user,
+                    'orderDetail'        => $orderDetail,
+                    'locale'             => $locale,
+                    'orderStatusText'    => $orderStatusText,
+                    'orderProductDetail' => $orderProductDetail,
+                    'mailFrom'           => $mailFromData,
+                    'currency'           => $currency,
+                    'courier'            => $courier
+                ]);
+                $phpMail->sendMail($mailFromData, $mailTo, $subject, $message);
+            }
+
+            DB::commit();
+
+            return redirect()->back()->with('success', 'Return to Shipper requested successfully. FedEx status updated.');
+        } catch (\Exception $e) {
+            DB::rollBack();
+            \Illuminate\Support\Facades\Log::error("Return to shipper failed for order #{$orderDetail->id}: " . $e->getMessage());
+            return redirect()->back()->with('error', 'Failed to request Return to Shipper: ' . $e->getMessage());
+        }
+    }
+
     public function requestPickup($id)
     {
         $orderDetail = WebOrder::find($id);
@@ -2804,6 +3107,10 @@ class OrderController extends Controller
 
             $fedexService = new FedExService();
 
+            $shippingAddress = $orderDetail->getShippingAddress();
+            $country = $shippingAddress ? $shippingAddress->getcountry() : null;
+            $destinationCountryCode = $country ? ($country->country_code ?? null) : null;
+
             $pickupResponse = $fedexService->createPickupRequest([
                 'packageCount' => 1,
                 'totalWeight' => [
@@ -2811,7 +3118,7 @@ class OrderController extends Controller
                     'value' => 0.5 // you can calculate actual weight
                 ],
                 'carrierCode' => 'FDXE'
-            ]);
+            ], $destinationCountryCode);
 
             $readyToShipStatus = config('order.status.readyToShip', 2);
             $statusChanged = $orderDetail->order_status != $readyToShipStatus;
@@ -2849,6 +3156,11 @@ class OrderController extends Controller
     {
         $request->validate([
             'trade_document' => 'required|file|mimes:pdf|max:5120'
+        ], [
+            'trade_document.required' => Lang::get($this->langFile . '.error-trade-document-required'),
+            'trade_document.file'     => Lang::get($this->langFile . '.error-trade-document-file'),
+            'trade_document.mimes'    => Lang::get($this->langFile . '.error-trade-document-mimes'),
+            'trade_document.max'      => Lang::get($this->langFile . '.error-trade-document-max'),
         ]);
 
         $orderDetail = WebOrder::find($id);
@@ -2871,14 +3183,31 @@ class OrderController extends Controller
                 file_get_contents($file->getRealPath())
             );
 
+            $shippingAddress = $orderDetail->getShippingAddress();
+            $country = $shippingAddress ? $shippingAddress->getcountry() : null;
+            $destinationCountryCode = $country ? ($country->country_code ?? 'US') : 'US';
+
             $response = $fedexService->uploadTradeDocument(
                 $orderDetail->tracking_number,
                 $file->getClientOriginalName(),
-                $base64File
+                $base64File,
+                $destinationCountryCode,
+                null,
+                $orderDetail->created_at
             );
 
+            $directory = public_path('storage/trade_documents');
+            if (!is_dir($directory)) {
+                mkdir($directory, 0755, true);
+            }
+            $fileNameToStore = 'trade_doc_' . $orderDetail->id . '_' . time() . '.' . $file->getClientOriginalExtension();
+            $file->move($directory, $fileNameToStore);
 
-            return back()->with('success', 'Trade document uploaded successfully.');
+            $orderDetail->trade_document = 'trade_documents/' . $fileNameToStore;
+            $orderDetail->trade_document_uploaded_at = now();
+            $orderDetail->save();
+
+            return back()->with('success', __('admin.trade_document_uploaded_successfully'));
 
         } catch (\Exception $e) {
 

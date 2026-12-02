@@ -98,7 +98,7 @@ class HomeController extends Controller
 
     public function changeCurrency($id, Request $request)
     {
-        $country = AdminCountry::find($id);
+        $country = AdminCountry::where('is_active', 1)->find($id);
         if ($country)
         {
             $request->session()->put('currency', $country->id);

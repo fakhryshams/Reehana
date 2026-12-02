@@ -72,6 +72,7 @@ Route::group(['namespace' => 'Admin', 'middleware' => ['can:' . config('custom_m
 		Route::get('/process-order/{id}', ['middleware' => ['can:' . config('custom_middleware.edit_order_order')], 'uses' => $controller . 'processedOrder'])->name('process-order');
 		Route::get('/delete/{id}/{page}', ['middleware' => ['can:' . config('custom_middleware.delete_order_order')], 'uses' => $controller . 'deleteOrder'])->name('delete'); 
 		Route::get('/request-pickup/{id}', ['middleware' => ['can:' . config('custom_middleware.edit_order_order')], 'uses' => $controller . 'requestPickup'])->name('request-pickup');
+		Route::get('/return-to-shipper/{id}', ['middleware' => ['can:' . config('custom_middleware.edit_order_order')], 'uses' => $controller . 'requestReturnToShipper'])->name('return-to-shipper');
 		Route::post('/upload-documents/{id}', ['middleware' => ['can:' . config('custom_middleware.edit_order_order')], 'uses' => $controller . 'uploadDocuments'])->name('upload-documents');
 		Route::get('/recover-order/{id}', ['middleware' => ['can:' . config('custom_middleware.edit_order_order')], 'uses' => $controller . 'recoverOrder'])->name('recover-order'); 
 		Route::get('/customized-quotation-to-po', ['middleware' => ['can:' . config('custom_middleware.view_order_customized_order_list')], 'uses' => $controller . 'customizedOrderQuotationData'])->name('customized-quotation-to-po');
@@ -786,6 +787,7 @@ Route::group(['namespace' => 'Web', 'as' => 'web.'], function () #Domain Name (F
 		Route::get('/remove-cart/{id}/{sizeId?}/{colorId?}', ['uses' => $controller . 'removeCart'])->name('remove_cart'); //cart remove
 		Route::get('/customized-item', ['uses' => $controller . 'getCustomizedItem'])->name('customized-item'); //cart Page (kept for backward compat, though now modal)
 		Route::get('/customized-preview', ['uses' => $controller . 'customizedPreview'])->name('customized_preview'); //customized order preview
+		Route::get('/customized-preview/pdf', ['uses' => $controller . 'pdf'])->name('customized_preview_pdf'); //customized order PDF
 		Route::post('/submit-customized-order', ['uses' => $controller . 'submitCustomizedOrder'])->name('submit_customized_order');
 		Route::post('/update-customized-order-quantity', ['uses' => $controller . 'updateCustomizedOrderQuantity'])->name('update_customized_order_quantity');
 		Route::post('/get-customer', ['uses' => $controller . 'getCustomerDetails'])->name('get_customer');
@@ -807,6 +809,7 @@ Route::group(['namespace' => 'Web', 'as' => 'web.'], function () #Domain Name (F
 		Route::group(['middleware' => ['auth:web']], function () use ($controller) {
 			Route::get('/cart-review', ['uses' => $controller . 'cartReview'])->name('cart_review'); //checkout Page
 			Route::get('/order-summary/{id}', ['uses' => $controller . 'orderSummary'])->name('order_summary'); //checkout Page
+			Route::get('/print-order/{id}/pdf', ['uses' => $controller . 'printOrderPdf'])->name('print_order_pdf'); //print-order PDF
 			Route::get('/print-order/{id}/{page}', ['uses' => $controller . 'printOrder'])->name('print-order'); //print-order
 
 			Route::get('/test-order/{id}', ['uses' => $controller . 'test_order'])->name('test-order'); //print-order
@@ -901,6 +904,9 @@ Route::get("/artisan-command", function () {
 });
 
 Route::get('/test-fedex', function () {
+    if (!\App\Helpers\Helper::isFedexEnabled()) {
+        return response()->json(['error' => 'FedEx integration is disabled.'], 403);
+    }
     try {
         $service = new \App\Services\FedExService();
         return response()->json($service->testConnection());

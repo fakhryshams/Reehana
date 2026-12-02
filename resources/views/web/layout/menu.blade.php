@@ -70,7 +70,7 @@
                     <li class="nav-icon">
                         <select class="select-currency">
                             @foreach($countryList as $country)
-                            <option value="{{$country->id}}" {{$country->currency_code == $selectedCountry->currency_code?'selected':''}}            data-href="{{route('web.change_currency',['id'=>$country->id])}}">{{$country->currency_code}}</option>
+                            <option value="{{$country->id}}" {{($selectedCountry && $country->currency_code == $selectedCountry->currency_code)?'selected':''}}            data-href="{{route('web.change_currency',['id'=>$country->id])}}">{{$country->currency_code}}</option>
                             @endforeach
                         </select>
                     </li>

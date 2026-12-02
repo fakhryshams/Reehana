@@ -101,6 +101,10 @@ $(document).ready(function ()
         function showInstantLoader() {
             $("#preloader").stop(true, true).removeAttr("style").addClass("show").show();
         }
+        
+        $(document).on('hidden.bs.modal', '.modal', function () {
+            hideInstantLoader();
+        });
         function hideInstantLoader() {
             $("#preloader").stop(true, true).removeClass("show").fadeOut("slow");
         }
@@ -117,7 +121,7 @@ $(document).ready(function ()
                 return;
             }
             // "Add note" and "Close" only toggle local UI; no request/navigation follows.
-            if ($(this).hasClass("addNote") || $(this).hasClass("close-note") || $(this).hasClass("show_intl_box") || $(this).hasClass("show_intl_box_data") || $(this).hasClass("edit-address") || $(this).hasClass("edit_address") || $(this).hasClass("no-loader") || $(this).hasClass("preview-pdf-button")) {
+            if ($(this).hasClass("addNote") || $(this).hasClass("close-note") || $(this).hasClass("show_intl_box") || $(this).hasClass("show_intl_box_data") || $(this).hasClass("edit-address") || $(this).hasClass("edit_address") || $(this).hasClass("add_new_address") || $(this).hasClass("close") || $(this).is("[data-dismiss=modal]") || $(this).closest(".modal").length > 0 || $(this).hasClass("no-loader") || $(this).hasClass("preview-pdf-button")) {
                 return;
             }
             showInstantLoader();
@@ -242,6 +246,10 @@ $(document).ready(function ()
                                 $('.grand-total').html(data.cart_data[i].final_total + ' ' + currency);
                                 $('.grand-total').attr('data-grand-total', data.cart_data[i].final_total);
                                 $('.coupon-final-discount').html(data.cart_data[i].couponDiscountFinal + ' ' + currency);
+                                if (data.cart_data[i].shipping !== undefined) {
+                                    $('.shipping-price').html(data.cart_data[i].shipping + ' ' + currency);
+                                    $('.product-shipping-charge').html(data.cart_data[i].shipping + ' ' + currency);
+                                }
                             }
                         } else
                         {
@@ -255,6 +263,10 @@ $(document).ready(function ()
                                 $('.grand-total').html(data.cart_data[i].final_total + ' ' + currency);
                                 $('.grand-total').attr('data-grand-total', data.cart_data[i].final_total);
                                 $('.coupon-final-discount').html(data.cart_data[i].couponDiscountFinal + ' ' + currency);
+                                if (data.cart_data[i].shipping !== undefined) {
+                                    $('.shipping-price').html(data.cart_data[i].shipping + ' ' + currency);
+                                    $('.product-shipping-charge').html(data.cart_data[i].shipping + ' ' + currency);
+                                }
                             }
                         }
 
@@ -268,6 +280,10 @@ $(document).ready(function ()
                             {
                                 $('.grand-total').html(data.cart_data[i].final_total + ' ' + currency);
                                 $('.grand-total').attr('data-grand-total', data.cart_data[i].final_total);
+                                if (data.cart_data[i].shipping !== undefined) {
+                                    $('.shipping-price').html(data.cart_data[i].shipping + ' ' + currency);
+                                    $('.product-shipping-charge').html(data.cart_data[i].shipping + ' ' + currency);
+                                }
                             }
                         }
                         //$(".cc-msg-success-text").text("");
@@ -788,8 +804,9 @@ if (session()->has('login_error'))
                             if (page == 'detail')
                             {
                                 $(this).removeClass('add_to_cart').addClass('update_cart');
-                                $(this).attr('data-id', productId);
-                                $(this).attr('data-mcart-id', productId);
+                                var currentQtyKey = $('.prod-count').attr('data-id') || productId;
+                                $(this).attr('data-id', currentQtyKey);
+                                $(this).attr('data-mcart-id', currentQtyKey);
                                 $(this).removeAttr('disabled');
                                 $(this).text("{{__('web.update_cart')}}");
                                 $(".wishlist-product").text("{{__('web.add_to_wishlist')}}");
@@ -835,8 +852,10 @@ if (session()->has('login_error'))
                             $('.decrease').attr('data-product', productId);
 
                             $(".increase_cart").off('click.cartUpdate').on('click.cartUpdate', function () {
-                                var id = $(this).attr("data-id");
-                                var qty = parseInt($('input[name="quantity_' + id + '"]').val()) || 1;
+                                var id = $(this).attr("data-id") || $(this).attr("data-product");
+                                var $inp = $('input[name="quantity_' + id + '"]');
+                                if (!$inp.length) { $inp = $(this).closest('.counter').find('.prod-count'); }
+                                var qty = parseInt($inp.val()) || 1;
                                 qty_update(id, qty);
                             });
                             $(".decrease_cart").off('click.cartUpdate').on('click.cartUpdate', function () {
@@ -969,7 +988,14 @@ if (session()->has('login_error'))
         $(".update_cart").click(function () {
             var mId = $(this).attr("data-mcart-id");
             var id = $(this).attr("data-id");
-            var qty = $("[name=quantity_" + mId + "]").val() || 1;
+            var $input = $("[name=quantity_" + mId + "]");
+            if (!$input.length) {
+                $input = $(".counter .prod-count");
+            }
+            var qty = parseInt($input.val()) || 1;
+            if (!id || id == mId) {
+                id = $input.attr("data-id") || id;
+            }
             qty_update(id, qty);
         });
         $(".product_detail").unbind('click');
@@ -1151,6 +1177,10 @@ if (session()->has('login_error'))
                         $('.grand-total').html(data.cart_data[i].final_total + ' ' + currency);
                         $('.grand-total').attr('data-grand-total', data.cart_data[i].final_total);
                         $('.coupon-final-discount').html(data.cart_data[i].couponDiscountFinal + ' ' + currency);
+                        if (data.cart_data[i].shipping !== undefined) {
+                            $('.shipping-price').html(data.cart_data[i].shipping + ' ' + currency);
+                            $('.product-shipping-charge').html(data.cart_data[i].shipping + ' ' + currency);
+                        }
                     }
 
                 } else
@@ -1161,6 +1191,10 @@ if (session()->has('login_error'))
                         {
                             $('.grand-total').html(data.cart_data[i].final_total + ' ' + currency);
                             $('.grand-total').attr('data-grand-total', data.cart_data[i].final_total);
+                            if (data.cart_data[i].shipping !== undefined) {
+                                $('.shipping-price').html(data.cart_data[i].shipping + ' ' + currency);
+                                $('.product-shipping-charge').html(data.cart_data[i].shipping + ' ' + currency);
+                            }
                         }
                     }
                     //$(".cc-msg-success-text").text("");

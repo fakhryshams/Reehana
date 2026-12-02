@@ -32,6 +32,94 @@ if (!$existingCust) {
         'discount_val' => 0
     ];
 }
+
+// Fallback customer details from order and shipping address if not present in JSON
+$fallbackAddress = null;
+if (!empty($existingCust['customer']['customer_address_id'])) {
+    $fallbackAddress = \App\UserModel\UserAddress::where('id', $existingCust['customer']['customer_address_id'])->first();
+}
+if (!$fallbackAddress) {
+    $fallbackAddress = $orderDetail->getShippingAddress();
+}
+
+if (empty($existingCust['customer']) || (!isset($existingCust['customer']['phone']) && !isset($existingCust['customer']['name']))) {
+    $existingCust['customer'] = [
+        'phone'          => $fallbackAddress ? $fallbackAddress->phone : ($orderDetail->getUserAddress() ? $orderDetail->getUserAddress()->phone : ''),
+        'email'          => !empty($orderDetail->email) ? $orderDetail->email : ($fallbackAddress ? $fallbackAddress->email : ($orderDetail->getUser() ? $orderDetail->getUser()->email : '')),
+        'name'           => $fallbackAddress ? ($fallbackAddress->first_name . ' ' . $fallbackAddress->last_name) : ($orderDetail->getUser() ? ($orderDetail->getUser()->first_name . ' ' . $orderDetail->getUser()->last_name) : ''),
+        'country_id'     => $fallbackAddress ? $fallbackAddress->country_id : ($orderDetail->custom_billing_country_id ?? ''),
+        'city_id'        => $fallbackAddress ? $fallbackAddress->city_id : ($orderDetail->custom_billing_city_id ?? ''),
+        'city'           => $fallbackAddress ? $fallbackAddress->city : ($orderDetail->custom_billing_city ?? ''),
+        'state'          => $fallbackAddress ? ($fallbackAddress->state_or_province_code ?: $fallbackAddress->state) : '',
+        'state_or_province_code' => $fallbackAddress ? ($fallbackAddress->state_or_province_code ?: $fallbackAddress->state) : '',
+        'pin_code'       => $fallbackAddress ? ($fallbackAddress->pin_code ?? '') : '',
+        'block'          => $fallbackAddress ? $fallbackAddress->block : ($orderDetail->custom_billing_block ?? ''),
+        'street'         => $fallbackAddress ? $fallbackAddress->street : ($orderDetail->custom_billing_street ?? ''),
+        'house_number'   => $fallbackAddress ? $fallbackAddress->house_number : ($orderDetail->custom_billing_house_number ?? ''),
+        'floor'          => $fallbackAddress ? $fallbackAddress->floor : ($orderDetail->custom_billing_floor ?? ''),
+        'address_detail' => $fallbackAddress ? $fallbackAddress->address_detail : ($orderDetail->custom_billing_address_detail ?? ''),
+        'address_url'    => $fallbackAddress ? $fallbackAddress->address_url : ($orderDetail->custom_billing_address_url ?? ''),
+        'customer_address_id' => $fallbackAddress ? $fallbackAddress->id : '',
+        'note'           => $orderDetail->note ?? '',
+    ];
+} else {
+    // If $existingCust['customer'] is already provided in JSON, do not blindly overwrite or inject fields
+    // from a fallback address if the order/address belongs to a different country or is an international order
+    $custCountryId = $existingCust['customer']['country_id'] ?? ($fallbackAddress ? $fallbackAddress->country_id : null);
+    $isSameCountry = $fallbackAddress && ($custCountryId == $fallbackAddress->country_id);
+
+    if (empty($existingCust['customer']['customer_address_id']) && $fallbackAddress) {
+        $existingCust['customer']['customer_address_id'] = $fallbackAddress->id;
+    }
+    if (empty($existingCust['customer']['phone']) && $fallbackAddress && !empty($fallbackAddress->phone)) {
+        $existingCust['customer']['phone'] = $fallbackAddress->phone;
+    }
+    if (empty($existingCust['customer']['email']) && !empty($orderDetail->email)) {
+        $existingCust['customer']['email'] = $orderDetail->email;
+    } elseif (empty($existingCust['customer']['email']) && $fallbackAddress && !empty($fallbackAddress->email)) {
+        $existingCust['customer']['email'] = $fallbackAddress->email;
+    }
+    if (empty($existingCust['customer']['name']) && $fallbackAddress && !empty($fallbackAddress->first_name)) {
+        $existingCust['customer']['name'] = $fallbackAddress->first_name . ' ' . $fallbackAddress->last_name;
+    }
+    if (empty($existingCust['customer']['country_id']) && $fallbackAddress && !empty($fallbackAddress->country_id)) {
+        $existingCust['customer']['country_id'] = $fallbackAddress->country_id;
+    }
+
+    if ($isSameCountry) {
+        if (empty($existingCust['customer']['city']) && !empty($fallbackAddress->city)) {
+            $existingCust['customer']['city'] = $fallbackAddress->city;
+        }
+        if (empty($existingCust['customer']['state']) && empty($existingCust['customer']['state_or_province_code']) && !empty($fallbackAddress->state_or_province_code)) {
+            $existingCust['customer']['state'] = $fallbackAddress->state_or_province_code;
+            $existingCust['customer']['state_or_province_code'] = $fallbackAddress->state_or_province_code;
+        }
+        if (empty($existingCust['customer']['pin_code']) && !empty($fallbackAddress->pin_code)) {
+            $existingCust['customer']['pin_code'] = $fallbackAddress->pin_code;
+        }
+        if (empty($existingCust['customer']['city_id']) && !empty($fallbackAddress->city_id)) {
+            $existingCust['customer']['city_id'] = $fallbackAddress->city_id;
+        }
+        if (empty($existingCust['customer']['block']) && !empty($fallbackAddress->block)) {
+            $existingCust['customer']['block'] = $fallbackAddress->block;
+        }
+        if (empty($existingCust['customer']['street']) && !empty($fallbackAddress->street)) {
+            $existingCust['customer']['street'] = $fallbackAddress->street;
+        }
+        if (empty($existingCust['customer']['house_number']) && !empty($fallbackAddress->house_number)) {
+            $existingCust['customer']['house_number'] = $fallbackAddress->house_number;
+        }
+        if (empty($existingCust['customer']['floor']) && !empty($fallbackAddress->floor)) {
+            $existingCust['customer']['floor'] = $fallbackAddress->floor;
+        }
+        if (empty($existingCust['customer']['address_detail']) && !empty($fallbackAddress->address_detail)) {
+            $existingCust['customer']['address_detail'] = $fallbackAddress->address_detail;
+        }
+        if (empty($existingCust['customer']['address_url']) && !empty($fallbackAddress->address_url)) {
+            $existingCust['customer']['address_url'] = $fallbackAddress->address_url;
+        }
+    }
+}
 // Ensure items array exists
 if (!isset($existingCust['items']) || empty($existingCust['items'])) {
     // Attempt to map from orderProductDetail if JSON is empty but items exist (e.g. migration case)
@@ -77,6 +165,9 @@ $jsAddresses = $addresses->map(function ($addr) {
         'country_id' => $addr->country_id,
         'city_id' => $addr->city_id,
         'city' => $addr->city,
+        'state' => $addr->state_or_province_code,
+        'state_or_province_code' => $addr->state_or_province_code,
+        'pin_code' => $addr->pin_code,
         'block' => $addr->block,
         'street' => $addr->street,
         'house_number' => $addr->house_number,
@@ -412,16 +503,29 @@ if ($modalDiscountType === 'percentage') {
                         <div class="row invoice-info">
                             <div class="col-sm-4 invoice-col">
                                 <b>{{__('admin.customer-info')}}</b>
+                                @php
+                                    $cDetails = json_decode($orderDetail->custom_order_details, true);
+                                    $cCust = $cDetails['customer'] ?? null;
+                                    $actualShippingAddr = $orderDetail->getShippingAddress();
+                                    
+                                    $sName = $actualShippingAddr ? ($actualShippingAddr->first_name . ' ' . $actualShippingAddr->last_name) : '';
+                                    $sEmail = $actualShippingAddr ? $actualShippingAddr->email : '';
+                                    $sPhone = $actualShippingAddr ? $actualShippingAddr->phone : '';
+                                    
+                                    $resolvedCustName = !empty($cCust['name']) ? ucfirst($cCust['name']) : (!empty(trim($sName)) ? ucfirst(trim($sName)) : ($user ? ucfirst($user->first_name . ' ' . $user->last_name) : ''));
+                                    $resolvedCustEmail = !empty($cCust['email']) ? $cCust['email'] : (!empty($orderDetail->email) ? $orderDetail->email : (!empty($sEmail) ? $sEmail : ($user ? $user->email : '')));
+                                    $resolvedCustPhone = !empty($cCust['phone']) ? $cCust['phone'] : (!empty($sPhone) ? $sPhone : ($userAddress->phone ?? ''));
+                                @endphp
                                 <address>
-                                    {{$user?ucfirst($user->first_name):''}} {{$user?ucfirst($user->last_name):''}}<br>
-                                    {{__('admin.email')}} : {{$user->email}}<br>
-                                    <strong>{{__('admin.phone')}} : </strong>{{$userAddress->phone ?? ''}}
+                                    {{ $resolvedCustName }}<br>
+                                    @if($resolvedCustEmail){{__('admin.email')}} : {{ $resolvedCustEmail }}<br>@endif
+                                    @if($resolvedCustPhone)<strong>{{__('admin.phone')}} : </strong>{{ $resolvedCustPhone }}<br>@endif
                                 </address>
                             </div>
 
                             <!-- /.col -->
                             <div class="{{ $orderDetail->custom_order_type === "purchase_order" ? 'col-sm-4' : 'col-sm-4' }} invoice-col">
-                                <b>{{__('admin.billing-info')}}</b>
+                                <b>{{__('admin.shipping-info')}}</b>
                                 <?php
                                 $customOrderDetails = json_decode($orderDetail->custom_order_details, true);
                                 $customerInfo = isset($customOrderDetails['customer']) ? $customOrderDetails['customer'] : null;
@@ -440,8 +544,11 @@ if ($modalDiscountType === 'percentage') {
                                     ?>
                                     @if(isset($cust['block']) && $cust['block'])<div><strong>Appartment :</strong> {{ e($cust['block']) }}</div>@endif
                                     @if(isset($cust['floor']) && $cust['floor'])<div><strong>Floor :</strong> {{ e($cust['floor']) }}</div>@endif
+                                    @if(isset($cust['street']) && $cust['street'])<div><strong>Street :</strong> {{ e($cust['street']) }}</div>@endif
                                     @if(isset($cust['house_number']) && $cust['house_number'])<div><strong>House Number :</strong> {{ e($cust['house_number']) }}</div>@endif
                                     @if(isset($cust['city']) && $cust['city'])<div><strong>City :</strong> {{ e(ucfirst($cust['city'])) }}</div>@endif
+                                    @if(!empty($cust['state']) || !empty($cust['state_or_province_code']))<div><strong>State :</strong> {{ e(!empty($cust['state']) ? $cust['state'] : $cust['state_or_province_code']) }}</div>@endif
+                                    @if(isset($cust['pin_code']) && $cust['pin_code'])<div><strong>Pin Code :</strong> {{ e($cust['pin_code']) }}</div>@endif
                                     @if($countryName)<div><strong>Country :</strong> {{ e($countryName) }}</div>@endif
                                     @if(isset($cust['address_detail']) && $cust['address_detail'])<div><strong>Address Detail :</strong> {{ e($cust['address_detail']) }}</div>@endif
                                     @if(isset($cust['note']) && $cust['note'])<div><strong>Note :</strong> {!! nl2br(e($cust['note'])) !!} </div>@endif
@@ -450,27 +557,32 @@ if ($modalDiscountType === 'percentage') {
                                 </address>
                                 @elseif(is_array($shippingAddress))
                                 <address>
-                                    {{$user ? ucfirst($user->first_name).' '.ucfirst($user->last_name) : ''}}<br>
+                                    {{!empty($shippingAddress['first_name']) ? ucfirst($shippingAddress['first_name']).' '.ucfirst($shippingAddress['last_name'] ?? '') : (!empty($resolvedCustName) ? $resolvedCustName : ($user ? ucfirst($user->first_name).' '.ucfirst($user->last_name) : ''))}}<br>
                                     @if(!empty($shippingAddress['block']))<div><strong>Appartment :</strong> {{ e($shippingAddress['block']) }}</div>@endif
                                     @if(!empty($shippingAddress['floor']))<div><strong>Floor :</strong> {{ e($shippingAddress['floor']) }}</div>@endif
                                     @if(!empty($shippingAddress['house_number']))<div><strong>House Number :</strong> {{ e($shippingAddress['house_number']) }}</div>@endif
                                     @if(!empty($shippingAddress['street']))<div><strong>Street :</strong> {{ e($shippingAddress['street']) }}</div>@endif
                                     @if(!empty($shippingAddress['city']))<div><strong>City :</strong> {{ e(ucfirst($shippingAddress['city'])) }}</div>@endif
+                                    @if(!empty($shippingAddress['state']))<div><strong>State Or Province Code :</strong> {{ e(ucfirst($shippingAddress['state'])) }}</div>@endif
+                                    @if(!empty($shippingAddress['pin_code']))<div><strong>Pin Code :</strong> {{ e($shippingAddress['pin_code']) }}</div>@endif
                                     @if(!empty($shippingAddress['country']))<div><strong>Country :</strong> {{ e($shippingAddress['country']) }}</div>@endif
                                     @if(!empty($shippingAddress['address_detail']))<div><strong>Address Detail :</strong> {{ e($shippingAddress['address_detail']) }}</div>@endif
-                                    @if(!empty($user->email))<strong>{{__('admin.email')}} : </strong>{{ $user->email }}<br>@endif
+                                    @php $shippingEmail = !empty($shippingAddress['email']) ? $shippingAddress['email'] : (!empty($orderDetail->email) ? $orderDetail->email : (!empty($user->email) ? $user->email : '')); @endphp
+                                    @if(!empty($shippingEmail))<strong>{{__('admin.email')}} : </strong>{{ $shippingEmail }}<br>@endif
                                     @if(!empty($userAddress->phone))<strong>{{__('admin.phone')}} : </strong>{{ $userAddress->phone }}<br>@endif
                                 </address>
                                 @elseif(is_object($shippingAddress))
                                 <address>
-                                    {{$user ? ucfirst($user->first_name).' '.ucfirst($user->last_name) : ''}}<br>
+                                    {{!empty($shippingAddress['first_name']) ? ucfirst($shippingAddress['first_name']).' '.ucfirst($shippingAddress['last_name'] ?? '') : (!empty($resolvedCustName) ? $resolvedCustName : ($user ? ucfirst($user->first_name).' '.ucfirst($user->last_name) : ''))}}<br>
                                     @if(!empty($shippingAddress->block))<div><strong>Appartment :</strong> {{ e($shippingAddress->block) }}</div>@endif
                                     @if(!empty($shippingAddress->floor))<div><strong>Floor :</strong> {{ e($shippingAddress->floor) }}</div>@endif
                                     @if(!empty($shippingAddress->house_number))<div><strong>House Number :</strong> {{ e($shippingAddress->house_number) }}</div>@endif
                                     @if(!empty($shippingAddress->street))<div><strong>Street :</strong> {{ e($shippingAddress->street) }}</div>@endif
                                     @if(!empty($shippingAddress->city))<div><strong>City :</strong> {{ e(ucfirst($shippingAddress->city)) }}</div>@endif
+                                    @if(!empty($shippingAddress->pin_code))<div><strong>Pin Code :</strong> {{ e($shippingAddress->pin_code) }}</div>@endif
                                     @if(!empty($shippingAddress->address_detail))<div><strong>Address Detail :</strong> {{ e($shippingAddress->address_detail) }}</div>@endif
-                                    @if(!empty($user->email))<strong>{{__('admin.email')}} : </strong>{{ $user->email }}<br>@endif
+                                    @php $shippingEmail = !empty($shippingAddress['email']) ? $shippingAddress['email'] : (!empty($orderDetail->email) ? $orderDetail->email : (!empty($user->email) ? $user->email : '')); @endphp
+                                    @if(!empty($shippingEmail))<strong>{{__('admin.email')}} : </strong>{{ $shippingEmail }}<br>@endif
                                     @if(!empty($shippingAddress->phone))<strong>{{__('admin.phone')}} : </strong>{{ $shippingAddress->phone }}<br>@endif
                                 </address>
                                 @endif
@@ -592,7 +704,7 @@ if ($modalDiscountType === 'percentage') {
                                                         $orderStatusPastForm = config('order.pastForm');
                                                         $orderStatusText = $orderStatusPastForm[$record->order_status];
                                                         ?>
-                                                        <span class="badge {{$badgeColor[$record->order_status]}}">{{$orderStatusText}}</span>
+                                                        <span class="badge {{ $badgeColor[$record->order_status] ?? 'badge-secondary' }}">{{$orderStatusText}}</span>
                                                         @endif
                                                 </td>
                                                 @endif
@@ -1099,11 +1211,18 @@ if ($modalDiscountType === 'percentage') {
                                             </td>
                                             <td>
                                                 @php
-                                                $phone = $customerInfo['phone'] ?? null;
+                                                $phone = $customerInfo['phone'] ?? ($orderDetail->getShippingAddress() ? $orderDetail->getShippingAddress()->phone : null);
                                                 if ($phone) {
                                                      $phone = preg_replace('/\D+/', '', $phone);
                                                 }
-                                                $hasEmail = !empty($customerInfo['email']);
+                                                $resolvedEmail = !empty($customerInfo['email']) 
+                                                    ? $customerInfo['email'] 
+                                                    : (!empty($item->customer_email) 
+                                                        ? $item->customer_email 
+                                                        : (!empty($orderDetail->email) 
+                                                            ? $orderDetail->email 
+                                                            : ($orderDetail->getShippingAddress() ? $orderDetail->getShippingAddress()->email : ($orderDetail->getUser() ? $orderDetail->getUser()->email : null))));
+                                                $hasEmail = !empty($resolvedEmail);
                                                 @endphp
                                                 @if($isManualEntry)
                                                     <span class="badge badge-info">{{__('admin.manual-payment')}}</span>
@@ -1141,7 +1260,7 @@ if ($modalDiscountType === 'percentage') {
                                                             action="{{ route('admin.order.customized-order.send-payment-email', ['paymentLinkId' => $item->id]) }}"
                                                             class="d-inline-block ml-1">
                                                             @csrf
-                                                            <input type="hidden" name="email" value="{{ $customerInfo['email'] }}">
+                                                            <input type="hidden" name="email" value="{{ $resolvedEmail }}">
                                                             <button type="submit" class="btn btn-sm btn-outline-secondary border-0" title="{{__('admin.send-email')}}">
                                                                 <i class="fas fa-envelope"></i>
                                                             </button>
@@ -1195,7 +1314,7 @@ if ($modalDiscountType === 'percentage') {
                                                 {{\Carbon\Carbon::parse($record->created_at)->format(config('custom.php_time_format'))}}
                                             </td>
                                             <td>
-                                                <span class="badge {{$badgeColor[$record->order_status_id]}}">{{$orderStatus}}</span>
+                                                <span class="badge {{ $badgeColor[$record->order_status_id] ?? 'badge-secondary' }}">{{$orderStatus}}</span>
                                             </td>
                                         </tr>
                                         @endforeach
@@ -1280,8 +1399,11 @@ if ($modalDiscountType === 'percentage') {
                         <div class="col-md-12 form-item mb-2" id="address_dropdown_wrapper" style="">
                             <select class="form-control form-control-sm" id="customer_address_select" name="customer_address_id">
                                 <option value="">{{ __('web.select_address') }}</option>
+                                @php
+                                    $selectedAddressId = $existingCust['customer']['customer_address_id'] ?? ($orderDetail->shipping_address_id ?? '');
+                                @endphp
                                 @foreach ($addresses as $address)
-                                    <option value="{{ $address->id }}">{{ $address->address_title }}</option>
+                                    <option value="{{ $address->id }}" {{ $selectedAddressId == $address->id ? 'selected' : '' }}>{{ $address->address_title }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -1296,8 +1418,10 @@ if ($modalDiscountType === 'percentage') {
                                 ?>
                                 @foreach($country as $c)
                                 <?php $cDesc = $c->getCountryDescription($language->id);
+                                $cNameLower = strtolower($cDesc->country_name ?? '');
+                                $cCode = $c->country_code ?: ($c->is_default == 1 || $c->id == 2 || $cNameLower == 'kuwait' ? 'KW' : '');
                                 $sel = (isset($existingCust['customer']['country_id']) && $existingCust['customer']['country_id'] == $c->id) ? 'selected' : ''; ?>
-                                <option value="{{$c->id}}" {{$sel}}>{{ $cDesc ? $cDesc->country_name : $c->currency_code }}</option>
+                                <option value="{{$c->id}}" data-code="{{$cCode}}" data-country-name="{{$cNameLower}}" {{$sel}}>{{ $cDesc ? $cDesc->country_name : $c->currency_code }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -1313,7 +1437,13 @@ if ($modalDiscountType === 'percentage') {
                             <input type="hidden" id="existing_custom_city_id" value="{{ isset($existingCust['customer']['city_id']) ? $existingCust['customer']['city_id'] : '' }}">
                             <input type="hidden" id="existing_custom_city_name" value="{{ isset($existingCust['customer']['city']) ? $existingCust['customer']['city'] : '' }}">
                         </div>
-                        <div class="col-md-6 form-item mb-2">
+                        <div class="col-md-6 form-item mb-2 cust_state_box" style="display:none;">
+                            <input type="text" name="cust_state" value="{{ isset($existingCust['customer']['state']) ? $existingCust['customer']['state'] : (isset($existingCust['customer']['state_or_province_code']) ? $existingCust['customer']['state_or_province_code'] : '') }}" class="form-control form-control-sm" placeholder="{{__('web.state')}}">
+                        </div>
+                        <div class="col-md-6 form-item mb-2 cust_pin_code_box" style="display:none;">
+                            <input type="text" name="cust_pin_code" value="{{ isset($existingCust['customer']['pin_code']) ? $existingCust['customer']['pin_code'] : '' }}" class="form-control form-control-sm" placeholder="{{__('web.pin_code')}}">
+                        </div>
+                        <div class="col-md-6 form-item mb-2 cust_block_box">
                             <input type="text" name="cust_block" value="{{ isset($existingCust['customer']['block']) ? $existingCust['customer']['block'] : '' }}" class="form-control form-control-sm" placeholder="{{__('web.block')}}" data-req-msg="{{__('web.error-req-block')}}">
                         </div>
                         <div class="col-md-6 form-item mb-2">
@@ -1615,6 +1745,7 @@ if ($modalDiscountType === 'percentage') {
         $('#customizedOrderModal').on('shown.bs.modal', function() {
             var country = $('select[name="cust_country_id"]').val();
             if (country) {
+                toggleCustomizedCountryFields(country);
                 // Prefer existing stored city id (hidden), fallback to select DOM value
                 var existingCityId = $('#existing_custom_city_id').val() || $('.cust_city_id').val();
                 var existingCityName = $('#existing_custom_city_name').val() || $('input[name="cust_city"]').val();
@@ -1638,6 +1769,8 @@ if ($modalDiscountType === 'percentage') {
             $('input[name="cust_street"]').val(addr.street || '');
             $('input[name="cust_house_number"]').val(addr.house_number || '');
             $('input[name="cust_floor"]').val(addr.floor || '');
+            $('input[name="cust_state"]').val(addr.state || addr.state_or_province_code || '');
+            $('input[name="cust_pin_code"]').val(addr.pin_code || '');
             $('input[name="cust_address_detail"]').val(addr.address_detail || '');
 
             // Set country first
@@ -1661,6 +1794,8 @@ if ($modalDiscountType === 'percentage') {
             $('input[name="cust_street"]').val('');
             $('input[name="cust_house_number"]').val('');
             $('input[name="cust_floor"]').val('');
+            $('input[name="cust_state"]').val('');
+            $('input[name="cust_pin_code"]').val('');
             $('input[name="cust_city"]').val('');
         }
 
@@ -1750,9 +1885,17 @@ if ($modalDiscountType === 'percentage') {
                         // trigger change so any listeners update
                         $('.cust_city_id').trigger('change');
                     } else {
-                        // No city list available: show text input
+                        // No city list available or international country: show text input
                         $('.cust_city_list').hide();
                         $('.cust_city_text').show();
+                        $('.cust_city_id').val('');
+                        if (isCustomizedCountryKuwait(countryId) === false) {
+                            if (!cityId) {
+                                $('input[name="cust_city"]').val('');
+                                $('#existing_custom_city_id').val('');
+                                $('#existing_custom_city_name').val('');
+                            }
+                        }
                     }
                 }
             });
@@ -1768,6 +1911,8 @@ if ($modalDiscountType === 'percentage') {
             $('input[name="cust_street"]').val('');
             $('input[name="cust_house_number"]').val('');
             $('input[name="cust_floor"]').val('');
+            $('input[name="cust_state"]').val('');
+            $('input[name="cust_pin_code"]').val('');
             $('input[name="cust_city"]').val('');
             $('input[name="cust_address_detail"]').val('');
             $('input[name="cust_address_url"]').val('');
@@ -1796,9 +1941,81 @@ if ($modalDiscountType === 'percentage') {
             }, 100);
         }
 
-        // Bind country change to fetch cities
+        // Bind country change to fetch cities & toggle international state/pincode
+        function isCustomizedCountryKuwait(countryId) {
+            var $opt = $('select[name="cust_country_id"]').find('option:selected');
+            var code = ($opt.data('code') || '').toString().toUpperCase();
+            var countryName = ($opt.data('country-name') || $opt.text() || '').toString().toLowerCase();
+            return (countryId == 2 || code === 'KW' || code === 'KUWAIT' || countryName.indexOf('kuwait') !== -1);
+        }
+
+        function isCustomizedCountryStateRequired(countryId) {
+            var $opt = $('select[name="cust_country_id"]').find('option:selected');
+            var code = ($opt.data('code') || '').toString().toUpperCase();
+            var stateStrictCountries = ['US', 'CA', 'MX', 'BR', 'AU'];
+            return stateStrictCountries.indexOf(code) !== -1;
+        }
+
+        function toggleCustomizedCountryFields(countryId) {
+            var hasCountry = !!countryId;
+            var isKw = isCustomizedCountryKuwait(countryId);
+            var reqState = isCustomizedCountryStateRequired(countryId);
+
+            var $stateBox = $('.cust_state_box');
+            var $stateInput = $('input[name="cust_state"]');
+            var $stateLabel = $('.cust_state_label');
+            var $pinBox = $('.cust_pin_code_box');
+            var $pinInput = $('input[name="cust_pin_code"]');
+            var $pinLabel = $('.cust_pin_code_label');
+            var $blockInput = $('input[name="cust_block"]');
+
+            if (!hasCountry) {
+                $stateBox.hide();
+                $stateLabel.hide();
+                $stateInput.val('');
+                $pinBox.hide();
+                $pinLabel.hide();
+                $pinInput.val('');
+                $blockInput.attr('placeholder', "{{__('web.block')}}");
+                return;
+            }
+
+            if (isKw) {
+                $stateBox.hide();
+                $stateLabel.hide();
+                $stateInput.val('');
+                $pinBox.hide();
+                $pinLabel.hide();
+                $pinInput.val('');
+                $blockInput.attr('placeholder', "{{__('web.block')}}");
+            } else {
+                $pinBox.show();
+                $pinLabel.show();
+                $pinInput.attr('placeholder', "{{__('web.pin_code')}}");
+                $pinLabel.html("{{__('web.pin_code')}}");
+
+                $stateBox.show();
+                $stateLabel.show();
+                if (reqState) {
+                    $stateInput.attr('placeholder', "{{__('web.state')}} (e.g. NY, CA)");
+                    $stateLabel.html("{{__('web.state')}}");
+                } else {
+                    $stateInput.attr('placeholder', "{{__('web.state')}}");
+                    $stateLabel.html("{{__('web.state')}}");
+                }
+
+                $blockInput.attr('placeholder', "{{__('web.block')}}");
+            }
+        }
+
         $('select[name="cust_country_id"]').change(function() {
             var countryId = $(this).val();
+            $('input[name="cust_city"]').val('');
+            $('.cust_city_id').html('<option value="">{{__("web.select_area")}}</option>').val('');
+            $('#existing_custom_city_id').val('');
+            $('#existing_custom_city_name').val('');
+
+            toggleCustomizedCountryFields(countryId);
             getCustomCity(countryId);
         });
         // When city select changes, copy its text into cust_city input so server always receives a city name

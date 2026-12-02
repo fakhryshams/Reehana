@@ -35,7 +35,7 @@
                             @if(count($address) > 0)
                             @foreach($address  as $record)
                             @if( $record->is_country_active)
-                            <div class="address-item options my_address_{{$record->id}}">
+                            <div class="address-item options my_address_{{$record->id}} {{$record->is_default == 1 ? 'selected': ''}}">
                                 <div class="radio">
                                     <input type="radio"
                                            name="is_default"

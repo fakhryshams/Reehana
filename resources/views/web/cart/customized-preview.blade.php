@@ -199,6 +199,13 @@
                 color: #333;
                 font-weight: 700;
                 flex: 1;
+                display: flex;
+                flex: 1;
+                min-width: 0;
+                white-space: normal !important;
+                overflow-wrap: anywhere !important;
+                word-break: break-all;
+                text-wrap: wrap !important;
             }
 
             .bank-transfer-box .bank-note {
@@ -322,7 +329,20 @@
 
             .item-code-th,
             .total-price-th {
-                white-space: nowrap;
+                white-space: nowrap !important;
+            }
+
+            .total-price-td {
+                white-space: nowrap !important;
+                text-align: center !important;
+                padding-left: 4px !important;
+                padding-right: 4px !important;
+            }
+
+            .total-price-td .price-amount,
+            .desktop-customized-items .price-amount {
+                white-space: nowrap !important;
+                display: inline-block !important;
             }
 
             .summary-table-head th {
@@ -360,6 +380,17 @@
 
             .cart-list-table tr td {
                 padding: 10px 5px !important;
+            }
+
+            .desktop-customized-items .product-thumb-td {
+                text-align: left !important;
+                vertical-align: top !important;
+                padding-left: 0 !important;
+            }
+
+            .desktop-customized-items .product-thumb-td a {
+                justify-content: flex-start !important;
+                display: flex !important;
             }
 
             .cart-list-table tbody tr {
@@ -423,6 +454,9 @@
             .billing-column,
             .summary-column {
                 min-width: 0 !important;
+                max-width: 100% !important;
+                overflow-wrap: break-word !important;
+                word-break: break-word !important;
                 box-sizing: border-box !important;
                 display: flex !important;
                 flex-direction: column !important;
@@ -608,11 +642,12 @@
             .billing-row-inline {
                 display: block !important;
                 width: 100% !important;
+                max-width: 100% !important;
                 font-size: 15px !important;
                 line-height: 1.4 !important;
                 color: #555 !important;
-                word-break: normal !important;
-                overflow-wrap: normal !important;
+                word-break: break-word !important;
+                overflow-wrap: break-word !important;
                 white-space: normal !important;
                 margin: 0 !important;
                 padding: 0 !important;
@@ -627,8 +662,9 @@
             }
 
             .billing-field {
-                display: inline !important;
-                white-space: nowrap !important;
+                display: inline-block !important;
+                white-space: normal !important;
+                word-break: break-word !important;
             }
 
             .billing-label {
@@ -726,9 +762,11 @@
 
             @media print {
                 @page {
-                    size: auto;
+                    size: A4 portrait;
                     margin: 8mm 8mm 8mm 8mm;
                 }
+
+
 
                 html, body {
                     width: 100% !important;
@@ -880,16 +918,13 @@
                     display: block !important;
                     visibility: visible !important;
                     opacity: 1 !important;
-                    position: fixed !important;
-                    left: 8mm !important;
-                    right: 8mm !important;
-                    bottom: 8mm !important;
-                    z-index: 9999 !important;
-                    margin: 0 !important;
-                    padding: 0 0 0 0 !important;
-                    min-height: 25mm !important;
+                    position: static !important;
+                    width: 100% !important;
                     height: auto !important;
-                    max-height: 25mm !important;
+                    min-height: 25mm !important;
+                    max-height: none !important;
+                    margin: 0 !important;
+                    padding: 0 !important;
                     overflow: visible !important;
                     page-break-inside: avoid !important;
                     break-inside: avoid !important;
@@ -1151,8 +1186,9 @@
                 }
 
                 .grid-row-cell .billing-field {
-                    display: inline !important;
-                    white-space: nowrap !important;
+                    display: inline-block !important;
+                    white-space: normal !important;
+                    word-break: break-word !important;
                 }
 
                 .grid-row-cell .billing-label {
@@ -1711,7 +1747,9 @@
 
                 .print-footer-placeholder {
                     height: 35mm !important; /* Fully accommodates the 40mm footer + 10mm bottom offset + 5mm margin */
+                    min-height: 35mm !important;
                     width: 100% !important;
+                    display: block !important;
                     visibility: hidden !important;
                 }
 
@@ -2577,7 +2615,151 @@
                     display: block !important;
                 }
             }
-        </style>
+        
+            /* ==========================================================================
+               MASTER PRINT OVERRIDE (Cross-Device Guarantee: iPhone WebKit, Android, Desktop)
+               ========================================================================== */
+            @media print {
+                @page {
+                    size: A4 portrait;
+                    margin: 8mm 8mm 8mm 8mm;
+                }
+
+                /* 1. Ensure Table Layout Container */
+                .print-layout-table {
+                    display: table !important;
+                    width: 100% !important;
+                }
+                .print-layout-header {
+                    display: table-header-group !important;
+                }
+                .print-layout-body {
+                    display: table-row-group !important;
+                }
+                .print-layout-footer {
+                    display: table-footer-group !important;
+                }
+
+                /* 2. Desktop Items Table Visible, Mobile Hidden */
+                .desktop-customized-items {
+                    display: table !important;
+                    width: 100% !important;
+                }
+                .mobile-customized-items {
+                    display: none !important;
+                }
+
+                /* 3. Shipping Details & Summary Grid: Guaranteed 3-column architecture, zero column collision */
+                .order-details,
+                .billing-summary-grid,
+                .billing-summary-section {
+                    display: grid !important;
+                    grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1fr) !important;
+                    column-gap: 0 !important;
+                    row-gap: 0 !important;
+                    width: 100% !important;
+                    max-width: 100% !important;
+                    margin-top: 24px !important;
+                    margin-bottom: 24px !important;
+                    padding: 0 !important;
+                    border: none !important;
+                    background: transparent !important;
+                    box-sizing: border-box !important;
+                    clear: both !important;
+                    break-inside: avoid !important;
+                    page-break-inside: avoid !important;
+                    align-items: stretch !important;
+                }
+
+                .billing-column {
+                    grid-column: 1 !important;
+                    width: 100% !important;
+                    max-width: 100% !important;
+                    display: flex !important;
+                    flex-direction: column !important;
+                    justify-content: flex-start !important;
+                }
+
+                .divider-column {
+                    display: flex !important;
+                    grid-column: 2 !important;
+                    width: 32px !important;
+                    align-self: stretch !important;
+                    justify-content: center !important;
+                    align-items: stretch !important;
+                    padding: 0 !important;
+                    margin: 0 !important;
+                    border: none !important;
+                    box-sizing: border-box !important;
+                }
+
+                .divider-column .grid-divider-line {
+                    display: block !important;
+                    width: 1px !important;
+                    height: 100% !important;
+                    min-height: 100% !important;
+                    background-color: #eeeeee !important;
+                    margin: 0 auto !important;
+                }
+
+                .summary-column {
+                    grid-column: 3 !important;
+                    width: 100% !important;
+                    max-width: 100% !important;
+                    display: flex !important;
+                    flex-direction: column !important;
+                    justify-content: flex-start !important;
+                }
+
+                /* 4. Bank Transfer Box & Footer Clearance: Exactly 25mm to avoid overlap and prevent 2nd blank page */
+                .bank-details-wrapper,
+                .bank-transfer-box {
+                    margin-top: 15px !important;
+                    margin-bottom: 25mm !important;
+                    width: 100% !important;
+                    box-sizing: border-box !important;
+                    break-inside: avoid !important;
+                    page-break-inside: avoid !important;
+                }
+
+                .bank-transfer-box table {
+                    display: table !important;
+                    width: 100% !important;
+                }
+                .bank-transfer-box tbody {
+                    display: table-row-group !important;
+                }
+                .bank-transfer-box tr {
+                    display: table-row !important;
+                    margin-bottom: 0 !important;
+                }
+                .bank-transfer-box td {
+                    display: table-cell !important;
+                    padding: 3px 0 !important;
+                }
+                .bank-transfer-box td.bank-label,
+                .bank-transfer-box .bank-label {
+                    display: table-cell !important;
+                    width: 150px !important;
+                }
+                .bank-transfer-box td.bank-value,
+                .bank-transfer-box .bank-value {
+                    display: table-cell !important;
+                    width: auto !important;
+                }
+
+                .print-footer-spacer {
+                    display: none !important;
+                    height: 0 !important;
+                }
+
+                .page-actions {
+                    display: none !important;
+                }
+            }
+
+
+</style>
     </head>
 
     @php
@@ -2748,8 +2930,12 @@
                                                 $totalCols   = 5 + ($showColor ? 1 : 0) + ($showSize ? 1 : 0) + ($showItemCode ? 1 : 0);
                                                 $imageColPct = 10;
                                                 $itemColPct = 20;
-                                                $rightColCount = 3 + ($showItemCode ? 1 : 0) + ($showColor ? 1 : 0) + ($showSize ? 1 : 0);
-                                                $rightColPct = round((100 - $imageColPct - $itemColPct) / $rightColCount, 2);
+                                                $qtyColPct = 6;
+                                                $totalPriceColPct = 17;
+                                                $priceColPct = 15;
+                                                $dynamicColsCount = ($showItemCode ? 1 : 0) + ($showColor ? 1 : 0) + ($showSize ? 1 : 0);
+                                                $remainingPct = 100 - $imageColPct - $itemColPct - $qtyColPct - $totalPriceColPct - $priceColPct;
+                                                $rightColPct = $dynamicColsCount > 0 ? round($remainingPct / $dynamicColsCount, 2) : 0;
                                                 $visibleItems = collect($items)->values()->all();
                                                 usort($visibleItems, function ($a, $b) {
                                                     $aHasData = !empty($a['product_title'])
@@ -2787,13 +2973,13 @@
                                                         @if($showItemCode)<col style="width:{{ $rightColPct }}%;">@endif
                                                         @if($showColor)<col style="width:{{ $rightColPct }}%;">@endif
                                                         @if($showSize)<col style="width:{{ $rightColPct }}%;">@endif
-                                                        <col style="width:{{ $rightColPct }}%;">
-                                                        <col style="width:{{ $rightColPct }}%;">
-                                                        <col style="width:{{ $rightColPct }}%;">
+                                                        <col style="width:{{ $priceColPct }}%;">
+                                                        <col style="width:{{ $qtyColPct }}%;">
+                                                        <col style="width:{{ $totalPriceColPct }}%;">
                                                     </colgroup>
                                                     <thead style="display:table-header-group;">
                                                         <tr class="summary-table-head">
-                                                            <th class="text-center">{{ __('web.image') }}</th>
+                                                            <th class="text-left" style="text-align: left !important;">{{ __('web.image') }}</th>
                                                             <th>Item &amp; Description</th>
                                                             @if($showItemCode)<th class="item-code-th">{{ __('web.item_code') }}</th>@endif
                                                             @if($showColor)<th class="text-center">{{ __('web.color') }}</th>@endif
@@ -2806,8 +2992,8 @@
                                                     <tbody>
                                                     @forelse($visibleItems as $item)
                                                     <tr class="item-product-row">
-                                                        <td class="text-center">
-                                                            <a href="{{ $previewImage($item['image'] ?? null) }}" target="_blank" style="display:inline-flex;justify-content:center;align-items:center;">
+                                                        <td class="product-thumb-td text-left" style="vertical-align: top !important; text-align: left !important;">
+                                                            <a href="{{ $previewImage($item['image'] ?? null) }}" target="_blank" style="display:inline-flex;justify-content:flex-start;align-items:flex-start;">
                                                                 <img src="{{ $previewImage($item['image'] ?? null) }}" alt="{{ __('web.image') }}" style="width:56px;height:56px;object-fit:cover;border:1px solid #ddd;border-radius:6px;padding:2px;" onerror="this.onerror=null;this.src='{{ asset(Storage::url('default.png')) }}'">
                                                             </a>
                                                         </td>
@@ -2842,7 +3028,7 @@
                                                         @endif
                                                         <td class="text-center"><span class="price-amount">{{ Helper::formatNumber($item['price'] ?? 0) }} {{ $currencyCode }}</span></td>
                                                         <td class="text-center qty-cell">{{ $item['quantity'] ?? 0 }}</td>
-                                                        <td><span class="price-amount text-center">{{ Helper::formatNumber($item['total'] ?? 0) }} {{ $currencyCode }}</span></td>
+                                                        <td class="text-center total-price-td"><span class="price-amount">{{ Helper::formatNumber($item['total'] ?? 0) }} {{ $currencyCode }}</span></td>
                                                     </tr>
                                                     @empty
                                                     <tr>
@@ -2939,26 +3125,30 @@
                                                 $billingRows[] = implode('<span class="billing-comma">,</span>&nbsp;', $contactParts);
                                             }
 
-                                            // 3. Apartment + Floor + House Number
-                                            $addressParts = [];
+                                            // 3. Apartment + Street + Floor + House Number (as separate rows with border separation)
                                             $aptVal = !empty($customer['apartment']) ? $customer['apartment'] : (!empty($customer['block']) ? $customer['block'] : null);
+                                            $streetVal = !empty($customer['street']) ? $customer['street'] : null;
                                             $floorVal = !empty($customer['floor']) ? $customer['floor'] : null;
                                             $houseVal = !empty($customer['house_number']) ? $customer['house_number'] : null;
 
                                             if (!empty($aptVal)) {
-                                                $addressParts[] = '<span class="billing-field"><strong class="billing-label">' . __('web.apartment') . ':</strong>&nbsp;<span class="billing-val">' . e($aptVal) . '</span></span>';
+                                                $billingRows[] = '<span class="billing-field"><strong class="billing-label">' . __('web.apartment') . ':</strong>&nbsp;<span class="billing-val">' . e($aptVal) . '</span></span>';
                                             }
+                                            if (!empty($streetVal)) {
+                                                $billingRows[] = '<span class="billing-field"><strong class="billing-label">' . __('web.street') . ':</strong>&nbsp;<span class="billing-val">' . e($streetVal) . '</span></span>';
+                                            }
+                                            $subParts = [];
                                             if (!empty($floorVal)) {
-                                                $addressParts[] = '<span class="billing-field"><strong class="billing-label">' . __('web.floor') . ':</strong>&nbsp;<span class="billing-val">' . e($floorVal) . '</span></span>';
+                                                $subParts[] = '<span class="billing-field"><strong class="billing-label">' . __('web.floor') . ':</strong>&nbsp;<span class="billing-val">' . e($floorVal) . '</span></span>';
                                             }
                                             if (!empty($houseVal)) {
-                                                $addressParts[] = '<span class="billing-field"><strong class="billing-label">' . __('web.house_number') . ':</strong>&nbsp;<span class="billing-val">' . e($houseVal) . '</span></span>';
+                                                $subParts[] = '<span class="billing-field"><strong class="billing-label">' . __('web.house_number') . ':</strong>&nbsp;<span class="billing-val">' . e($houseVal) . '</span></span>';
                                             }
-                                            if (!empty($addressParts)) {
-                                                $billingRows[] = implode('<span class="billing-comma">,</span>&nbsp;', $addressParts);
+                                            if (!empty($subParts)) {
+                                                $billingRows[] = implode('<span class="billing-comma">,</span>&nbsp;', $subParts);
                                             }
 
-                                            // 4. Country + City
+                                            // 4. Country + City + State
                                             $locationParts = [];
                                             if (!empty($customerCountry)) {
                                                 $locationParts[] = '<span class="billing-field"><strong class="billing-label">' . __('web.country') . ':</strong>&nbsp;<span class="billing-val">' . e($customerCountry) . '</span></span>';
@@ -2966,8 +3156,17 @@
                                             if (!empty($customer['city'])) {
                                                 $locationParts[] = '<span class="billing-field"><strong class="billing-label">' . __('web.city') . ':</strong>&nbsp;<span class="billing-val">' . e($customer['city']) . '</span></span>';
                                             }
+                                            if (!empty($customer['state']) || !empty($customer['state_or_province_code'])) {
+                                                $stateVal = !empty($customer['state']) ? $customer['state'] : $customer['state_or_province_code'];
+                                                $locationParts[] = '<span class="billing-field"><strong class="billing-label">' . __('web.state') . ':</strong>&nbsp;<span class="billing-val">' . e($stateVal) . '</span></span>';
+                                            }
                                             if (!empty($locationParts)) {
                                                 $billingRows[] = implode('<span class="billing-comma">,</span>&nbsp;', $locationParts);
+                                            }
+
+                                            // 4.1 Pin Code (As a separate billing row so it appears below city with divider border, only when present)
+                                            if (!empty($customer['pin_code'])) {
+                                                $billingRows[] = '<span class="billing-field"><strong class="billing-label">' . __('web.pin_code') . ':</strong>&nbsp;<span class="billing-val">' . e($customer['pin_code']) . '</span></span>';
                                             }
 
                                             // 5. Address Detail
@@ -3069,7 +3268,7 @@
                                             {{-- Left Column: Billing Details --}}
                                             <div class="billing-column">
                                                 <div class="column-heading">
-                                                    <h4 class="section-title">{{ __('web.billing_details') }}</h4>
+                                                    <h4 class="section-title">{{ __('web.shipping_details') }}</h4>
                                                 </div>
                                                 <div class="column-body">
                                                     @foreach($billingRows as $bRow)
@@ -3148,7 +3347,23 @@
             <tfoot class="print-layout-footer">
                 <tr>
                     <td style="padding: 0; border: none;">
-                        <div class="print-footer-placeholder"></div>
+                        @if(in_array($previewSource, ['review', 'cart']))
+                            <div class="print-letterhead-footer" aria-hidden="true">
+                                <div class="footer-line"></div>
+                                <div class="footer-content">
+                                    <div class="footer-left">
+                                        <div>Reehana Home | T +965 2571 1588 / +965 6518 6816</div>
+                                        <div>P.O.Box: 2016 Salmiya / 22021 Salmiya - Kuwait</div>
+                                        <div>Salmiya | Salem Al-Mubarak St. | Mariam Complex | Floor 7 | Office 37</div>
+                                    </div>
+                                    <div class="footer-right">
+                                        <div>info@reehana.com | reehana.com</div>
+                                        <div>ص. ب: السالمية ٢٠١٦ / الرمز ٢٢٠٢١ السالمية - الكويت</div>
+                                        <div>السالمية | شارع سالم المبارك | مجمع مريم | الطابق السابع | مكتب ٣٧</div>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
                     </td>
                 </tr>
             </tfoot>
@@ -3157,23 +3372,6 @@
         <div class="print-footer-spacer" aria-hidden="true"></div>
 
         @include('web/layout/footer_scripts')
-                @if(in_array($previewSource, ['review', 'cart']))
-            <div class="print-letterhead-footer" aria-hidden="true">
-                <div class="footer-line"></div>
-                <div class="footer-content">
-                    <div class="footer-left">
-                        <div>Reehana Home | T +965 2571 1588 / +965 6518 6816</div>
-                        <div>P.O.Box: 2016 Salmiya / 22021 Salmiya - Kuwait</div>
-                        <div>Salmiya | Salem Al-Mubarak St. | Mariam Complex | Floor 7 | Office 37</div>
-                    </div>
-                    <div class="footer-right">
-                        <div>info@reehana.com | reehana.com</div>
-                        <div>ص. ب: السالمية ٢٠١٦ / الرمز ٢٢٠٢١ السالمية - الكويت</div>
-                        <div>السالمية | شارع سالم المبارك | مجمع مريم | الطابق السابع | مكتب ٣٧</div>
-                    </div>
-                </div>
-            </div>
-        @endif
         <script type="text/javascript">
             (function () {
                 var printed = false;
@@ -3238,11 +3436,34 @@
                     }
                     printed = true;
                     hidePreloader();
-                    window.focus();
-                    window.scrollTo(0, 0);
-                    waitForPrintReady().then(function () {
-                        window.print();
-                    });
+
+                    var pdfUrl = "{{ route('web.cart.customized_preview_pdf', ['source' => request('source', 'cart')]) }}";
+                    var printFrame = document.createElement('iframe');
+                    printFrame.id = 'pdf-print-frame';
+                    printFrame.style.position = 'fixed';
+                    printFrame.style.right = '0';
+                    printFrame.style.bottom = '0';
+                    printFrame.style.width = '0';
+                    printFrame.style.height = '0';
+                    printFrame.style.border = '0';
+                    printFrame.style.visibility = 'hidden';
+                    printFrame.src = pdfUrl;
+
+                    printFrame.onload = function () {
+                        try {
+                            setTimeout(function () {
+                                if (printFrame.contentWindow) {
+                                    printFrame.contentWindow.focus();
+                                    printFrame.contentWindow.print();
+                                }
+                            }, 400);
+                        } catch (e) {
+                            // Fallback to window.print if iframe access is restricted
+                            window.print();
+                        }
+                    };
+
+                    document.body.appendChild(printFrame);
                 }
 
                 window.addEventListener("DOMContentLoaded", hidePreloader);

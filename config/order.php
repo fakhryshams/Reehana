@@ -11,6 +11,7 @@ return [
         'pending'     => 7,
     ],
     'badge'    => [
+        0 => 'badge-secondary',
         1 => 'badge-primary',
         2 => 'badge-warning',
         3 => 'badge-info',

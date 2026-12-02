@@ -45,7 +45,7 @@ if ($country)
             <p class="line1">{{__('web.thank_you_order_message')}}</p>
             <p class="line2">{{__('web.order_has_succ_placed')}}.</p>
             <?php $address = $order->getUserAddress(); ?>
-            <p class="line3">{{__('web.copy_of_order_mail')}} {{$address->email}}. {{__('web.if_not_get_mail')}}.</p>
+            <p class="line3">@if($address && trim((string)($address->email ?? '')) !== ''){{__('web.copy_of_order_mail')}} {{$address->email}}. {{__('web.if_not_get_mail')}}.@endif</p>
         </div>
         <div class="container">
             <div class="payment-info">

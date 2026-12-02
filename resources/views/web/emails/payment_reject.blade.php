@@ -10,412 +10,959 @@
             color: #333;
             margin: 0;
             padding: 0;
+            background-color: #f6f6f6;
             -webkit-print-color-adjust: exact;
+        }
+        .container {
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 35px;
+            background: #ffffff;
+            border: 1px solid #e5e5e5;
+        }
+        .section-title {
+            font-size: 14px;
+            font-weight: bold;
+            color: #000000;
+            text-transform: uppercase;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 5px;
+            margin-top: 30px;
+            margin-bottom: 15px;
+            letter-spacing: 0.5px;
+        }
+        
+        /* Header Layout: Logo Left, Address Center, Info Right */
+        .header-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 25px;
+            border-bottom: 1px solid #eeeeee;
+            padding-bottom: 20px;
+        }
+        .header-table td {
+            vertical-align: top;
+        }
+        .logo-cell {
+            width: 32%;
+        }
+        .center-info-cell {
+            width: 36%;
+            text-align: left;
+            padding-left: 15px;
+        }
+        .right-info-cell {
+            width: 32%;
+            text-align: right;
+        }
+
+        .company-name {
+            font-weight: bold;
+            font-size: 14px;
+            margin-bottom: 6px;
+            color: #111;
+        }
+        .company-details {
+            font-size: 11px;
+            line-height: 1.5;
+            color: #555;
+        }
+
+        .meta-line {
+            margin-bottom: 6px;
+            line-height: 1.4;
+            white-space: nowrap;
+        }
+        .meta-label {
+            font-size: 12px;
+            font-weight: bold;
+            color: #111;
+            letter-spacing: 0.3px;
+        }
+        .meta-value {
+            font-size: 13px;
+            font-weight: 500;
+            color: #222;
+            margin-left: 4px;
+        }
+
+        /* Items Table */
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+            margin-bottom: 20px;
+        }
+        .items-table th {
+            border-top: 1px solid #ccc;
+            border-bottom: 1px solid #ccc;
+            padding: 8px 10px;
+            text-transform: uppercase;
+            color: #555;
+            font-weight: bold;
+            font-size: 11px;
+            background-color: #fafafa;
+        }
+        .items-table td {
+            padding: 12px 10px;
+            border-bottom: 1px solid #eee;
+            vertical-align: top;
+        }
+
+        .item-main {
+            font-weight: bold;
+            font-size: 12px;
+            margin-bottom: 4px;
+            color: #111;
+        }
+        .item-sub {
+            color: #666;
+            font-size: 11px;
+            line-height: 1.4;
+        }
+
+        /* 2-Column Split: Shipping Details (Left) + PO Summary (Right) */
+        .split-section-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            margin-bottom: 25px;
+        }
+        .split-section-table td {
+            vertical-align: top;
+        }
+        .split-col-left {
+            width: 48%;
+        }
+        .split-col-divider {
+            width: 4%;
+            text-align: center;
+        }
+        .split-col-right {
+            width: 48%;
+        }
+        .vertical-divider-line {
+            width: 1px;
+            background-color: #eeeeee;
+            height: 100%;
+            margin: 0 auto;
+            min-height: 150px;
+        }
+
+        .col-heading {
+            font-size: 14px;
+            font-weight: bold;
+            color: #111;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #eee;
+            margin-bottom: 0px;
+        }
+        .col-heading span {
+            font-size: 12px;
+            font-weight: normal;
+            color: #777;
+        }
+
+        .detail-row {
+            padding: 8px 0;
+            border-bottom: 1px solid #eeeeee;
+            font-size: 12px;
+            line-height: 1.4;
+            color: #555;
+        }
+
+        .summary-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .summary-table td {
+            padding: 8px 0;
+            font-size: 12px;
+            line-height: 1.4;
+            border-bottom: 1px solid #eeeeee;
+        }
+        .summary-table tr:last-child td {
+            border-bottom: none;
+        }
+        .summary-table .summary-label {
+            color: #555;
+            text-align: left;
+        }
+        .summary-table .summary-value {
+            text-align: right;
+            font-weight: 600;
+            white-space: nowrap;
+            color: #222;
+        }
+        .summary-table .grandtotal td {
+            font-weight: bold;
+            color: #000;
+        }
+
+        /* Bank Transfer Box */
+        .bank-transfer-box {
+            margin-top: 25px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border: 1px dashed #ccc;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        .pay-btn-container {
+            text-align: center;
+            margin: 25px 0;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 4px;
+            border: 1px solid #eee;
+        }
+
+        @media only screen and (max-width: 600px) {
+            .container {
+                width: 100% !important;
+                max-width: 100% !important;
+                padding: 15px 10px !important;
+                box-sizing: border-box !important;
+            }
+            .header-table {
+                width: 100% !important;
+            }
+            .right-info-cell {
+                text-align: right !important;
+            }
+            .right-info-cell .meta-line {
+                text-align: right !important;
+            }
+            .summary-table {
+                width: 100% !important;
+                max-width: 320px !important;
+            }
         }
     </style>
 </head>
-<body style="background: #fff;">
-    <div style="margin: 0 auto; width: 100%; max-width: 600px; box-sizing: border-box; background: #ffffff;">
-        <div style="padding: 20px 0;">
-            <img src="https://reehana.com/front/img/logo.png" alt="REEHANA">
-        </div>
+<body>
+    <div class="container">
         <?php
-        $language = Helper::getLanguage();
-        $payment_method = Helper::getPaymentMethodByID($order->payment_method);
-        ?>
-        <div style="padding: 0 10px; border-top: 1px solid #d7d7d7;">
-            <div>
-                <h2 style="font-family: 'Futura Bk BT'; font-size: 24px; margin-bottom: 20px;">Payment Rejected</h2>
-                <p style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000">
-                    We regret to inform you that the payment for Order #{{$order->id}} has been rejected.
-                </p>
-
-                <p style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000;">{{__('web.order').' #'.$order->id}} Details:</p>
-                <p style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000;">{{__('web.payment_method')}} : <span>{{$payment_method}}</span></p>
-                
-                @if(isset($payment_response) && !empty($payment_response))
-                    <p style="font-family: 'Futura Bk BT'; font-size: 14px;">Reason: {{ $payment_response['result'] ?? $payment_response['message'] ?? 'Transaction Failed' }}</p>
-                @endif
-            </div>
+            $targetOrder = isset($customOrder) && $customOrder ? $customOrder : (($order && $order->order_type == 'custom') ? $order : null);
             
-            @if($shipping_address && $order->order_type != 'custom')
-            <div style="border: 1px solid #dfdfdf; margin: 30px 0; background: #fff;">
-                <div style="padding: 10px; background: #f0f0f0;"><span>{{__('web.delivery_address')}}</span></div>
-                <div style="padding: 10px;">
-                    {!! Helper::showAddress('mail',$shipping_address) !!}
-                </div>
-            </div>
-            @elseif($shipping_address && $order->order_type == 'custom')
-            <div style="border: 1px solid #dfdfdf; margin: 30px 0; background: #fff;">
-                <div style="padding: 10px; background: #f0f0f0;"><span>{{__('web.delivery_address')}}</span></div>
-                <div style="padding: 10px;">
-                    <address>
-                        @if(isset($shipping_address->block) && $shipping_address->block)<div><strong>Appartment :</strong> {{ $shipping_address->block }}</div>@endif
-                        @if(isset($shipping_address->floor) && $shipping_address->floor)<div><strong>Floor :</strong> {{ $shipping_address->floor }}</div>@endif
-                        @if(isset($shipping_address->house_number) && $shipping_address->house_number)<div><strong>House Number :</strong> {{ $shipping_address->house_number }}</div>@endif
-                        @if(isset($shipping_address->city) && $shipping_address->city)<div><strong>City :</strong> {{ ucfirst($shipping_address->city) }}</div>@endif
-                        @if($shipping_address->country_name)<div><strong>Country :</strong> {{ $shipping_address->country_name }}</div>@endif
-                        @if(isset($shipping_address->address_detail) && $shipping_address->address_detail)<div><strong>Address Detail :</strong> {{ $shipping_address->address_detail }}</div>@endif
-                        @if(isset($shipping_address->email) && $shipping_address->email)<strong>{{__('admin.email')}} : </strong>{{ $shipping_address->email ?? '' }}<br>@endif
-                        @if(isset($shipping_address->phone) && $shipping_address->phone)<strong>{{__('admin.phone')}} : </strong>{{ $shipping_address->phone ?? '' }}<br>@endif
-                    </address> 
-                </div>
-            </div>
+            if (empty($regularOrder) && !empty($targetOrder) && !empty($targetOrder->parent_id)) {
+                $regularOrder = \App\UserModel\Order::find($targetOrder->parent_id);
+            } elseif (empty($regularOrder) && !empty($order) && $order->order_type !== 'custom') {
+                $regularOrder = $order;
+            }
+            
+            // Setup Currency
+            $currencyCode = 'KWD';
+            if (isset($currency) && is_string($currency)) {
+                $currencyCode = $currency;
+            } elseif ($targetOrder && $targetOrder->currency_code) {
+                $currencyCode = $targetOrder->currency_code;
+            } elseif (isset($regularOrder) && $regularOrder && $regularOrder->currency_code) {
+                $currencyCode = $regularOrder->currency_code;
+            } else {
+                $cObj = Helper::getDefaultCurrency();
+                $currencyCode = $cObj ? $cObj->code : config('custom.currency');
+            }
+            
+            // Amounts
+            $totalAmount = $targetOrder ? (float)$targetOrder->order_total : 0;
+            $advancePaid = $targetOrder ? (float)$targetOrder->paid_amount : 0;
+            $pendingAmount = $targetOrder ? max(0.0, round($totalAmount - $advancePaid, 3)) : 0;
+            
+            $docPrefix = ($targetOrder && ($targetOrder->custom_order_type ?? '') === 'quotation') ? 'QO' : 'PO';
+            $poNumber = $targetOrder ? $targetOrder->id : '';
+            $orderDate = $order ? date('d M Y h:i A', strtotime($order->created_at)) : date('d M Y h:i A');
+            $paymentMethod = $order ? Helper::getPaymentMethodByID($order->payment_method, 1) : '';
+            if (empty($paymentMethod) && $targetOrder) {
+                $paymentMethod = Helper::getPaymentMethodByID($targetOrder->payment_method, 1);
+            }
+        ?>
+
+        <!-- Header: Logo Left, Address Center, Info Right -->
+        <table class="header-table" width="100%" style="width: 100%; border-collapse: collapse; margin-bottom: 25px; border-bottom: 1px solid #eeeeee; padding-bottom: 20px;">
+            <tr>
+                <td class="logo-cell" style="width: 28%; vertical-align: top;">
+                    <img src="https://reehana.com/front/img/Rehana-Logo-HD-Left.png" width="180" alt="REEHANA" style="max-width: 180px; width: 100%; height: auto; display: block;" onerror="this.onerror=null;this.src='https://reehana.com/front/img/Rehana-Logo-HD-Left.png'">
+                </td>
+                <td class="center-info-cell" style="width: 32%; text-align: left; padding-left: 15px; vertical-align: top;">
+                    <div class="company-name">Reehana General Trading &amp; Contracting Co.</div>
+                    <div class="company-details">
+                        Salmiya, Salem Al Mubarak Street<br>
+                        Mariam Center<br>
+                        Floor 07, office 37<br>
+                        25711588
+                    </div>
+                </td>
+                <td class="right-info-cell" align="right" style="width: 40%; text-align: right; vertical-align: top;">
+                    @if(isset($regularOrder) && $regularOrder)
+                    <div class="meta-line" style="text-align: right; margin-bottom: 6px; line-height: 1.4; white-space: nowrap;">
+                        <span class="meta-label">Order Ref:</span>
+                        <span class="meta-value">#{{ $regularOrder->id }}</span>
+                    </div>
+                    @endif
+                    @if($poNumber)
+                    <div class="meta-line" style="text-align: right; margin-bottom: 6px; line-height: 1.4; white-space: nowrap;">
+                        <span class="meta-label">{{ $docPrefix }}</span>
+                        <span class="meta-value">#{{ $poNumber }}</span>
+                    </div>
+                    @endif
+                    @if(!empty($paymentMethod))
+                    <div class="meta-line" style="text-align: right; margin-bottom: 6px; line-height: 1.4; white-space: nowrap;">
+                        <span class="meta-label">Payment Method:</span>
+                        <span class="meta-value">{{ $paymentMethod }}</span>
+                    </div>
+                    @endif
+                    <div class="meta-line" style="text-align: right; margin-bottom: 6px; line-height: 1.4; white-space: nowrap;">
+                        <span class="meta-label">Date &amp; Time:</span>
+                        <span class="meta-value">{{ $orderDate }}</span>
+                    </div>
+                    <div class="meta-line" style="text-align: right; margin-top: 6px; line-height: 1.4; white-space: nowrap;">
+                        <span class="meta-label" style="font-size: 13px;">STATUS:</span>
+                        <span class="meta-value" style="font-size: 13px; font-weight: bold; color: #c62828;">
+                            REJECTED
+                        </span>
+                    </div>
+                </td>
+            </tr>
+        </table>
+
+        <div class="pay-btn-container">
+            <p style="margin: 0 0 10px 0; font-size: 14px;">
+                Dear <strong>{{ $customerName ?? 'Customer' }}</strong>,
+            </p>
+
+            <p style="margin: 0 0 18px 0; color: #c62828; font-size: 13px;">
+                @if(isset($regularOrder) && $regularOrder && $targetOrder)
+                    We regret to inform you that the payment for Order Ref #{{ $regularOrder->id }} and {{ $docPrefix }} #{{ $targetOrder->id }} has been rejected.
+                @elseif(isset($regularOrder) && $regularOrder)
+                    We regret to inform you that the payment for Order Ref #{{ $regularOrder->id }} has been rejected.
+                @elseif($targetOrder)
+                    We regret to inform you that the payment for {{ $docPrefix }} #{{ $targetOrder->id }} has been rejected.
+                @else
+                    We regret to inform you that the payment for Order #{{ $order->id }} has been rejected.
+                @endif
+            </p>
+        </div>
+
+        <!-- REGULAR ORDER SECTION (If applicable) -->
+        @if(isset($regularOrder) && $regularOrder)
+        <?php 
+            $regItems = \App\UserModel\OrderDetail::where('order_id', $regularOrder->id)->get(); 
+        ?>
+        <div class="section-title">Order Ref: #{{ $regularOrder->id }}</div>
+        <table class="items-table">
+            <thead>
+                <tr>
+                    <th style="width: 45%; text-align: left;">ITEM</th>
+                    <th style="width: 15%; text-align: left;">DETAILS</th>
+                    <th style="width: 15%; text-align: center;">PRICE</th>
+                    <th style="width: 10%; text-align: center;">QTY</th>
+                    <th style="width: 15%; text-align: center; white-space: nowrap;">TOTAL</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($regItems as $item)
+                <tr>
+                    <td style="vertical-align: top;">
+                        <div class="item-main">{{ $item->product_name ?? ($item->getProduct(1) ? $item->getProduct(1)->products_name : 'Item') }}</div>
+                        @if($item->is_monogram)
+                        <?php
+                            $monogramList = \App\UserModel\OrderMonogramDetail::where('order_detail_id', $item->id)->get();
+                        ?>
+                        @if($monogramList && count($monogramList) > 0)
+                            @foreach($monogramList as $mKey => $mVal)
+                            <?php
+                                $font = \App\Helpers\Helper::getMonogramStyle($mVal->font);
+                                $initials = \App\Helpers\Helper::getInitials($mVal->initials_count, $mVal->left_text, $mVal->center_text, $mVal->right_text, $mVal->text4);
+                                $color = \App\Helpers\Helper::getMonogramColor($mVal->monogram_color_id);
+                                $placement = \App\Helpers\Helper::getPlacement($mVal->placement);
+                                $fontImg = $font ? ($font->style_image ?? $font->style_image_svg ?? '') : ($mVal->font_style_image ?? '');
+                                $fontUrl = $fontImg ? asset(Storage::url($fontImg)) : '';
+                                $colorName = $color ? $color->color_name : ($mVal->monogram_color ?? '');
+                                $colorHash = $color ? $color->color_hash : ($mVal->monogram_color_hash ?? '');
+                                $placeDesc = $placement ? ($placement->placement_desc ?: $placement->placement_name) : ($mVal->placement_desc ?: ($mVal->placement_name ?: $mVal->placement));
+                                $monoPrice = (float)($mVal->monogram_price ?? \App\Helpers\Helper::getMonogramPrice());
+                                if ($regularOrder && $regularOrder->currency_rate) {
+                                    $monoPrice = $monoPrice * $regularOrder->currency_rate;
+                                }
+                            ?>
+                            <table style="width: 100%; margin-top: 8px; border: 1px solid #e0dbd3; border-radius: 4px; background-color: #faf8f5; border-collapse: collapse; font-family: 'Futura Bk BT', Arial, sans-serif;">
+                                <tr>
+                                    <td colspan="4" style="padding: 6px 8px; font-size: 11px; font-weight: bold; color: #333; border-bottom: 1px solid #eee8e0;">
+                                        @if($item->is_same == 1)
+                                            SELECTED MONOGRAM: Applied same Monogram Styles to all quantities
+                                        @else
+                                            SELECTED MONOGRAM: #{{ $mKey + 1 }}
+                                        @endif
+                                        @if($monoPrice > 0)
+                                            <span style="color: #666; font-weight: normal; margin-left: 5px;">(+{{ Helper::formatNumber($monoPrice) }} {{ $currencyCode }})</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td style="width: 25%; text-align: center; color: #888; font-size: 10px; padding: 4px 2px 2px 2px; border: none;">STYLE</td>
+                                    <td style="width: 25%; text-align: center; color: #888; font-size: 10px; padding: 4px 2px 2px 2px; border: none;">INITIALS</td>
+                                    <td style="width: 25%; text-align: center; color: #888; font-size: 10px; padding: 4px 2px 2px 2px; border: none;">COLOR</td>
+                                    <td style="width: 25%; text-align: center; color: #888; font-size: 10px; padding: 4px 2px 2px 2px; border: none;">PLACEMENT</td>
+                                </tr>
+                                <tr>
+                                    <td style="text-align: center; vertical-align: middle; padding: 2px 2px 6px 2px; border: none;">
+                                        @if($fontUrl)
+                                            <img src="{{ $fontUrl }}" alt="Font" style="max-height: 24px; max-width: 40px; display: inline-block; vertical-align: middle;">
+                                        @else
+                                            <span style="font-weight: bold; color: #000; font-size: 11px;">{{ $font ? $font->style_name : ($mVal->font_style_name ?: '-') }}</span>
+                                        @endif
+                                    </td>
+                                    <td style="text-align: center; vertical-align: middle; font-weight: bold; color: #000; font-size: 11px; padding: 2px 2px 6px 2px; border: none;">
+                                        {{ $initials ?: '-' }}
+                                    </td>
+                                    <td style="text-align: center; vertical-align: middle; padding: 2px 2px 6px 2px; border: none; font-size: 11px; color: #000;">
+                                        @if($colorHash)
+                                            <span style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background-color: {{ $colorHash }}; border: 1px solid #ccc; vertical-align: middle; margin-right: 3px;"></span>
+                                        @endif
+                                        {{ $colorName ?: '-' }}
+                                    </td>
+                                    <td style="text-align: center; vertical-align: middle; padding: 2px 2px 6px 2px; border: none; font-size: 11px; color: #000;">
+                                        {{ $placeDesc ?: '-' }}
+                                    </td>
+                                </tr>
+                                @if(!empty($mVal->monogram_note))
+                                <tr>
+                                    <td colspan="4" style="padding: 4px 8px; font-size: 10px; color: #555; border-top: 1px dashed #e0dbd3;">
+                                        <strong>Comment:</strong> {{ $mVal->monogram_note }}
+                                    </td>
+                                </tr>
+                                @endif
+                            </table>
+                            @endforeach
+                        @endif
+                        @endif
+                        @if(!empty($item->note))
+                            <div style="margin-top: 5px; font-size: 11px; color: #666;">
+                                <strong>Note:</strong> {{ $item->note }}
+                            </div>
+                        @endif
+                    </td>
+                    <td style="vertical-align: top;">
+                         @if($item->size_id) <div class="item-sub">Size: {{ \App\Helpers\Helper::getSize($item->size_id, 1)->size_title ?? '' }}</div> @endif
+                         @if($item->color_id) <div class="item-sub">Color: {{ \App\Helpers\Helper::getColorName($item->color_id, 1)->color_title ?? '' }}</div> @endif
+                    </td>
+                    <td style="text-align: center; white-space: nowrap; vertical-align: top;">{{ number_format($item->product_price, 3) }} {{ $currencyCode }}</td>
+                    <td style="text-align: center; vertical-align: top;">{{ $item->quantity }}</td>
+                    <td style="text-align: center; white-space: nowrap; font-weight: bold; vertical-align: top;">{{ number_format($item->total_price, 3) }} {{ $currencyCode }}</td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+        <?php
+        $gift_wrap = $regularOrder->gift_wrap ? $regularOrder->gift_wrap : 0;
+        $gift_box = $regularOrder->gift_box ? $regularOrder->gift_box : 0;
+        $subtotal = $regularOrder->order_price + $gift_wrap + $gift_box;
+        ?>
+
+        @if($regularOrder->is_gift == 1 || $regularOrder->is_gift_box == 1)
+        <table class="split-section-table" style="width: 100%; border-collapse: collapse; margin-top: 20px; margin-bottom: 15px;">
+            @if($regularOrder->is_gift == 1 )
+            <tr style="border-bottom: 1px solid #eee8e0;">
+                <td style="padding: 10px; vertical-align: top;">
+                    <div style="display: flex; align-items: flex-start;">
+                        <img src="{{asset('front/img/giftwrap.png')}}" width="90" style="margin-right: 10px; display: inline-block; width: 90px; height: 90px;">
+                        <div style="display: inline-block; line-height: 1.5em;">
+                            <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000">{{__('web.gift_wrap')}}</div>
+                            <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000">{{__('web.quantity')}}: 1</div>
+                            <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; margin-bottom: 15px;">{{__('web.price')}}: {{ Helper::formatNumber($regularOrder->gift_wrap ?: 0) }}  {{$currencyCode}}</div>
+                            @if($regularOrder->gift_title)
+                            <div style="font-family: 'Futura Bk BT'; font-size: 15px; color: #000">{{__('web.title')}}:<br>{{$regularOrder->gift_title}}</div>
+                            @endif
+                            @if($regularOrder->gift_message)
+                            <div style="font-family: 'Futura Bk BT'; font-size: 15px; color: #000">{{__('web.message')}}:<br>{{$regularOrder->gift_message}}</div>
+                            @endif
+                        </div>
+                    </div>
+                </td>
+            </tr>
             @endif
 
-
-            <div style="border: 1px solid #dfdfdf; margin-bottom: 30px;">
-                <table style="border-collapse: collapse; width: 100%; background: #fff;">
-                    <tr>
-                        <th style="padding: 10px; text-align: left; background: #f0f0f0; font-weight: normal;" colspan="2">Product &amp; Description</th>
-                    </tr>
-                    <?php
-                    $currency = Helper::getDefaultCurrency();
-                    $currencyCode = $currency ? $currency->code : config('custom.currency');
-                    $conversionRate = $currency ? $currency->value : 1;
-                    ?>
-                    @if($orderDetail && $order->order_type != 'custom')
-                    @foreach($orderDetail as $record)
-                    <?php
-                    $product = $record->product_id ? $record->getProductDetail() : null;
-                    
-                    // Handle Regular Product
-                    if ($product) {
-                        $productDetail = $product->getProductDescription($language->id);
-                        $productDefaultImage = $product->getProductImages(1);
-                        $productImage2 = '';
-
-                        if ($record['color_id'] && !$record['size_id'])
-                        {
-                            $productImage2 = $product->getColorImage($record['color_id']);
-                        }
-                        else if (!$record['color_id'] && $record['size_id'])
-                        {
-                            $productImage2 = $product->getSizeImage($record['size_id']);
-                        }
-                        else if ($record['color_id'] && $record['size_id'])
-                        {
-                            $productImage2 = $product->getColorSizeImage($record['color_id'], $record['size_id']);
-                        }
-
-                        if (!$productImage2)
-                        {
-                            $productImage2 =  $productDefaultImage ? $productDefaultImage->image_thumb_url : 'default.png';
-                        }
-                        else
-                        {
-                            $productImage2 = is_object($productImage2) ? $productImage2->image_thumb_url : $productImage2;
-                        }
-                            $displayImage = asset(Storage::url($productImage2));
-                            $displayName = $productDetail->products_name;
-                    } 
-                    // Handle Custom Item (No Product ID)
-                    else {
-                        $displayImage = asset('front/img/logo.png'); // Fallback or placeholder
-                        $displayName = Helper::formatCustomizedTitle($record->product_name ?? 'Custom Item'); // Check if product_name saved in OrderDetail
-                    }
-                    
-                    $sizeId = $record['size_id'];
-                    $color_id = $record['color_id'];
-                    $size = Helper::getSize($sizeId, $language->id);
-                    $color = Helper::getColorName($color_id, $language->id);
-                    $note = $record['note'];
-                    $style = '';
-                    
-                    if($product) {
-                        $attributePrice = $product->getProductAttributeProductPage($product->id, $sizeId, $color_id);
-                        if ($attributePrice)
-                        {
-                            $style = $attributePrice->style;
-                        }
-                    }
-
-                    if ($order->currency_rate)
-                    {
-                        $record->product_price = $record->product_price * $order->currency_rate;
-                        $record->total_price = $record->total_price * $order->currency_rate;
-                        $order->gift_wrap = $order->gift_wrap * $order->currency_rate;
-                        $order->gift_box = $order->gift_box * $order->currency_rate;
-                    }
-                    ?>
-                    <tr style="border-bottom: 1px solid #eee8e0;">
-                        <td style="padding: 10px; vertical-align: top;" colspan="2">
-                            <div style="display: flex; align-items: flex-start;">
-                                <img src="{{$displayImage}}" width="90" height="90" style="margin-right: 10px; display: inline-block;">
-
-                                <div style="display: inline-block; line-height: 1.5em;">
-                                    <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000">{{$displayName}}</div>
-                                    <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000">{{__('web.quantity')}}: {{$record->quantity}}</div>
-                                    <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000">{{__('web.price')}}: {{Helper::formatNumber($record->total_price)}} {{$currencyCode}} {{ $style ? '('.$style.')': ''}}</div>
-                                    @if($color)  <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000">{{__('web.color')}}: {{ucfirst($color->color_title)}}</div> @endif
-                                    @if($size)  <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000">{{__('web.size')}}: {{ucfirst($size->size_title)}}</div>@endif
-                                    
-                                    {{-- Custom Attributes if available --}}
-                                    @if(!empty($record->custom_attributes))
-                                        <?php $cAttribs = json_decode($record->custom_attributes, true); ?>
-                                            @if(isset($cAttribs['item_code']) && $cAttribs['item_code']) <div>Code: {{$cAttribs['item_code']}}</div> @endif
-                                            @if(isset($cAttribs['description']) && $cAttribs['description']) <div>{{Helper::formatCustomizedDescription($cAttribs['description'])}}</div> @endif
-                                    @endif
-                                </div>
-                            </div>
-                            
-                            @if($record->is_monogram && $product) 
-                            {{-- Monogram Logic Only for Products --}}
-                            <?php
-                            $monogramVal = App\UserModel\OrderMonogramDetail::where('order_detail_id', $record->id)->get()->toArray();
-                            ?>
-                            @foreach($monogramVal as $key =>  $monogramVal)
-                            <?php
-                            $font = \App\Helpers\Helper::getMonogramStyle($monogramVal['font']);
-                            $initials = \App\Helpers\Helper::getInitials($monogramVal['initials_count'], $monogramVal['left_text'], $monogramVal['center_text'], $monogramVal['right_text'], $monogramVal['text4']);
-                            $color = \App\Helpers\Helper::getMonogramColor($monogramVal['monogram_color_id']);
-                            $placement = \App\Helpers\Helper::getPlacement($monogramVal['placement']);
-                            ?>
-                            <div style="padding: 0 10px; margin-top: 15px; overflow: hidden;">
-                                @if($record->is_same == 1)
-                                <label style="font-family: 'Futura Bk BT'; font-size: 12px; font-weight: bold; color: #000; margin-bottom: 5px; display: block;">SELECTED MONOGRAM: Applied same Monogram Styles to all quantities.</label>
-                                @else
-                                <label style="font-family: 'Futura Bk BT'; font-size: 12px; font-weight: bold; color: #000; margin-bottom: 5px; display: block;">SELECTED MONOGRAM: {{$key + 1}} </label>      
-                                @endif
-                                <div style="padding: 20px 5px; border: 1px solid #d7d7d7; border-radius: 5px;">
-                                    <table style="width: 100%; border: none;">
-                                        <tr>
-                                            <td style="font-family: 'Futura Bk BT'; font-size: 12px; color: #aaa; text-align: center; width: 20%;">STYLE</td>
-                                            <td style="font-family: 'Futura Bk BT'; font-size: 12px; color: #aaa; text-align: center; width: 20%;">INITIALS</td>
-                                            <td style="font-family: 'Futura Bk BT'; font-size: 12px; color: #aaa; text-align: center; width: 20%;">COLOR</td>
-                                            <td style="font-family: 'Futura Bk BT'; font-size: 12px; color: #aaa; text-align: center; width: 20%;">PLACEMENT</td>
-                                        </tr>
-                                        <tr>
-                                            <td style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; font-size: 14px; text-align: center;"><img style="width: 41px" src="{{asset(Storage::url($font->style_image))}}"></td>
-                                            <td style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; font-size: 14px; text-align: center;">{{$initials}}</td>
-                                            <td style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; font-size: 14px; text-align: center;"> {{$color->color_name}}</td>
-                                            <td style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; font-size: 14px; text-align: center;">{{$placement->placement_desc}}</td>
-                                        </tr>
-                                    </table>
-                                </div>
-
-                                @if($monogramVal['monogram_note'])
-                                <div style="clear: both; margin: 10px 0;">
-                                    <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; clear: both; margin-bottom: 5px;">
-                                        {{$monogramVal['monogram_note'] ? "Comment: ".$monogramVal['monogram_note']:''}}
-                                    </div>
-                                </div>
-                                @endif
-                            </div>
-                            @endforeach
+            @if($regularOrder->is_gift_box == 1)
+            <?php
+            $settingObj = \App\Helpers\Helper::getSetting();
+            $giftBoxImageSetting = $settingObj->firstWhere('setting_key', 'Gift Box Image');
+            $giftBoxImageUrl = $giftBoxImageSetting && $giftBoxImageSetting->setting_val
+                ? asset(Storage::url($giftBoxImageSetting->setting_val))
+                : asset('front/img/giftwrap.png');
+            ?>
+            <tr style="border-bottom: 1px solid #eee8e0;">
+                <td style="padding: 10px; vertical-align: top;">
+                    <div style="display: flex; align-items: flex-start;">
+                        <img src="{{$giftBoxImageUrl}}" width="90" style="margin-right: 10px; display: inline-block; width: 90px; height: 90px;">
+                        <div style="display: inline-block; line-height: 1.5em;">
+                            <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000">{{__('web.gift_box')}}</div>
+                            <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000">{{__('web.quantity')}}: 1</div>
+                            <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; margin-bottom: 15px;">{{__('web.price')}}: {{ Helper::formatNumber($regularOrder->gift_box ?: 0) }}  {{$currencyCode}}</div>
+                            @if($regularOrder->gift_box_title)
+                            <div style="font-family: 'Futura Bk BT'; font-size: 15px; color: #000">{{__('web.title')}}:<br>{{$regularOrder->gift_box_title}}</div>
                             @endif
+                            @if($regularOrder->gift_box_message)
+                            <div style="font-family: 'Futura Bk BT'; font-size: 15px; color: #000">{{__('web.message')}}:<br>{{$regularOrder->gift_box_message}}</div>
+                            @endif
+                        </div>
+                    </div>
+                </td>
+            </tr>
+            @endif
+        </table>
+        @endif
 
-                            @if($note)
-                            <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; clear: both">{{__('web.note')}}: {{$note}}</div>
+        {{-- REGULAR ORDER SUMMARY (Aligned to Right with no big gap) --}}
+        <table class="summary-table" style="width: 100%; max-width: 320px; margin-left: auto; margin-right: 0; margin-top: 15px; margin-bottom: 25px; border-collapse: collapse;" align="right">
+            <tr>
+                <td class="summary-label" style="padding: 8px 10px; text-align: left; font-family: 'Futura Bk BT', Arial, sans-serif; font-size: 13px; color: #555; border-bottom: 1px solid #eeeeee;">
+                    {{__('web.subtotal')}}
+                </td>
+                <td class="summary-value" style="padding: 8px 10px; text-align: right; font-family: 'Futura Bk BT', Arial, sans-serif; font-size: 13px; font-weight: 600; color: #222; white-space: nowrap; border-bottom: 1px solid #eeeeee;">
+                    {{ Helper::formatNumber($subtotal)}} {{$currCode}}
+                </td>
+            </tr>
+            <tr>
+                <td class="summary-label" style="padding: 8px 10px; text-align: left; font-family: 'Futura Bk BT', Arial, sans-serif; font-size: 13px; color: #555; border-bottom: 1px solid #eeeeee;">
+                    {{__('web.shipping_charges')}}
+                </td>
+                <td class="summary-value" style="padding: 8px 10px; text-align: right; font-family: 'Futura Bk BT', Arial, sans-serif; font-size: 13px; font-weight: 600; color: #222; white-space: nowrap; border-bottom: 1px solid #eeeeee;">
+                    {{Helper::formatNumber($regularOrder->delivery_price)}} {{$currencyCode}}
+                </td>
+            </tr>
+            @if($regularOrder->coupon_discount_amount)
+            <tr>
+                <td class="summary-label" style="padding: 8px 10px; text-align: left; font-family: 'Futura Bk BT', Arial, sans-serif; font-size: 13px; color: #555; border-bottom: 1px solid #eeeeee;">
+                    {{__('web.discount_code')}}: {{$regularOrder->coupon_code}}
+                </td>
+                <td class="summary-value" style="padding: 8px 10px; text-align: right; font-family: 'Futura Bk BT', Arial, sans-serif; font-size: 13px; font-weight: 600; color: #222; white-space: nowrap; border-bottom: 1px solid #eeeeee;">
+                    - {{Helper::formatNumber($regularOrder->coupon_discount_amount)}} {{$currencyCode}}
+                </td>
+            </tr>
+            @endif
+            <tr class="grandtotal">
+                <td class="summary-label" style="padding: 10px; text-align: left; font-family: 'Futura Bk BT', Arial, sans-serif; font-size: 14px; font-weight: bold; color: #000; border-top: 1px solid #111;">
+                    Total Amount
+                </td>
+                <td class="summary-value" style="padding: 10px; text-align: right; font-family: 'Futura Bk BT', Arial, sans-serif; font-size: 14px; font-weight: bold; color: #000; white-space: nowrap; border-top: 1px solid #111;">
+                    {{Helper::formatNumber($regularOrder->order_total)}} {{$currencyCode}}
+                </td>
+            </tr>
+        </table>
+        <div style="clear: both;"></div>
+        @endif
+
+        <!-- CUSTOM ORDER SECTION -->
+        @if($targetOrder)
+        <?php 
+            $customDetails = json_decode($targetOrder->custom_order_details, true);
+            if (!is_array($customDetails)) {
+                $customDetails = [];
+            }
+            $cItems = $customDetails['items'] ?? [];
+            
+            $dbItems = method_exists($targetOrder, 'getOrderDetail') ? $targetOrder->getOrderDetail(true) : [];
+            $hasDbItems = count($dbItems) > 0;
+            
+            // Detect dynamic columns
+            $showColor = false;
+            $showSize  = false;
+            $showItemCode = false;
+            
+            if ($hasDbItems) {
+                foreach ($dbItems as $r) {
+                    $attrs = !empty($r->custom_attributes) ? json_decode($r->custom_attributes, true) : [];
+                    if (!empty($attrs['color'])) $showColor = true;
+                    if (!empty($attrs['size'])) $showSize = true;
+                    if (!empty($attrs['item_code'])) $showItemCode = true;
+                }
+            } else {
+                foreach ($cItems as $item) {
+                    if (!empty($item['color'])) $showColor = true;
+                    if (!empty($item['size'])) $showSize = true;
+                    if (!empty($item['item_code']) || !empty($item['sku'])) $showItemCode = true;
+                }
+            }
+        ?>
+        <div class="section-title">CUSTOMIZED ITEMS</div>
+        <table class="items-table">
+            <thead>
+                <tr>
+                    <th style="width: 10%; text-align: left; padding-left: 10px;">IMAGE</th>
+                    <th style="width: {{ ($showColor || $showSize || $showItemCode) ? '32%' : '45%' }}; text-align: left;">ITEM &amp; DESCRIPTION</th>
+                    @if($showItemCode)<th style="width: 12%; text-align: center; white-space: nowrap;">BARCODE</th>@endif
+                    @if($showColor)<th style="width: 10%; text-align: center;">COLOR</th>@endif
+                    @if($showSize)<th style="width: 10%; text-align: center;">SIZE</th>@endif
+                    <th style="width: 15%; text-align: center;">PRICE</th>
+                    <th style="width: 8%; text-align: center;">QTY</th>
+                    <th style="width: 15%; text-align: center; white-space: nowrap;">TOTAL PRICE</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if($hasDbItems)
+                    @foreach($dbItems as $recordIndex => $record)
+                    <?php
+                        $customAttributes = !empty($record->custom_attributes) ? json_decode($record->custom_attributes, true) : [];
+                        if (!is_array($customAttributes)) $customAttributes = [];
+                        
+                        $productName = Helper::formatCustomizedTitle(
+                            $record->product_name ?: ($customAttributes['item_code'] ?? 'Custom Item')
+                        );
+                        $itemImage = $customAttributes['image'] ?? ($cItems[$recordIndex]['image'] ?? null);
+                        $itemImage = $itemImage ? preg_replace('/^public\//', '', $itemImage) : null;
+                        $imageUrl = $itemImage ? asset(Storage::url($itemImage)) : asset(Storage::url('default.png'));
+                        
+                        $unit = (float)$record->product_price;
+                        $qty = (int)$record->quantity;
+                        $total = (float)$record->total_price;
+                        $desc = $customAttributes['description'] ?? ($cItems[$recordIndex]['description'] ?? '');
+                    ?>
+                    <tr>
+                        <td style="text-align: left; vertical-align: top; padding-left: 10px;">
+                            <img src="{{ $imageUrl }}" alt="Thumbnail" style="width: 50px; height: 50px; object-fit: cover; border: 1px solid #ddd; border-radius: 4px; display: block;" onerror="this.onerror=null;this.src='{{ asset(Storage::url('default.png')) }}'">
+                        </td>
+                        <td>
+                            <div class="item-main">{{ $productName }}</div>
+                            @if(!empty($desc))
+                                <div class="item-sub">{{ Helper::formatCustomizedDescription($desc) }}</div>
                             @endif
                         </td>
+                        @if($showItemCode)
+                            <td style="text-align: center; font-size: 11px; color: #555;">{{ $customAttributes['item_code'] ?? '-' }}</td>
+                        @endif
+                        @if($showColor)
+                            <td style="text-align: center; font-size: 11px; color: #555;">{{ $customAttributes['color'] ?? '-' }}</td>
+                        @endif
+                        @if($showSize)
+                            <td style="text-align: center; font-size: 11px; color: #555;">{{ $customAttributes['size'] ?? '-' }}</td>
+                        @endif
+                        <td style="text-align: center; white-space: nowrap;">{{ number_format($unit, 3) }} {{ $currencyCode }}</td>
+                        <td style="text-align: center;">{{ $qty }}</td>
+                        <td style="text-align: center; white-space: nowrap; font-weight: bold;">{{ number_format($total, 3) }} {{ $currencyCode }}</td>
                     </tr>
                     @endforeach
-                    @endif
-                    
-                    {{-- Logic for Sub-Order (Custom) in Email --}}
+                @elseif(!empty($cItems))
+                    @foreach($cItems as $item)
                     <?php
-                        $subOrderEmail = \App\UserModel\Order::where('parent_id', $order->id)->where('order_type', 'custom')->first();
-                        if(!$subOrderEmail && $order->order_type == 'custom') {
-                            $subOrderEmail = $order; // If main order is custom, use it as sub order for details
-                        }
+                        $qty = isset($item['quantity']) ? (int)$item['quantity'] : 1;
+                        $unit = isset($item['unit_price']) ? (float)$item['unit_price'] : (float)($item['price'] ?? 0); 
+                        $total = isset($item['total']) ? (float)$item['total'] : ($unit * $qty);
+                        
+                        $itemImage = $item['image'] ?? null;
+                        $itemImage = $itemImage ? preg_replace('/^public\//', '', $itemImage) : null;
+                        $imageUrl = $itemImage ? asset(Storage::url($itemImage)) : asset(Storage::url('default.png'));
+                        
+                        $productName = Helper::formatCustomizedTitle($item['product_title'] ?? $item['description'] ?? 'Custom Item');
+                        $desc = $item['description2'] ?? ($item['description'] ?? '');
                     ?>
-                    @if($subOrderEmail)
-                            <?php $customDetails = json_decode($subOrderEmail->custom_order_details, true); ?>
-                            @if(isset($customDetails['items']) && is_array($customDetails['items']))
-                            <tr>
-                                <th style="padding: 10px; text-align: left; background: #e0e0e0; font-weight: bold;" colspan="2">Custom Order Details</th>
-                            </tr>
-                            @foreach($customDetails['items'] as $item)
-                            <tr style="border-bottom: 1px solid #eee8e0;">
-                                <td style="padding: 10px; vertical-align: top;" colspan="2">
-                                    <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000">{{ Helper::formatCustomizedTitle($item['product_title'] ?? $item['description'] ?? 'Custom Item') }}</div>
-                                    @if(!empty($item['description']))
-                                    <div style="font-family: 'Futura Bk BT'; font-size: 13px; color: #555">{{ Helper::formatCustomizedDescription($item['description']) }}</div>
-                                    @endif
-                                    <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000">{{__('web.quantity')}}: {{ $item['quantity'] ?? 1 }}</div>
-                                    <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000">{{__('web.price')}}: {{ Helper::formatNumber($item['total'] ?? 0) }} {{$currencyCode}}</div>
-                                </td>
-                            </tr>
-                            @endforeach
-                            @endif
-                    @endif
-
-                    @if($order->is_gift == 1 )
-                    <tr style="border-bottom: 1px solid #eee8e0;">
-                        <td style="padding: 10px; vertical-align: top;" colspan="2">
-                            <div style="display: flex; align-items: flex-start;">
-                                <img  src="{{asset('front/img/giftwrap.png')}}" width="90" style="margin-right: 10px; display: inline-block; width: 90px;
-                                        height: 90px;">
-                                <div style="display: inline-block; line-height: 1.5em;">
-                                    <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000">{{__('web.gift_wrap')}}</div>
-                                    <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000">{{__('web.quantity')}}: 1</div>
-                                    <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; margin-bottom: 15px;">{{__('web.price')}}: {{$order->gift_wrap? $order->gift_wrap : 0 }}  {{$currencyCode}}</div>
-                                    @if($order->gift_title)
-                                    <div style="font-family: 'Futura Bk BT'; font-size: 15px; color: #000">{{__('web.title')}}:<br>{{$order->gift_title}}</div>
-                                    @endif
-                                    @if($order->gift_message)
-                                    <div style="font-family: 'Futura Bk BT'; font-size: 15px; color: #000">{{__('web.message')}}:<br>{{$order->gift_message}}</div>
-                                    @endif
-                                </div>
-                            </div>
-                        </td>
-                    </tr>
-                    @endif
-
-                    @if($order->is_gift_box == 1)
-                    <?php
-                    $settingObj = \App\Helpers\Helper::getSetting();
-                    $giftBoxImageSetting = $settingObj->firstWhere('setting_key', 'Gift Box Image');
-                    $giftBoxImageUrl = $giftBoxImageSetting && $giftBoxImageSetting->setting_val
-                        ? asset(Storage::url($giftBoxImageSetting->setting_val))
-                        : asset('front/img/giftwrap.png');
-                    ?>
-                    <tr style="border-bottom: 1px solid #eee8e0;">
-                        <td style="padding: 10px; vertical-align: top;" colspan="2">
-                            <div style="display: flex; align-items: flex-start;">
-                                <img src="{{$giftBoxImageUrl}}" width="90" style="margin-right: 10px; display: inline-block; width: 90px; height: 90px;">
-                                <div style="display: inline-block; line-height: 1.5em;">
-                                    <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000">{{__('web.gift_box')}}</div>
-                                    <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000">{{__('web.quantity')}}: 1</div>
-                                    <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; margin-bottom: 15px;">{{__('web.price')}}: {{$order->gift_box? $order->gift_box : 0 }}  {{$currencyCode}}</div>
-                                    @if($order->gift_box_title)
-                                    <div style="font-family: 'Futura Bk BT'; font-size: 15px; color: #000">{{__('web.title')}}:<br>{{$order->gift_box_title}}</div>
-                                    @endif
-                                    @if($order->gift_box_message)
-                                    <div style="font-family: 'Futura Bk BT'; font-size: 15px; color: #000">{{__('web.message')}}:<br>{{$order->gift_box_message}}</div>
-                                    @endif
-                                </div>
-                            </div>
-                        </td>
-                    </tr>
-                    @endif
                     <tr>
-                        <td style="padding: 10px;">
-                            <div style="text-align: right; font-size: 14px;">
-                                <label style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; display: inline">{{__('web.subtotal')}}</label>
-                            </div>
+                        <td style="text-align: left; vertical-align: top; padding-left: 10px;">
+                            <img src="{{ $imageUrl }}" alt="Thumbnail" style="width: 50px; height: 50px; object-fit: cover; border: 1px solid #ddd; border-radius: 4px; display: block;" onerror="this.onerror=null;this.src='{{ asset(Storage::url('default.png')) }}'">
                         </td>
-                        <?php
-                        $gift_wrap = $order->gift_wrap ? $order->gift_wrap : 0;
-                        $gift_box = $order->gift_box ? $order->gift_box : 0;
-                        $subtotal = ($order->order_price * $conversionRate) + $gift_wrap + $gift_box;
-                        ?>
-                        <td style="padding: 10px;">
-                            <div style="text-align: right; font-size: 14px;">
-                                <span style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; display: inline-block; white-space: nowrap;">{{ Helper::formatNumber($subtotal)}} {{$currencyCode}}</span>
-                            </div>
+                        <td>
+                            <div class="item-main">{{ $productName }}</div>
+                            @if(!empty($desc))
+                                <div class="item-sub">{{ Helper::formatCustomizedDescription($desc) }}</div>
+                            @endif
                         </td>
+                        @if($showItemCode)
+                            <td style="text-align: center; font-size: 11px; color: #555;">{{ $item['item_code'] ?? ($item['sku'] ?? '-') }}</td>
+                        @endif
+                        @if($showColor)
+                            <td style="text-align: center; font-size: 11px; color: #555;">{{ $item['color'] ?? '-' }}</td>
+                        @endif
+                        @if($showSize)
+                            <td style="text-align: center; font-size: 11px; color: #555;">{{ $item['size'] ?? '-' }}</td>
+                        @endif
+                        <td style="text-align: center; white-space: nowrap;">{{ number_format($unit, 3) }} {{ $currencyCode }}</td>
+                        <td style="text-align: center;">{{ $qty }}</td>
+                        <td style="text-align: center; white-space: nowrap; font-weight: bold;">{{ number_format($total, 3) }} {{ $currencyCode }}</td>
                     </tr>
-                    <tr style="border-bottom: 1px solid #eee8e0;">
-                        <td style="padding: 10px;">
-                            <div style="text-align: right; font-size: 14px;">
-                                <label  style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; display: inline">{{__('web.shipping_charges')}}</label>
-                            </div>
-                        </td>
-                        <td style="padding: 10px;">
-                            <div style="text-align: right; font-size: 14px;">
-                                <span style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; display: inline-block; white-space: nowrap;">{{Helper::formatNumber($order->delivery_price*$conversionRate)}} {{$currencyCode}}</span>
-                            </div>
-                        </td>
-                    </tr>
-                    @if($order->coupon_discount_amount)
-                    <tr style="border-bottom: 1px solid #eee8e0;">
-                        <td style="padding: 10px;">
-                            <div style="text-align: right; font-size: 14px;">
-                                <label style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000;display: inline">{{__('web.discount_code')}}: {{$order->coupon_code}}</label>
-                            </div>
-                        </td>
-                        <td style="padding: 10px;">
-                            <div style="text-align: right; font-size: 14px;">
-                                <span style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; display: inline-block; white-space: nowrap;">- {{Helper::formatNumber($order->coupon_discount_amount*$conversionRate)}} {{$currencyCode}}</span>
-                            </div>
-                        </td>
-                    </tr>
+                    @endforeach
+                @endif
+            </tbody>
+        </table>
+
+        <!-- 2-COLUMN SECTION: Left = SHIPPING DETAILS, Right = PO SUMMARY -->
+        <?php
+            $address = $targetOrder->getUserAddress();
+            $customerInfo = $customDetails['customer'] ?? null;
+            
+            $billingRows = [];
+            if ($customerInfo) {
+                $cust = $customerInfo;
+                $countryName = '';
+                if (!empty($cust['country_id'])) {
+                    $cn = App\AdminModel\AdminCountryDescription::where('country_id', $cust['country_id'])->first();
+                    if ($cn) $countryName = $cn->country_name;
+                }
+                
+                // 1. Customer Name
+                if (!empty($cust['name'])) {
+                    $billingRows[] = '<strong>' . e(ucfirst($cust['name'])) . '</strong>';
+                }
+                
+                // 2. Phone + Email
+                $contactParts = [];
+                if (!empty($cust['phone'])) {
+                    $contactParts[] = '<strong>' . __('web.phone') . ':</strong> ' . e($cust['phone']);
+                }
+                if (!empty(trim((string)($cust['email'] ?? '')))) {
+                    $contactParts[] = '<strong>' . __('web.email') . ':</strong> ' . e($cust['email']);
+                }
+                if (!empty($contactParts)) {
+                    $billingRows[] = implode(', ', $contactParts);
+                }
+                
+                // 3. Apartment (separate row)
+                $aptVal = !empty($cust['apartment']) ? $cust['apartment'] : (!empty($cust['block']) ? $cust['block'] : null);
+                if (!empty($aptVal)) {
+                    $billingRows[] = '<strong>' . __('web.apartment') . ':</strong> ' . e($aptVal);
+                }
+                
+                // 3.1 Street (separate row)
+                $streetVal = !empty($cust['street']) ? $cust['street'] : null;
+                if (!empty($streetVal)) {
+                    $billingRows[] = '<strong>' . __('web.street') . ':</strong> ' . e($streetVal);
+                }
+                
+                // 4. Floor + House Number (separate row)
+                $floorVal = !empty($cust['floor']) ? $cust['floor'] : null;
+                $houseVal = !empty($cust['house_number']) ? $cust['house_number'] : null;
+                $subParts = [];
+                if (!empty($floorVal)) {
+                    $subParts[] = '<strong>' . __('web.floor') . ':</strong> ' . e($floorVal);
+                }
+                if (!empty($houseVal)) {
+                    $subParts[] = '<strong>' . __('web.house_number') . ':</strong> ' . e($houseVal);
+                }
+                if (!empty($subParts)) {
+                    $billingRows[] = implode(', ', $subParts);
+                }
+                
+                // 5. Country + City
+                $locationParts = [];
+                if (!empty($countryName)) {
+                    $locationParts[] = '<strong>' . __('web.country') . ':</strong> ' . e($countryName);
+                }
+                if (!empty($cust['city'])) {
+                    $locationParts[] = '<strong>' . __('web.city') . ':</strong> ' . e(ucfirst($cust['city']));
+                }
+                if (!empty($cust['state']) || !empty($cust['state_or_province_code'])) {
+                    $stateVal = !empty($cust['state']) ? $cust['state'] : $cust['state_or_province_code'];
+                    $locationParts[] = '<strong>' . __('web.state') . ':</strong> ' . e($stateVal);
+                }
+                if (!empty($locationParts)) {
+                    $billingRows[] = implode(', ', $locationParts);
+                }
+                
+                // 5.1 Pin Code
+                if (!empty($cust['pin_code'])) {
+                    $billingRows[] = '<strong>' . __('web.pin_code') . ':</strong> ' . e($cust['pin_code']);
+                }
+                
+                // 6. Address Detail
+                if (!empty($cust['address_detail'])) {
+                    $billingRows[] = '<strong>' . __('web.address_detail') . ':</strong> ' . e($cust['address_detail']);
+                }
+                // 7. Shipping Location
+                if (!empty($cust['address_url'])) {
+                    $billingRows[] = '<strong>' . __('web.shipping_location') . ':</strong> <a href="' . e($cust['address_url']) . '" target="_blank" style="color: #0066cc; word-break: break-all;">' . e($cust['address_url']) . '</a>';
+                }
+                // 8. Note
+                if (!empty($cust['note'])) {
+                    $billingRows[] = '<strong>' . __('web.note') . ':</strong> ' . e($cust['note']);
+                }
+            } elseif ($address) {
+                $useBilling = ($address->is_billing_address == 0 && !empty($address->billing_first_name));
+                
+                $cName = $useBilling 
+                    ? ucfirst($address->billing_first_name) . ' ' . ucfirst($address->billing_last_name)
+                    : ucfirst($address->first_name) . ' ' . ucfirst($address->last_name);
+                if (!empty(trim($cName))) {
+                    $billingRows[] = '<strong>' . e($cName) . '</strong>';
+                }
+                
+                $cPhone = $useBilling ? $address->billing_phone : $address->phone;
+                $cEmail = $useBilling ? $address->billing_email : $address->email;
+                $contactParts = [];
+                if (!empty($cPhone)) {
+                    $contactParts[] = '<strong>' . __('web.phone') . ':</strong> ' . e($cPhone);
+                }
+                if (!empty(trim((string)$cEmail))) {
+                    $contactParts[] = '<strong>' . __('web.email') . ':</strong> ' . e($cEmail);
+                }
+                if (!empty($contactParts)) {
+                    $billingRows[] = implode(', ', $contactParts);
+                }
+                
+                $aptVal = $useBilling ? ($address->billing_appartment ?: $address->billing_block) : ($address->appartment ?: $address->block);
+                if (!empty($aptVal)) {
+                    $billingRows[] = '<strong>' . __('web.apartment') . ':</strong> ' . e($aptVal);
+                }
+                
+                $cStreet = $useBilling ? $address->billing_street : $address->street;
+                if (!empty($cStreet)) {
+                    $billingRows[] = '<strong>' . __('web.street') . ':</strong> ' . e($cStreet);
+                }
+                
+                $floorVal = $useBilling ? $address->billing_floor : $address->floor;
+                $houseVal = $useBilling ? $address->billing_house_number : $address->house_number;
+                $subParts = [];
+                if (!empty($floorVal)) {
+                    $subParts[] = '<strong>' . __('web.floor') . ':</strong> ' . e($floorVal);
+                }
+                if (!empty($houseVal)) {
+                    $subParts[] = '<strong>' . __('web.house_number') . ':</strong> ' . e($houseVal);
+                }
+                if (!empty($subParts)) {
+                    $billingRows[] = implode(', ', $subParts);
+                }
+                
+                $cCountryId = $useBilling ? $address->billing_country_id : $address->country_id;
+                $countryName = '';
+                if (!empty($cCountryId)) {
+                    $cn = App\AdminModel\AdminCountryDescription::where('country_id', $cCountryId)->first();
+                    if ($cn) $countryName = $cn->country_name;
+                }
+                $cCity = $useBilling ? $address->billing_city : $address->city;
+                $cState = $useBilling ? ($address->billing_state_or_province_code ?? ($address->billing_state ?? null)) : ($address->state_or_province_code ?? ($address->state ?? null));
+                $locationParts = [];
+                if (!empty($countryName)) {
+                    $locationParts[] = '<strong>' . __('web.country') . ':</strong> ' . e($countryName);
+                }
+                if (!empty($cCity)) {
+                    $locationParts[] = '<strong>' . __('web.city') . ':</strong> ' . e(ucfirst($cCity));
+                }
+                if (!empty($cState)) {
+                    $locationParts[] = '<strong>' . __('web.state') . ':</strong> ' . e($cState);
+                }
+                if (!empty($locationParts)) {
+                    $billingRows[] = implode(', ', $locationParts);
+                }
+                
+                // Pin Code
+                $cPinCode = $useBilling ? ($address->billing_pin_code ?? ($address->pin_code ?? null)) : ($address->pin_code ?? null);
+                if (!empty($cPinCode)) {
+                    $billingRows[] = '<strong>' . __('web.pin_code') . ':</strong> ' . e($cPinCode);
+                }
+                
+                $detailVal = $useBilling ? $address->billing_address_detail : $address->address_detail;
+                if (!empty($detailVal)) {
+                    $billingRows[] = '<strong>' . __('web.address_detail') . ':</strong> ' . e($detailVal);
+                }
+                if (!empty($address->address_url)) {
+                    $billingRows[] = '<strong>' . __('web.shipping_location') . ':</strong> <a href="' . e($address->address_url) . '" target="_blank" style="color: #0066cc; word-break: break-all;">' . e($address->address_url) . '</a>';
+                }
+            }
+            
+            // PO Summary Rows
+            $subtotal = (float)$targetOrder->order_price;
+            $itemsCount = $hasDbItems ? count($dbItems) : count($cItems);
+        ?>
+        <table class="split-section-table">
+            <tr>
+                <!-- Left: Shipping Details -->
+                <td class="split-col-left">
+                    <div class="col-heading">SHIPPING DETAILS</div>
+                    @if(!empty($billingRows))
+                        @foreach($billingRows as $bRow)
+                            <div class="detail-row">{!! $bRow !!}</div>
+                        @endforeach
+                    @else
+                        <div class="detail-row" style="color: #777;">{{ $customDetails['customer']['name'] ?? 'Customer' }}</div>
                     @endif
-                    
-                    <tr style="border-bottom: 1px solid #eee8e0;">
-                        <td style="padding: 10px;">
-                            <div style="text-align: right; font-size: 14px;">
-                                <label style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000;display: inline">Total Amount</label>
-                            </div>
-                        </td>
-                        <td style="padding: 10px;">
-                            <div style="text-align: right; font-size: 14px;">
-                                <span style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000;display: inline-block; white-space: nowrap;">{{Helper::formatNumber($order->order_total*$conversionRate)}} {{$currencyCode}}</span>
-                            </div>
-                        </td>
-                    </tr>
-                    
-                    {{-- Custom Order (Sub-Order) Totals --}}
-                    @if($subOrderEmail)
-                            <?php
-                                $customTotal = $subOrderEmail->order_total;
-                                $customAdvance = $subOrderEmail->paid_amount;
-                                $customPending = $subOrderEmail->pending_amount;
-                            ?>
-                        <tr style="border-bottom: 1px solid #eee8e0;">
-                            <td style="padding: 10px;">
-                                <div style="text-align: right; font-size: 14px;">
-                                    <label style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000;display: inline">Total Amount (Custom)</label>
-                                </div>
-                            </td>
-                            <td style="padding: 10px;">
-                                <div style="text-align: right; font-size: 14px;">
-                                    <span style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000;display: inline-block; white-space: nowrap;">{{Helper::formatNumber($customTotal*$conversionRate)}} {{$currencyCode}}</span>
-                                </div>
-                            </td>
+                </td>
+                
+                <!-- Center: Divider Line -->
+                <td class="split-col-divider">
+                    <div class="vertical-divider-line"></div>
+                </td>
+                
+                <!-- Right: PO Summary -->
+                <td class="split-col-right">
+                    @if($targetOrder && ($targetOrder->custom_order_type ?? '') == 'quotation')
+                    <div class="col-heading">QO SUMMARY <span>({{ $itemsCount }} {{ $itemsCount === 1 ? 'ITEM' : 'ITEMS' }})</span></div>
+                    @else
+                    <div class="col-heading">PO SUMMARY <span>({{ $itemsCount }} {{ $itemsCount === 1 ? 'ITEM' : 'ITEMS' }})</span></div>
+                    @endif
+                    <table class="summary-table">
+                        <tr>
+                            <td class="summary-label">Sub Total</td>
+                            <td class="summary-value">{{ number_format($subtotal, 3) }} {{ $currencyCode }}</td>
                         </tr>
-                        <tr style="border-bottom: 1px solid #eee8e0;">
-                            <td style="padding: 10px;">
-                                <div style="text-align: right; font-size: 14px;">
-                                    <label style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000;display: inline">{{__('web.advance_payment')}}</label>
-                                </div>
-                            </td>
-                            <td style="padding: 10px;">
-                                <div style="text-align: right; font-size: 14px;">
-                                    <span style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000;display: inline-block; white-space: nowrap;">{{Helper::formatNumber($customAdvance*$conversionRate)}} {{$currencyCode}}</span>
-                                </div>
-                            </td>
-                        </tr>
-                        @if($customPending > 0)
-                        <tr style="border-bottom: 1px solid #eee8e0;">
-                            <td style="padding: 10px;">
-                                <div style="text-align: right; font-size: 14px;">
-                                    <label style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000;display: inline">{{__('web.due_amount')}}</label>
-                                </div>
-                            </td>
-                            <td style="padding: 10px;">
-                                <div style="text-align: right; font-size: 14px;">
-                                    <span style="font-family: 'Futura Bk BT'; font-size: 14px; color: red; display: inline-block; white-space: nowrap;">{{Helper::formatNumber($customPending*$conversionRate)}} {{$currencyCode}}</span>
-                                </div>
-                            </td>
+                        @if((float)$targetOrder->delivery_price > 0)
+                        <tr>
+                            <td class="summary-label">Shipping Charges</td>
+                            <td class="summary-value">{{ number_format((float)$targetOrder->delivery_price, 3) }} {{ $currencyCode }}</td>
                         </tr>
                         @endif
-                    @endif
+                        @if((float)$targetOrder->discount > 0)
+                        <?php
+                            $discLabel = 'Discount';
+                            if (!empty($targetOrder->discount_type)) {
+                                $discLabel .= ' (' . ucfirst($targetOrder->discount_type);
+                                if ($targetOrder->discount_type === 'percentage' && (float)$targetOrder->discount_per > 0) {
+                                    $discLabel .= ' - ' . $targetOrder->discount_per . '%';
+                                }
+                                $discLabel .= ')';
+                            }
+                        ?>
+                        <tr>
+                            <td class="summary-label">{{ $discLabel }}</td>
+                            <td class="summary-value">- {{ number_format((float)$targetOrder->discount, 3) }} {{ $currencyCode }}</td>
+                        </tr>
+                        @endif
+                        <tr class="grandtotal">
+                            <td class="summary-label">Total Amount</td>
+                            <td class="summary-value">{{ number_format($totalAmount, 3) }} {{ $currencyCode }}</td>
+                        </tr>
+                        @if($advancePaid > 0)
+                        <tr>
+                            <td class="summary-label">Advance Payment</td>
+                            <td class="summary-value">- {{ number_format($advancePaid, 3) }} {{ $currencyCode }}</td>
+                        </tr>
+                        @endif
+						@if($targetOrder && ($targetOrder->custom_order_type ?? '') != 'quotation')
+                        <tr>
+                            <td class="summary-label" style="font-weight: bold; color: #000;">Pending Amount</td>
+                            <td class="summary-value" style="font-weight: bold; color: #000;">{{ number_format($pendingAmount, 3) }} {{ $currencyCode }}</td>
+                        </tr>
+						@endif
+                    </table>
+                </td>
+            </tr>
+        </table>
+        @endif
 
-                </table>
-            </div>
+        <!-- Alternative Payment: IBAN -->
+        <div class="bank-transfer-box">
+            <p style="margin: 0 0 8px 0; color: #333; font-weight: bold; text-transform: uppercase;">Having trouble with the link? Pay via Bank Transfer:</p>
+            <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+                <tr>
+                    <td style="padding: 3px 0; color: #666; width: 130px;">Bank Name:</td>
+                    <td style="padding: 3px 0; color: #111; font-weight: bold;">Burgan Bank</td>
+                </tr>
+                <tr>
+                    <td style="padding: 3px 0; color: #666;">Account Name:</td>
+                    <td style="padding: 3px 0; color: #111; font-weight: bold;">Reehana General Trading and Contracting Co.</td>
+                </tr>
+                <tr>
+                    <td style="padding: 3px 0; color: #666;">Account Number:</td>
+                    <td style="padding: 3px 0; color: #111; font-weight: bold;">1460171196</td>
+                </tr>
+                <tr>
+                    <td style="padding: 3px 0; color: #666;">IBAN:</td>
+                    <td style="padding: 3px 0; color: #111; font-weight: bold;">KW28BRGN0000000000001460171196</td>
+                </tr>
+            </table>
+            <p style="margin: 8px 0 0 0; color: #888; font-size: 11px;">* Please share the transfer receipt via WhatsApp or Email once completed.</p>
         </div>
-        <div style="background-image: url({{asset('front/img/footer.png')}}); background-size: auto 100%; background-repeat: no-repeat; background-position: center; height: 137px; width: 100%; max-width: 100%;"></div>
-        <?php
-        $setting = Helper::getSetting();
-        $facebookLink = isset($setting[3]) ? $setting[3]->setting_val : "";
-        $instagramLink = isset($setting[5]) ? $setting[5]->setting_val : "";
-        $twitterLink = isset($setting[19]) ? $setting[19]->setting_val : "";
-        $whatsappLink = isset($setting[6]) ? $setting[6]->setting_val : "";
-        ?>
-        <div style="padding: 20px; text-align: center; font-size: 13px;">
-            <span style="display: block; font-family: 'Futura Bk BT'; font-size: 14px; color: #000">ALL RIGHTS RESERVED.</span>
-            <div style="margin: 20px auto; border-bottom: 1px solid #000000; max-width: 400px; height: 10px;">
-                @if($instagramLink)
-                <span  style="display: inline-block; background: #ffffff; padding: 0 15px; position: relative; top: 0; margin: 0 10%"><a href="{{$instagramLink}}" target="_blank"><img src="{{asset('images/mail/in.png')}}"></a></span>
-                @endif
-                @if($whatsappLink)
-                <span  style="display: inline-block; background: #ffffff; padding: 0 15px; position: relative; top: 0; margin: 0 10%"><a href="{{$whatsappLink}}" target="_blank"><img src="{{asset('images/mail/wa.png')}}"></a></span>
-                @endif
-            </div>
-        </div>
+
     </div>
 </body>
 </html>

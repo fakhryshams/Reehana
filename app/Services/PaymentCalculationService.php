@@ -26,7 +26,7 @@ class PaymentCalculationService
 
         $order = Order::find($orderId);
         $orderPaid = 0.0;
-        if ($order && !empty($order->is_advance_payment_done)) {
+        if ($order && !empty($order->is_advance_payment_done) && $order->is_advance_payment_done != 1) {
             $orderPaid = (float) ($order->paid_amount ?? 0);
         }
 

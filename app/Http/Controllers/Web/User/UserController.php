@@ -219,6 +219,9 @@ class UserController extends Controller {
              $validationRule['block'] = 'required';
              $validationRule['street'] = 'required';
         }
+        if ($country && in_array(strtoupper($country->country_code), ['US', 'CA', 'MX', 'BR', 'AU'])) {
+             $validationRule['state'] = 'required';
+        }
 
 		if ($request->is_myaddress == '0') {
 
@@ -234,11 +237,16 @@ class UserController extends Controller {
 //            'billing_appartment'   => 'required_if:check_billing_address,2',
 			$validationRule['billing_phone'] = 'required_if:check_billing_address,2';
 			$validationRule['pEmail'] = 'required_if:check_billing_address,2';
+			$validationRule['billing_pin_code'] = 'nullable';
+			$validationRule['billing_state'] = 'nullable';
             
              $billingCountry = AdminCountry::find($request->billing_country_id);
              if ($billingCountry && (strtoupper($billingCountry->country_code) == 'KW' || $request->billing_country_id == 2)) {
                  $validationRule['billing_street'] = 'required_if:check_billing_address,2';
                  $validationRule['billing_block'] = 'required_if:check_billing_address,2';
+             }
+             if ($billingCountry && in_array(strtoupper($billingCountry->country_code), ['US', 'CA', 'MX', 'BR', 'AU'])) {
+                 $validationRule['billing_state'] = 'required_if:check_billing_address,2';
              }
 		}
 		$validatedData = $request->validate($validationRule, $validationMessage);
@@ -279,8 +287,14 @@ class UserController extends Controller {
 		$address->appartment = $request->apartment;
 		$address->address_detail = $request->address_detail;
 		$address->address_url = $request->address_url;
-        $address->pin_code = $request->pin_code;
-        $address->state_or_province_code = $request->state; 
+        $isKuwait = ($country && (strtoupper($country->country_code ?? '') == 'KW' || $request->country_id == 2 || $country->is_default == 1));
+        if ($isKuwait) {
+            $address->pin_code = null;
+            $address->state_or_province_code = null;
+        } else {
+            $address->pin_code = $request->pin_code;
+            $address->state_or_province_code = $request->state; 
+        }
 		$address->phone = $request->phone;
 		/*
 			         * Billing Address
@@ -311,6 +325,15 @@ class UserController extends Controller {
 			$address->billing_appartment = $request->billing_appartment;
 			$address->billing_address_detail = $request->billing_address_detail;
 			$address->billing_email = $request->pEmail;
+
+			$isBillingKuwait = ($billingCountry && (strtoupper($billingCountry->country_code ?? '') == 'KW' || $request->billing_country_id == 2 || $billingCountry->is_default == 1));
+			if ($isBillingKuwait) {
+				$address->billing_pin_code = null;
+				$address->billing_state_or_province_code = null;
+			} else {
+				$address->billing_pin_code = $request->billing_pin_code;
+				$address->billing_state_or_province_code = $request->billing_state;
+			}
 
 			if ($request->check_billing_address == 2) {
 				$address->is_billing_address = 0;

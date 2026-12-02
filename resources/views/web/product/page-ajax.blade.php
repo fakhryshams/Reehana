@@ -311,73 +311,179 @@ if(isset($barcode) && $barcode)
 
 
 
-                    $(".edit_monogram2").click(function () {
-//        alert(2020);
-
+                    $(document).off('click', '.edit_monogram2').on('click', '.edit_monogram2', function () {
                         var id = $(this).attr('data-id');
                         var product_id = $(this).attr('data-productId');
                         var colorExist = $(this).attr('data-colorexist');
                         var sizeExist = $(this).attr('data-sizeexist');
                         var color = $(this).attr('data-color');
                         var monogram = $(this).attr('data-monogram');
+                        var cartMonogramId = $(this).attr('data-cart-monogram-id') || $(this).attr('data-edit-id') || $('input[name="product_cart_id_' + id + '_' + monogram + '"]').val() || '';
+
+                        var $card = $(this).closest('.monogram-information');
+                        var cardInitials = $card.find('[id^="alphabetsInfo_"]').text().trim();
+                        var cardColorName = $card.find('[id^="colorInfo_"]').text().trim();
+                        var cardColorHex = $card.find('[id^="colorInfo_"] .color-plate').css('background-color');
+                        var cardStyleImg = $card.find('[id^="styleInfo_"] img').attr('src');
+                        var cardPlacement = $card.find('[id^="placementInfo_"]').text().trim();
+
+                        if (cardInitials && cardInitials !== '--' && cardInitials !== '-' && cardInitials !== '---') {
+                            $(".monogram-attribs .attrib.monogram-initials .monogram span").html(cardInitials);
+                        }
+                        if (cardColorHex) {
+                            $("#color").css("background-color", cardColorHex);
+                            $("#initial-01, #initial-02, #initial-03").css("background", cardColorHex);
+                        }
+                        if (cardColorName) {
+                            $("#colorName").html(cardColorName);
+                        }
+                        if (cardStyleImg) {
+                            $(".monogram-attribs .attrib.monogram-style .monogram img").attr("src", cardStyleImg);
+                        }
+                        if (cardPlacement) {
+                            $("#monogram-form .attrib.monogram-placement .monogram .placementDesc").html(cardPlacement);
+                        }
+
+                        $('#addMonogram').modal({
+                            show: true,
+                            backdrop: 'static'
+                        });
+
                         $('.save_monogram').attr('data-editmonogram', monogram);
                         $('.save_monogram').attr('data-mono-id', id + '_' + monogram);
+                        $('.save_monogram').attr('data-update-id', id);
+                        $('.save_monogram').attr('data-product-cart-id', cartMonogramId);
                         $('.save_monogram').attr('data-monogramexist', 1);
                         $('.save_monogram').attr('data-id', id);
+                        $('.save_monogram').attr('data-edit', 'true');
                         $('.cancel_monogram').attr('data-monogram', monogram);
                         var size = $(this).attr('data-size');
 
-
-                        //  alert($(".save_monogram").attr('data-edit'));
                         Monogram(product_id, sizeExist, size, colorExist, color, true, '', monogram);
-
-
                     });
 
-                    $(".removeMonogram2").click(function () {
-
-
+                    $(document).off('click', '.removeMonogram2').on('click', '.removeMonogram2', function () {
                         var product_id = $(this).attr('data-productid');
                         var size_id = $(this).attr('data-sizeId');
                         var color_id = $(this).attr('data-colorId');
                         var monogramNo = $(this).attr('data-monogram');
-
                         var id = $(this).attr('data-id');
-
                         var qty = $('input[name="quantity_' + id + '"]').val();
+                        var $item = $(this).closest(".monogram-information");
+
                         $.ajax({
                             url: $('#remove_monogram_url').val() + "/" + product_id + "/" + size_id + "/" + color_id + "/" + monogramNo,
                             success: (data) => {
-                                var product_id = $('.addMonogramButton').attr('data-productid');
-                                if (!product_id)
-                                {
-                                    product_id = '';
-                                }
-//                Monogram(product_id);
-                                $(this).closest(".monogram-information").remove();
+                                $item.remove();
                                 $('.addMonogramLink_' + id).find(".link-button").removeAttr('disabled');
+                                $('.addMonogramButton').removeAttr('disabled').removeClass('hide');
 
+                                var selectedQty = $('input[name="quantity_' + id + '"]').val();
+                                var selMonograms = $(".monogram-information-" + id).length;
 
                                 if (parseInt(selectedQty) > 1 && parseInt(selMonograms) == 1) {
                                     $('.applyMonogramStyles_' + id).removeClass("hide").addClass("show");
                                 }
-                                if (parseInt(selMonograms) == 0)
-                                {
+                                if (parseInt(selMonograms) == 0) {
                                     $('.applyMonogramStyles_' + id).removeClass("show").addClass("hide");
+                                    $('input[name="applyAll_' + id + '"]').prop('checked', false).removeAttr('checked');
                                 }
                                 qty_update(id, qty);
-
                             }
                         });
+                    });
 
-                        $('.addMonogramButton').removeClass('hide');
+                    $(document).off('click', '.edit_monogram').on('click', '.edit_monogram', function () {
+                        var id = $(this).attr('data-id');
+                        var product_id = $(this).attr('data-productId');
+                        var colorExist = $(this).attr('data-colorexist');
+                        var sizeExist = $(this).attr('data-sizeexist');
+                        var color = $(this).attr('data-color');
+                        var monogram = $(this).attr('data-monogram');
+                        var size = $(this).attr('data-size');
+                        var updateId = $(this).closest('.monogram-information').attr('data-update-id') || $(this).attr('data-update-id') || id;
 
-                        var selectedQty = $('input[name="quantity_' + id + '"]').val();
+                        var $card = $(this).closest('.monogram-information');
+                        var cardInitials = $card.find('[id^="alphabetsInfo_"]').text().trim();
+                        var cardColorName = $card.find('[id^="colorInfo_"]').text().trim();
+                        var cardColorHex = $card.find('[id^="colorInfo_"] .color-plate').css('background-color');
+                        var cardStyleImg = $card.find('[id^="styleInfo_"] img').attr('src');
+                        var cardPlacement = $card.find('[id^="placementInfo_"]').text().trim();
 
-                        var selMonograms = $(".monogram-information-" + id).length;
+                        if (cardInitials && cardInitials !== '--' && cardInitials !== '-' && cardInitials !== '---') {
+                            $(".monogram-attribs .attrib.monogram-initials .monogram span").html(cardInitials);
+                        }
+                        if (cardColorHex) {
+                            $("#color").css("background-color", cardColorHex);
+                            $("#initial-01, #initial-02, #initial-03").css("background", cardColorHex);
+                        }
+                        if (cardColorName) {
+                            $("#colorName").html(cardColorName);
+                        }
+                        if (cardStyleImg) {
+                            $(".monogram-attribs .attrib.monogram-style .monogram img").attr("src", cardStyleImg);
+                        }
+                        if (cardPlacement) {
+                            $("#monogram-form .attrib.monogram-placement .monogram .placementDesc").html(cardPlacement);
+                        }
 
+                        $('#addMonogram').modal({
+                            show: true,
+                            backdrop: 'static'
+                        });
 
+                        $('.save_monogram').attr('data-editmonogram', monogram);
+                        $('.save_monogram').attr('data-mono-id', id);
+                        $('.save_monogram').attr('data-update-id', updateId);
+                        $('.save_monogram').attr('data-monogramexist', 1);
+                        $('.save_monogram').attr('data-id', id);
+                        $('.save_monogram').attr('data-edit', 'true');
+                        $('.cancel_monogram').attr('data-monogram', monogram);
 
+                        Monogram(product_id, sizeExist, size, colorExist, color, true, '', monogram);
+                    });
+
+                    $(document).off('click', '.removeMonogram').on('click', '.removeMonogram', function () {
+                        sessionStorage.setItem("is_edit", '');
+                        sessionStorage.removeItem("is_edit");
+                        var product_id = $(this).attr('data-productid');
+                        var monogramNo = $(this).attr('data-monogram');
+                        var size_id = $(this).attr('data-sizeId') || $(this).attr('data-size') || 's';
+                        var color_id = $(this).attr('data-colorId') || $(this).attr('data-color') || 'c';
+                        var $info = $(this).closest(".monogram-information");
+                        var updateId = $info.attr('data-update-id') || $('.save_monogram').attr('data-update-id');
+
+                        $.ajax({
+                            url: $('#remove_monogram_url').val() + "/" + product_id + "/" + size_id + "/" + color_id + "/" + monogramNo,
+                            success: (data) => {
+                                var qty = $('input[name="quantity_' + updateId + '"]').val();
+                                if (typeof qty_update === 'function' && updateId && qty) {
+                                    qty_update(updateId, qty);
+                                }
+                            }
+                        });
+                        $info.remove();
+
+                        var selectedQty = $('input[name="quantity_' + updateId + '"]').val();
+                        var selMonograms = $(".monogram-information-" + updateId).length;
+
+                        $('.addMonogramLink_' + updateId).find(".link-button").removeAttr('disabled');
+                        if (parseInt(selectedQty) > 1 && parseInt(selMonograms) == 1) {
+                            $('.applyMonogramStyles_' + updateId).removeClass("hide").addClass("show");
+                            $('.applyMonogramStyles2').removeClass("hide").addClass("show");
+                        }
+                        if (parseInt(selectedQty) >= 1 && parseInt(selMonograms) == 0) {
+                            $('.addMonogramButton').removeAttr('disabled');
+                        }
+                        if (parseInt(selectedQty) > parseInt(selMonograms)) {
+                            $('.addMonogramButton').removeAttr('disabled');
+                        }
+
+                        if (parseInt(selMonograms) == 0) {
+                            $('.applyMonogramStyles2').removeClass("show").addClass("hide");
+                            $('.applyMonogramStyles_' + updateId).removeClass("show").addClass("hide");
+                            $('input[name="applyAll_' + updateId + '"]').prop('checked', false).removeAttr('checked');
+                        }
                     });
 
 
@@ -424,11 +530,11 @@ if(isset($barcode) && $barcode)
                 if (data.cart.is_same == '1')
                 {
                     $('.addMonogramButton').attr('disabled', true);
-                    $('input[name="applyAll_' + data.qtyKey + '"]').attr('checked', true);
+                    $('input[name="applyAll_' + data.qtyKey + '"]').prop('checked', true).attr('checked', 'checked');
 
                 } else
                 {
-                    $('input[name="applyAll_' + data.qtyKey + '"]').attr('checked', false);
+                    $('input[name="applyAll_' + data.qtyKey + '"]').prop('checked', false).removeAttr('checked');
                 }
 
 
@@ -504,12 +610,13 @@ if(isset($barcode) && $barcode)
                             }
 
                             $('.product_price_' + data.data[i].id + '_' + sizeId + '_' + colorId).html(productPriceHtml);
-                            $('.sub_total').html(data.data[i].id).html(data.data[i].total + ' ' + currency);
-                            $('.sub_total').attr('data-subtotal', data.data[i].total);
+                            $('.sub_total').html(data.data[i].id).html(data.data[i].regular_total + ' ' + currency);
+                            $('.sub_total').attr('data-subtotal', data.data[i].regular_total);
                             $('.grand-total').html(data.data[i].final_total + ' ' + currency);
                             $('.grand-total').attr('data-grand-total', data.data[i].final_total);
                             $('.coupon-final-discount').html(data.data[i].couponDiscountFinal + ' ' + currency);
                             $('.shipping-price').html(data.shipping + ' ' + currency);
+                            $('.product-shipping-charge').html(data.shipping + ' ' + currency);
 
                             $('.tax').html(data.data[i].tax + ' ' + currency);
                         }

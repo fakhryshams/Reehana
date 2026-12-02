@@ -1487,10 +1487,12 @@ class ProductController extends Controller
                 if (isset($productSize[1]) && $productSize[1] != 's') {
                     $sizeId = $productSize[1];
                 }
-                if (isset($productSize[2]) && $productSize[1] != 'c') {
+                if (isset($productSize[2]) && $productSize[2] != 'c') {
                     $colorId = $productSize[2];
                 }
             }
+
+            $quantity = max(1, (int)$request->quantity);
 
             $product = AdminProduct::find($productId);
             if ($product) {
@@ -1507,22 +1509,24 @@ class ProductController extends Controller
                     $shoppingCartDetail = $shoppingCartDetail->first();
                     if ($shoppingCartDetail) {
                         $shoppingCartDetail = ShoppingCartDetail::find($shoppingCartDetail->id);
-                        if ($request->quantity == 1) {
+                        if ($quantity == 1) {
                             $shoppingCartDetail->is_same = 0;
                         }
 
-                        $shoppingCartDetail->quantity = $request->quantity;
+                        $shoppingCartDetail->quantity = $quantity;
                         if ($shoppingCartDetail->save()) {
                             DB::commit();
-                             $data = $this->getUpdatedProduct();
-                            $shippingCharge = $this->getUpdatedShipping();
-                          $count = count($data);
-                                 $count = $count -1;
+                            $data = $this->getUpdatedProduct();
+                            $shippingDataFull = $this->getShippingData();
+                            $shippingUnavailable = !empty($shippingDataFull['unavailable']);
+                            // Source shipping from data[last].shipping which is now correctly
+                            // computed by getUpdatedProduct() with the free-shipping threshold applied.
+                            $count = count($data);
+                            $shippingCharge = ($count > 0 && isset($data[$count - 1]['shipping']))
+                                ? (float) str_replace(',', '', (string) $data[$count - 1]['shipping'])
+                                : 0;
 
-                            $shippingCharge =  Helper::getShippingAmount($data[$count]['total'],$shippingCharge);
-                           
-                          
-                            return array('status' => true, 'data' => $data, 'page' => Helper::renderCartView(), 'shipping' =>  Helper::formatNumber($shippingCharge));
+                            return array('status' => true, 'data' => $data, 'page' => Helper::renderCartView(), 'shipping' => Helper::formatNumber($shippingCharge), 'productShipping' => $shippingDataFull['productShipping'], 'shippingUnavailable' => $shippingUnavailable);
                         } else {
                             DB::rollback();
                             return false;
@@ -1543,7 +1547,7 @@ class ProductController extends Controller
                         $shoppingCartDetail = $shoppingCartDetail->first();
                         if ($shoppingCartDetail) {
                             $shoppingCartDetail = ShoppingCartDetail::find($shoppingCartDetail->id);
-                            if ($request->quantity == 1) {
+                            if ($quantity == 1) {
                                 $shoppingCartDetail->is_same = 0;
                             }
 
@@ -1552,16 +1556,18 @@ class ProductController extends Controller
                                 $shoppingCartDetail->is_same     = 0;
                                 $shoppingCartDetail->is_monogram = 0;
                             }
-                            $shoppingCartDetail->quantity = $request->quantity;
+                            $shoppingCartDetail->quantity = $quantity;
                             if ($shoppingCartDetail->save()) {
                                 DB::commit();
                                 $data = $this->getUpdatedProduct();
-                            $shippingCharge = $this->getUpdatedShipping();
-                                 
-                                 $count = count($data);
-                                 $count = $count -1;
-                            $shippingCharge =  Helper::getShippingAmount($data[$count]['total'],$shippingCharge);
-                                return array('status' => true, 'data' => $data, 'page' => Helper::renderCartView(), 'shipping' => Helper::formatNumber($shippingCharge));
+                                $shippingDataFull = $this->getShippingData();
+                                $shippingUnavailable = !empty($shippingDataFull['unavailable']);
+                                $count = count($data);
+                                $shippingCharge = ($count > 0 && isset($data[$count - 1]['shipping']))
+                                    ? (float) str_replace(',', '', (string) $data[$count - 1]['shipping'])
+                                    : 0;
+
+                                return array('status' => true, 'data' => $data, 'page' => Helper::renderCartView(), 'shipping' => Helper::formatNumber($shippingCharge), 'productShipping' => $shippingDataFull['productShipping'], 'shippingUnavailable' => $shippingUnavailable);
                             } else {
                                 DB::rollback();
                                 return false;
@@ -1596,14 +1602,13 @@ class ProductController extends Controller
              }
          }
 
+         $shippingDataFull = $this->getShippingData();
          $datas = $this->getUpdatedProduct();
-         $shippingCharge = $this->getUpdatedShipping();
          $count = count($datas);
-         $count = $count -1;
+         $count = $count - 1;
+         $shippingCharge = ($count >= 0 && isset($datas[$count]['shipping'])) ? (float)str_replace(',', '', (string)$datas[$count]['shipping']) : 0;
 
-         $shippingCharge =  $count > 0 ? Helper::getShippingAmount($datas[$count]['total'],$shippingCharge) : $shippingCharge;
-
-         return array('data' => $datas, 'shipping' => $shippingCharge);
+         return array('data' => $datas, 'shipping' => Helper::formatNumber($shippingCharge), 'productShipping' => $shippingDataFull['productShipping'] ?? []);
     }
 
     public function updateGiftBox(Request $request)
@@ -1623,171 +1628,181 @@ class ProductController extends Controller
              }
          }
 
+         $shippingDataFull = $this->getShippingData();
          $datas = $this->getUpdatedProduct();
-         $shippingCharge = $this->getUpdatedShipping();
          $count = count($datas);
-         $count = $count -1;
+         $count = $count - 1;
+         $shippingCharge = ($count >= 0 && isset($datas[$count]['shipping'])) ? (float)str_replace(',', '', (string)$datas[$count]['shipping']) : 0;
 
-         $shippingCharge =  $count > 0 ? Helper::getShippingAmount($datas[$count]['total'],$shippingCharge) : $shippingCharge;
-
-         return array('data' => $datas, 'shipping' => $shippingCharge);
+         return array('data' => $datas, 'shipping' => Helper::formatNumber($shippingCharge), 'productShipping' => $shippingDataFull['productShipping'] ?? []);
     }
 
     public function getUpdatedProduct()
     {
         $cart          = [];
         $priceUpdate   = [];
-        $total         = 0;
         $user          = Auth::user();
         $tax           = Helper::getTax();
         $monogramPrice = \App\Helpers\Helper::getMonogramPrice();
-        $ismonogram    = false;
+        $currency      = Helper::getDefaultCurrency();
 
         if ($user) {
             $cart = ShoppingCartDetail::where('user_id', $user->id)->get();
         } elseif (session('cart')) {
-
             $cart = ShoppingCartDetail::where('shopping_cart_id', session('cart'))->get();
         }
 
-        $appliedCoupon = [];
-
-        $appliedCoupon = session('couponCode');
-        if ($user) {
-            if ($appliedCoupon && isset($appliedCoupon['user_id'])) {
-                if ($user && $appliedCoupon['user_id'] != $user->id) {
-                    $appliedCoupon = [];
+        // 1. Calculate regular cart subtotal across all items
+        $regularCartTotal = 0;
+        foreach ($cart as $record) {
+            if (isset($record->is_active) && $record->is_active == 0) {
+                continue;
+            }
+            $product = AdminProduct::find($record->product_id);
+            if (!$product) continue;
+            $pReg = $product->product_regular_price;
+            $pSale = $product->product_sale_price;
+            if ($record->size_id || $record->color_id) {
+                $attr = $product->getProductAttributeProductPage($product->id, $record->size_id, $record->color_id);
+                if ($attr) {
+                    $pReg = $attr->product_regular_price;
+                    $pSale = $attr->product_sale_price;
+                }
+            }
+            $price = ($product->is_product_sale_price_null == 0 && $pSale) ? $pSale : $pReg;
+            $regularCartTotal += ($price * $record->quantity);
+            if ($record->is_monogram == 1) {
+                $currencyRate = (float)($currency->value ?? 1);
+                $convertedMonogramPrice = $monogramPrice * ($currencyRate > 0 ? $currencyRate : 1);
+                if ($record->is_same == 1) {
+                    $regularCartTotal += ($convertedMonogramPrice * $record->quantity);
+                } else {
+                    $monogramCount = \App\UserModel\Cart\MonogramShoppingCartDetail::where('shopping_cart_detail_id', $record->id)->count();
+                    $regularCartTotal += ($convertedMonogramPrice * $monogramCount);
                 }
             }
         }
 
-        $shippingcharge = 0;
+        // 2. Authoritative regular shipping calculation using configured threshold
+        // Get the raw shipping total from FedEx/fallback, then apply the free-shipping
+        // threshold via getShippingAmount so KWD + Kuwait orders above the threshold
+        // correctly receive free shipping (same logic as CartController::index()).
+        $shippingDataForTotal = $this->getShippingData();
+        if (!empty($shippingDataForTotal['unavailable'])) {
+            $baseShipping = 0;
+            $shippingcharge = 0;
+        } else {
+            $baseShipping = (float)($shippingDataForTotal['totalShipping'] ?? 0);
+            // Resolve the shipping address (same logic as getShippingData / getUpdatedShipping)
+            $shippingAddress = null;
+            if ($user) {
+                $selectedAddrId = session('default_address');
+                if ($selectedAddrId) {
+                    $shippingAddress = \App\UserModel\UserAddress::where('id', $selectedAddrId)
+                        ->where('is_active', 1)->first();
+                }
+                if (!$shippingAddress) {
+                    $shippingAddress = \App\UserModel\UserAddress::where('user_id', $user->id)
+                        ->where('is_default', 1)->first();
+                }
+            }
+            // Apply free-shipping threshold using the actual address (not null default to Kuwait).
+            $shippingcharge = Helper::getShippingAmount($regularCartTotal, $baseShipping, $shippingAddress);
+        }
+
+        // dd($shippingcharge);
+
+        // 3. Coupon calculation on regular subtotal
+        $appliedCoupon = session('couponCode');
+        if ($user && $appliedCoupon && isset($appliedCoupon['user_id']) && $appliedCoupon['user_id'] != $user->id) {
+            $appliedCoupon = [];
+        }
+        $couponDiscountFinal = 0;
+        if ($appliedCoupon) {
+            $couponDiscountIn = $appliedCoupon['coupon_discount_in'] ?? '';
+            $couponDiscount   = $appliedCoupon['coupon_discount'] ?? 0;
+            if ($couponDiscountIn && $couponDiscount) {
+                if ($couponDiscountIn == 'P') {
+                    $couponDiscountFinal = ($regularCartTotal * $couponDiscount) / 100;
+                } else if ($couponDiscountIn == 'F') {
+                    $couponDiscountFinal = $regularCartTotal - $couponDiscount;
+                }
+            }
+        }
+
+        // 4. Gift wrap and Gift box calculations
+        $setting = \App\Helpers\Helper::getSetting();
+        $giftprice = 0;
+        if (session('gift_wrap')) {
+            $giftWrapSetting = $setting->firstWhere('id', 33);
+            $giftprice = $giftWrapSetting ? (float)$giftWrapSetting->setting_val : 0;
+            $giftMinPrice = \App\Helpers\Helper::getGiftMinPrice() * ($currency->value ?? 1);
+            if ($regularCartTotal >= $giftMinPrice) {
+                $giftprice = 0;
+            }
+        }
+
+        $giftboxprice = 0;
+        if (session('gift_box')) {
+            $giftBoxSetting = $setting->firstWhere('id', 43);
+            $giftboxprice = $giftBoxSetting ? (float)$giftBoxSetting->setting_val : 0;
+            $giftboxMinPrice = \App\Helpers\Helper::getGiftBoxMinPrice() * ($currency->value ?? 1);
+            if ($regularCartTotal >= $giftboxMinPrice) {
+                $giftboxprice = 0;
+            }
+        }
+
+        $giftprice = $giftprice * ($currency->value ?? 1);
+        $giftboxprice = $giftboxprice * ($currency->value ?? 1);
+
+        // Custom order advance
+        $customOrderDetails = session('customized_order_details');
+        $customAdvance = 0;
+        if ($customOrderDetails && isset($customOrderDetails['payment']['advance']) && is_numeric($customOrderDetails['payment']['advance'])) {
+            $customAdvance = (float) str_replace(',', '', (string)$customOrderDetails['payment']['advance']);
+        }
+
+        $taxval = ($regularCartTotal * $tax) / 100;
+        $regularPayable = max(0, $regularCartTotal + $shippingcharge + $giftprice + $giftboxprice - $couponDiscountFinal);
+        $final_total = $regularPayable + $customAdvance;
 
         foreach ($cart as $id => $record) {
             $intlShipFlag = true;
-
             $id = $record->product_id;
-            if ($record->is_monogram == 1) {
-                $ismonogram = true;
-
-                $monogramCount = \App\UserModel\Cart\MonogramShoppingCartDetail::where('shopping_cart_detail_id', $record->id)->count();
-            } else {
-                $ismonogram = false;
-            }
-
             $product = AdminProduct::find($id);
+            if (!$product) continue;
 
             $sizeId         = $record['size_id'];
             $colorId        = $record['color_id'];
             $product_weight = $product->product_weight;
 
-            $product_regular_price      =  $product->product_regular_price;
-            $product_sale_price         = $product->product_sale_price ;
+            $product_regular_price      = $product->product_regular_price;
+            $product_sale_price         = $product->product_sale_price;
             $is_product_sale_price_null = $product->is_product_sale_price_null;
 
             if ($sizeId || $colorId) {
                 $attributePrice = $product->getProductAttributeProductPage($product->id, $sizeId, $colorId);
                 if ($attributePrice) {
                     $product_regular_price     = $attributePrice->product_regular_price;
-                    $product_sale_price          = $attributePrice->product_sale_price;
+                    $product_sale_price        = $attributePrice->product_sale_price;
                     $is_product_sale_price_null = $attributePrice->is_product_sale_price_null;
-                    $product_weight                      = $attributePrice->weight;
+                    $product_weight            = $attributePrice->weight;
                 }
             }
-            $price = $product_sale_price ? $product_sale_price : $product_regular_price;
-
-            /*
-             *  Convert Currency Rate
-             */
-            $currency = Helper::getDefaultCurrency();
-
-            if ($currency) {
-              //  $price = $price * $currency->value;
-            }
-
+            $price = ($is_product_sale_price_null == 0 && $product_sale_price) ? $product_sale_price : $product_regular_price;
             $sub_total = $price * $record['quantity'];
 
             if (isset($record->is_active) && $record->is_active == 0) {
-                //Do not update total... as in this case product does not allow intl ship
                 $intlShipFlag = false;
-            } else {
-                $total += $sub_total;
             }
-
-            if ($ismonogram) {
-                if ($record['is_same'] == 1) {
-                    $total = $total + ($monogramPrice * $record['quantity']);
-                } else {
-                    $total = $total + ($monogramPrice * $monogramCount);
-                }
-            }
-            $taxval = ($total * $tax) / 100;
-
-            // Compute coupon only on main order subtotal, add customized advance afterwards
-            $mainTotal = $total;
-            $customOrderDetails = session('customized_order_details');
-            $customAdvance = 0;
-            if($customOrderDetails && isset($customOrderDetails['payment']['advance']) && is_numeric($customOrderDetails['payment']['advance'])) {
-                $customAdvance = (float) str_replace(',', '', $customOrderDetails['payment']['advance']);
-            }
-            $total = $mainTotal + $customAdvance;
-
-            $couponDiscountFinal = 0;
-
-            if ($appliedCoupon) {
-                $couponDiscountIn = isset($appliedCoupon['coupon_discount_in']) ? $appliedCoupon['coupon_discount_in'] : '';
-                $couponDiscount   = isset($appliedCoupon['coupon_discount']) ? $appliedCoupon['coupon_discount'] : '';
-
-                if ($couponDiscountIn && $couponDiscount) {
-                    if ($couponDiscountIn == 'P') {
-                        $couponDiscountFinal = ($mainTotal * $couponDiscount) / 100;
-                    } else if ($couponDiscountIn == 'F') {
-                        $couponDiscountFinal = $mainTotal - $couponDiscount;
-                    }
-                }
-            }
-            $giftprice = 0;
-
-            $gift_wrap = ['is_gift' => 0, 'title' => '', 'message' => ''];
-            if (session('gift_wrap')) {
-                $setting      = \App\Helpers\Helper::getSetting();
-                $gift_wrap    = session('gift_wrap');
-                $giftWrapSetting = $setting->firstWhere('id', 33);
-                $giftprice    = $giftWrapSetting ? $giftWrapSetting->setting_val : 0;
-                $giftMinPrice = \App\Helpers\Helper::getGiftMinPrice() * ($currency->value ?? 1);
-
-                if ($total >= $giftMinPrice) {
-                    $giftprice = 0;
-                }
-            }
-
-            $giftboxprice = 0;
-            $gift_box = ['is_gift' => 0, 'title' => '', 'message' => ''];
-            if (session('gift_box')) {
-                $setting         = \App\Helpers\Helper::getSetting();
-                $gift_box        = session('gift_box');
-                $giftBoxSetting  = $setting->firstWhere('id', 43);
-                $giftboxprice    = $giftBoxSetting ? $giftBoxSetting->setting_val : 0;
-                $giftboxMinPrice = \App\Helpers\Helper::getGiftBoxMinPrice() * ($currency->value ?? 1);
-
-                if ($total >= $giftboxMinPrice) {
-                    $giftboxprice = 0;
-                }
-            }
-
-            $shippingcharge = $this->getUpdatedShipping();
-            $giftprice      = $giftprice * $currency->value;
-            $giftboxprice   = $giftboxprice * $currency->value;
-            $shippingcharge =  Helper::getShippingAmount($total,$shippingcharge);
-            
-            $final_total    = $total + $shippingcharge + $giftprice + $giftboxprice - $couponDiscountFinal;
 
             $priceUpdate[] = array(
                 'id'                  => $id,
                 'size_id'             => $sizeId,
                 'color_id'            => $colorId,
                 'price'               => Helper::formatNumber($sub_total),
-                'total'               => Helper::formatNumber($total),
+                'total'               => Helper::formatNumber($regularCartTotal + $customAdvance),
+                'regular_total'       => Helper::formatNumber($regularCartTotal),
                 'shipping'            => Helper::formatNumber($shippingcharge),
                 'tax'                 => Helper::formatNumber($taxval),
                 'final_total'         => Helper::formatNumber($final_total),
@@ -1806,15 +1821,75 @@ class ProductController extends Controller
 
         if ($user) {
             $cart = \App\UserModel\Cart\ShoppingCartDetail::where('user_id', $user->id)->get();
-            $address = UserAddress::where('user_id', $user->id)->where('is_default', 1)->first();
+            $selectedAddressId = session('default_address');
+            if ($selectedAddressId) {
+                $address = UserAddress::where('id', $selectedAddressId)->where('is_active', 1)->first();
+            }
+            if (!$address) {
+                $address = UserAddress::where('user_id', $user->id)->where('is_default', 1)->first();
+            }
         } elseif (session('cart')) {
             $cart = \App\UserModel\Cart\ShoppingCartDetail::where('shopping_cart_id', session('cart'))->get();
         }
         
-        $shippingService = new \App\Services\ShippingService();
-        $shippingData = $shippingService->calculateFedexShipping($address, $cart);
+        if (count($cart) == 0) {
+            return 0;
+        }
 
-        return $shippingData['totalShipping'];
+        $shippingService = new \App\Services\ShippingService();
+        try {
+            $shippingData = $shippingService->getShippingWithCache($address, $cart, $user ? $user->id : null);
+        } catch (\App\Exceptions\FedExRateException $e) {
+            // FedEx unavailable — return sentinel so AJAX caller shows unavailable message
+            return 0;
+        } catch (\Exception $e) {
+            return 0;
+        }
+
+        return (float) str_replace(',', '', (string) ($shippingData['totalShipping'] ?? 0));
+    }
+
+    /**
+     * Returns both the cart-level total shipping AND per-product weight-split amounts.
+     * Used by quantity-update AJAX responses so each product box shows its own share.
+     */
+    private function getShippingData(): array
+    {
+        $user = Auth::user();
+        $cart = [];
+        $address = null;
+
+        if ($user) {
+            $cart = \App\UserModel\Cart\ShoppingCartDetail::where('user_id', $user->id)->get();
+            $selectedAddressId = session('default_address');
+            if ($selectedAddressId) {
+                $address = UserAddress::where('id', $selectedAddressId)->where('is_active', 1)->first();
+            }
+            if (!$address) {
+                $address = UserAddress::where('user_id', $user->id)->where('is_default', 1)->first();
+            }
+        } elseif (session('cart')) {
+            $cart = \App\UserModel\Cart\ShoppingCartDetail::where('shopping_cart_id', session('cart'))->get();
+        }
+
+        if (count($cart) == 0) {
+            return ['totalShipping' => 0, 'productShipping' => []];
+        }
+
+        $shippingService = new \App\Services\ShippingService();
+        try {
+            $shippingData = $shippingService->getShippingWithCache($address, $cart, $user ? $user->id : null);
+        } catch (\App\Exceptions\FedExRateException $e) {
+            // FedEx unavailable — signal caller so the AJAX response marks shipping as unavailable
+            return ['totalShipping' => null, 'productShipping' => [], 'unavailable' => true];
+        } catch (\Exception $e) {
+            return ['totalShipping' => null, 'productShipping' => [], 'unavailable' => true];
+        }
+
+        return [
+            'totalShipping'   => (float) str_replace(',', '', (string) ($shippingData['totalShipping'] ?? 0)),
+            'productShipping' => $shippingData['productShipping'] ?? [],
+        ];
     }
 
     public function customizePage()
@@ -2273,32 +2348,56 @@ class ProductController extends Controller
                 $monogramNo   = $request->monogramNo;
 
                 //                dd($cartproduct);
-                if (count($cartproduct['monogram']) > 0 && $cartproduct['is_monogram'] == 1 && $monogramNo != '') {
+                if (count($cartproduct['monogram']) > 0 && $cartproduct['is_monogram'] == 1 && $monogramNo !== null && $monogramNo !== '') {
+                    $targetMonogram = null;
+                    if (isset($cartproduct['monogram'][$monogramNo])) {
+                        $targetMonogram = $cartproduct['monogram'][$monogramNo];
+                    } else {
+                        foreach ($cartproduct['monogram'] as $mKey => $mVal) {
+                            if ((string)$mKey === (string)$monogramNo || (isset($mVal['id']) && (string)$mVal['id'] === (string)$monogramNo)) {
+                                $targetMonogram = $mVal;
+                                break;
+                            }
+                        }
+                    }
 
-                    $initials = config('custom_web.initials_front');
-                    $count    = $initials[$cartproduct['monogram'][$monogramNo]['initials_count']];
+                    if ($targetMonogram) {
+                        $initials = config('custom_web.initials_front');
+                        $countKey = $targetMonogram['initials_count'] ?? '';
+                        $count    = $initials[$countKey] ?? (is_numeric($countKey) ? (int)$countKey : 3);
 
-                    $mongram_text = 'A-B-C';
-                    if ($count == 1) {
-                        $mongram_text = strtoupper($cartproduct['monogram'][$monogramNo]['center_text']);
-                    }
-                    if ($count == 2) {
-                        $mongram_text = strtoupper($cartproduct['monogram'][$monogramNo]['left_text']) . '-' . strtoupper($cartproduct['monogram'][$monogramNo]['right_text']);
-                    }
-                    if ($count == 3) {
-                        $mongram_text = strtoupper($cartproduct['monogram'][$monogramNo]['left_text']) . '-' . strtoupper($cartproduct['monogram'][$monogramNo]['center_text']) . '-' . strtoupper($cartproduct['monogram'][$monogramNo]['right_text']);
-                    }
-                    if ($count == 4) {
-                        $mongram_text = strtoupper($cartproduct['monogram'][$monogramNo]['text4']);
-                    }
-                    $cartproduct['monogram'][$monogramNo]['mongram_text'] = $mongram_text;
-                    $cartproduct['monogram'][$monogramNo]['size_id']      = $request->sizeExist ? $request->size : '';
-                    $cartproduct['monogram'][$monogramNo]['color_id']     = $request->colorExist ? $request->color : '';
-                    $cartproduct['monogram'][$monogramNo]['sizeExist']    = $request->sizeExist;
-                    $cartproduct['monogram'][$monogramNo]['colorExist']   = $request->colorExist;
-                    $cartproduct['monogram'][$monogramNo]['product_id']   = $request->product_id;
+                        $mongram_text = 'A-B-C';
+                        if ($count == 1) {
+                            $val = trim($targetMonogram['center_text'] ?? $targetMonogram['left_text'] ?? '');
+                            $mongram_text = $val !== '' ? strtoupper($val) : 'A-B-C';
+                        }
+                        if ($count == 2) {
+                            $l = trim($targetMonogram['left_text'] ?? '');
+                            $r = trim($targetMonogram['right_text'] ?? '');
+                            $mongram_text = ($l !== '' || $r !== '') ? strtoupper($l) . '-' . strtoupper($r) : 'A-B-C';
+                        }
+                        if ($count == 3) {
+                            $l = trim($targetMonogram['left_text'] ?? '');
+                            $c = trim($targetMonogram['center_text'] ?? '');
+                            $r = trim($targetMonogram['right_text'] ?? '');
+                            $mongram_text = ($l !== '' || $c !== '' || $r !== '') ? strtoupper($l) . '-' . strtoupper($c) . '-' . strtoupper($r) : 'A-B-C';
+                        }
+                        if ($count == 4) {
+                            $val = trim($targetMonogram['text4'] ?? '');
+                            $mongram_text = $val !== '' ? strtoupper($val) : 'A-B-C';
+                        }
+                        if ($mongram_text === '--' || $mongram_text === '-' || empty(trim($mongram_text, '-'))) {
+                            $mongram_text = 'A-B-C';
+                        }
+                        $targetMonogram['mongram_text'] = $mongram_text;
+                        $targetMonogram['size_id']      = $request->sizeExist ? $request->size : '';
+                        $targetMonogram['color_id']     = $request->colorExist ? $request->color : '';
+                        $targetMonogram['sizeExist']    = $request->sizeExist;
+                        $targetMonogram['colorExist']   = $request->colorExist;
+                        $targetMonogram['product_id']   = $request->product_id;
 
-                    $editmonogram = $cartproduct['monogram'][$monogramNo];
+                        $editmonogram = $targetMonogram;
+                    }
                 }
             }
             $productQuantity = Helper::getProductQuantity($request->product_id, $request->sizeExist, $request->size, $request->colorExist, $request->color);
@@ -2383,10 +2482,22 @@ class ProductController extends Controller
                     //                    }
                     if (count($cartproduct['monogram']) > 0 && $cartproduct['is_monogram'] == 1) {
                         $initials = config('custom_web.initials_front');
-                        if (isset($request->monogrammNo)) {
-                            //                            dd($cartproduct['monogram']);
-                            $count = $initials[$cartproduct['monogram'][$request->monogrammNo]['initials_count']];
-
+                        $mNo = $request->monogrammNo;
+                        $targetMonogram = null;
+                        if ($mNo !== null && $mNo !== '') {
+                            if (isset($cartproduct['monogram'][$mNo])) {
+                                $targetMonogram = $cartproduct['monogram'][$mNo];
+                            } else {
+                                foreach ($cartproduct['monogram'] as $mKey => $mVal) {
+                                    if ((string)$mKey === (string)$mNo || (isset($mVal['id']) && (string)$mVal['id'] === (string)$mNo)) {
+                                        $targetMonogram = $mVal;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        if ($targetMonogram && isset($targetMonogram['initials_count']) && isset($initials[$targetMonogram['initials_count']])) {
+                            $count = $initials[$targetMonogram['initials_count']];
                             $selected_id = MonogramMaster::where('font_style_id', $monogramtId)->where('type', 'initials')->where('value1', $count)->orderBy('value1', 'desc')->limit(1)->get();
                         } else {
                             $selected_id = MonogramMaster::where(
@@ -2529,31 +2640,51 @@ class ProductController extends Controller
                     if ($request->monogramExist) {
                         $shoppingCartDetail->is_monogram = 1;
                         $shoppingCartDetail->save();
-                        $monogramShoppingCartDetail      = new MonogramShoppingCartDetail();
+                        $monogramShoppingCartDetail      = null;
 
                         if ($request->product_cart_id) {
-                            $monogramShoppingCartDetail = MonogramShoppingCartDetail::where('id', $request->product_cart_id)->first();
+                            $monogramShoppingCartDetail = MonogramShoppingCartDetail::where('id', $request->product_cart_id)->where('shopping_cart_detail_id', $shoppingCartDetail->id)->first();
+                        }
+                        if (!$monogramShoppingCartDetail && ($request->is_edit === 'true' || $request->is_edit === true || ($request->monogram_id !== null && $request->monogram_id !== ''))) {
+                            $existingMonograms = MonogramShoppingCartDetail::where('shopping_cart_detail_id', $shoppingCartDetail->id)->orderBy('id', 'asc')->get();
+                            $mIndex = (int) $request->monogram_id;
+                            if ($existingMonograms->has($mIndex)) {
+                                $monogramShoppingCartDetail = $existingMonograms[$mIndex];
+                            }
+                        }
+                        if (!$monogramShoppingCartDetail) {
+                            $monogramShoppingCartDetail = new MonogramShoppingCartDetail();
                         }
                         $initials = config('custom_web.initials_front');
-                        $count    = $initials[$request->initials_count];
-                        $left     = '';
-                        $center   = '';
-                        $right    = '';
-                        $text     = '';
+                        $countInput = $request->initials_count;
+                        $count    = $initials[$countInput] ?? (is_numeric($countInput) ? (int)$countInput : 3);
+                        $left     = $request->text1 ?? '';
+                        $center   = $request->text2 ?? '';
+                        $right    = $request->text3 ?? '';
+                        $text     = $request->text4 ?? '';
                         if ($count == 1) {
-                            $center = $request->text2;
+                            $center = $request->text2 ?: $request->text1;
+                            $left = '';
+                            $right = '';
+                            $text = '';
                         }
                         if ($count == 2) {
                             $left  = $request->text1;
-                            $right = $request->text3;
+                            $right = $request->text3 ?: $request->text2;
+                            $center = '';
+                            $text = '';
                         }
                         if ($count == 3) {
                             $left   = $request->text1;
                             $center = $request->text2;
                             $right  = $request->text3;
+                            $text = '';
                         }
                         if ($count == 4) {
                             $text = $request->text4;
+                            $left = '';
+                            $center = '';
+                            $right = '';
                         }
                         $monogramShoppingCartDetail->shopping_cart_detail_id = $shoppingCartDetail->id;
                         $monogramShoppingCartDetail->font                    = $request->font;
@@ -2574,25 +2705,35 @@ class ProductController extends Controller
 
                 if ($request->monogramExist) {
                     $initials = config('custom_web.initials_front');
-                    $count    = $initials[$request->initials_count];
-                    $left     = '';
-                    $center   = '';
-                    $right    = '';
-                    $text     = '';
+                    $countInput = $request->initials_count;
+                    $count    = $initials[$countInput] ?? (is_numeric($countInput) ? (int)$countInput : 3);
+                    $left     = $request->text1 ?? '';
+                    $center   = $request->text2 ?? '';
+                    $right    = $request->text3 ?? '';
+                    $text     = $request->text4 ?? '';
                     if ($count == 1) {
-                        $center = $request->text2;
+                        $center = $request->text2 ?: $request->text1;
+                        $left = '';
+                        $right = '';
+                        $text = '';
                     }
                     if ($count == 2) {
                         $left  = $request->text1;
-                        $right = $request->text3;
+                        $right = $request->text3 ?: $request->text2;
+                        $center = '';
+                        $text = '';
                     }
                     if ($count == 3) {
                         $left   = $request->text1;
                         $center = $request->text2;
                         $right  = $request->text3;
+                        $text = '';
                     }
                     if ($count == 4) {
                         $text = $request->text4;
+                        $left = '';
+                        $center = '';
+                        $right = '';
                     }
 
                     $monogram = array(
@@ -2642,31 +2783,51 @@ class ProductController extends Controller
                         if ($request->monogramExist) {
                             $shoppingCartDetail->is_monogram = 1;
                             $shoppingCartDetail->save();
-                            $monogramShoppingCartDetail      = new MonogramShoppingCartDetail();
+                            $monogramShoppingCartDetail      = null;
 
                             if ($request->product_cart_id) {
-                                $monogramShoppingCartDetail = MonogramShoppingCartDetail::where('id', $request->product_cart_id)->first();
+                                $monogramShoppingCartDetail = MonogramShoppingCartDetail::where('id', $request->product_cart_id)->where('shopping_cart_detail_id', $shoppingCartDetail->id)->first();
+                            }
+                            if (!$monogramShoppingCartDetail && ($request->is_edit === 'true' || $request->is_edit === true || ($request->monogram_id !== null && $request->monogram_id !== ''))) {
+                                $existingMonograms = MonogramShoppingCartDetail::where('shopping_cart_detail_id', $shoppingCartDetail->id)->orderBy('id', 'asc')->get();
+                                $mIndex = (int) $request->monogram_id;
+                                if ($existingMonograms->has($mIndex)) {
+                                    $monogramShoppingCartDetail = $existingMonograms[$mIndex];
+                                }
+                            }
+                            if (!$monogramShoppingCartDetail) {
+                                $monogramShoppingCartDetail = new MonogramShoppingCartDetail();
                             }
                             $initials = config('custom_web.initials_front');
-                            $count    = $initials[$request->initials_count];
-                            $left     = '';
-                            $center   = '';
-                            $right    = '';
-                            $text     = '';
+                            $countInput = $request->initials_count;
+                            $count    = $initials[$countInput] ?? (is_numeric($countInput) ? (int)$countInput : 3);
+                            $left     = $request->text1 ?? '';
+                            $center   = $request->text2 ?? '';
+                            $right    = $request->text3 ?? '';
+                            $text     = $request->text4 ?? '';
                             if ($count == 1) {
-                                $center = $request->text2;
+                                $center = $request->text2 ?: $request->text1;
+                                $left = '';
+                                $right = '';
+                                $text = '';
                             }
                             if ($count == 2) {
                                 $left  = $request->text1;
-                                $right = $request->text3;
+                                $right = $request->text3 ?: $request->text2;
+                                $center = '';
+                                $text = '';
                             }
                             if ($count == 3) {
                                 $left   = $request->text1;
                                 $center = $request->text2;
                                 $right  = $request->text3;
+                                $text = '';
                             }
                             if ($count == 4) {
                                 $text = $request->text4;
+                                $left = '';
+                                $center = '';
+                                $right = '';
                             }
                             $monogramShoppingCartDetail->shopping_cart_detail_id = $shoppingCartDetail->id;
                             $monogramShoppingCartDetail->font                    = $request->font;
@@ -2688,25 +2849,35 @@ class ProductController extends Controller
 
                 if ($request->monogramExist) {
                     $initials = config('custom_web.initials_front');
-                    $count    = $initials[$request->initials_count];
-                    $left     = '';
-                    $center   = '';
-                    $right    = '';
-                    $text     = '';
+                    $countInput = $request->initials_count;
+                    $count    = $initials[$countInput] ?? (is_numeric($countInput) ? (int)$countInput : 3);
+                    $left     = $request->text1 ?? '';
+                    $center   = $request->text2 ?? '';
+                    $right    = $request->text3 ?? '';
+                    $text     = $request->text4 ?? '';
                     if ($count == 1) {
-                        $center = $request->text2;
+                        $center = $request->text2 ?: $request->text1;
+                        $left = '';
+                        $right = '';
+                        $text = '';
                     }
                     if ($count == 2) {
                         $left  = $request->text1;
-                        $right = $request->text3;
+                        $right = $request->text3 ?: $request->text2;
+                        $center = '';
+                        $text = '';
                     }
                     if ($count == 3) {
                         $left   = $request->text1;
                         $center = $request->text2;
                         $right  = $request->text3;
+                        $text = '';
                     }
                     if ($count == 4) {
                         $text = $request->text4;
+                        $left = '';
+                        $center = '';
+                        $right = '';
                     }
 
                     $monogram = array(
@@ -2781,99 +2952,85 @@ class ProductController extends Controller
     {
         $cart = session()->get('cart');
         $user = Auth::user();
-        if ($user) {
-            $productId = $cart_id;
-            $sizeId    = "";
-            $colorId   = "";
 
-            $productSize = $cart_id;
-            $productSize = explode("_", $productSize);
-            if ($productSize) {
-                if (isset($productSize[0])) {
-                    $productId = $productSize[0];
-                }
-                if (isset($productSize[1]) && $productSize[1] != 's') {
-                    $sizeId = $productSize[1];
-                }
-                if (isset($productSize[2]) && $productSize[2] != 'c') {
-                    $colorId = $productSize[2];
-                }
+        $productId = $cart_id;
+        $sizeId    = null;
+        $colorId   = null;
+
+        $productSize = explode("_", $cart_id);
+        if ($productSize) {
+            if (isset($productSize[0])) {
+                $productId = $productSize[0];
             }
-
-            $shoppingCartDetail = ShoppingCartDetail::where('user_id', $user->id)->where('product_id', $productId);
-            if ($sizeId) {
-                $shoppingCartDetail->where('size_id', $sizeId);
+            if (isset($productSize[1]) && $productSize[1] != 's') {
+                $sizeId = $productSize[1];
             }
-            if ($colorId) {
-                $shoppingCartDetail->where('color_id', $colorId);
-            }
-            $shoppingCartDetail = $shoppingCartDetail->first();
-
-            if ($shoppingCartDetail) {
-                DB::beginTransaction();
-
-                $is_same = 0;
-                if ($shoppingCartDetail->is_same == 0) {
-                    $is_same = 1;
-                }
-                $shoppingCartDetail->is_same = $is_same;
-                if ($shoppingCartDetail->save()) {
-                    DB::commit();
-                    return array('status' => true, 'data' => $this->getUpdatedProduct());
-                } else {
-                    DB::rollback();
-                    return false;
-                }
-            }
-        } else {
-            if (isset($cart)) {
-                $productId = $cart_id;
-                $sizeId    = "";
-                $colorId   = "";
-
-                $productSize = $cart_id;
-                $productSize = explode("_", $productSize);
-                if ($productSize) {
-                    if (isset($productSize[0])) {
-                        $productId = $productSize[0];
-                    }
-                    if (isset($productSize[1]) && $productSize[1] != 's') {
-                        $sizeId = $productSize[1];
-                    }
-                    if (isset($productSize[2]) && $productSize[2] != 'c') {
-                        $colorId = $productSize[2];
-                    }
-                }
-
-                $shoppingCartDetail = ShoppingCartDetail::where('shopping_cart_id', $cart)->where('product_id', $productId);
-                if ($sizeId) {
-                    $shoppingCartDetail->where('size_id', $sizeId);
-                }
-                if ($colorId) {
-                    $shoppingCartDetail->where('color_id', $colorId);
-                }
-                $shoppingCartDetail = $shoppingCartDetail->first();
-
-                if ($shoppingCartDetail) {
-                    DB::beginTransaction();
-
-                    $is_same = 0;
-                    if ($shoppingCartDetail->is_same == 0) {
-                        $is_same = 1;
-                    }
-                    $shoppingCartDetail->is_same = $is_same;
-                    if ($shoppingCartDetail->save()) {
-                        DB::commit();
-                        return array('status' => true, 'data' => $this->getUpdatedProduct());
-                    } else {
-                        DB::rollback();
-                        return false;
-                    }
-                }
-            } else {
-                return false;
+            if (isset($productSize[2]) && $productSize[2] != 'c') {
+                $colorId = $productSize[2];
             }
         }
+
+        $query = ShoppingCartDetail::where('product_id', $productId);
+        if ($user) {
+            $query->where('user_id', $user->id);
+        } elseif ($cart) {
+            $query->where('shopping_cart_id', $cart);
+        }
+
+        if ($sizeId) {
+            $query->where('size_id', $sizeId);
+        } else {
+            $query->where(function ($q) {
+                $q->whereNull('size_id')->orWhere('size_id', 0)->orWhere('size_id', '');
+            });
+        }
+
+        if ($colorId) {
+            $query->where('color_id', $colorId);
+        } else {
+            $query->where(function ($q) {
+                $q->whereNull('color_id')->orWhere('color_id', 0)->orWhere('color_id', '');
+            });
+        }
+
+        $shoppingCartDetail = $query->first();
+
+        if (!$shoppingCartDetail) {
+            $fbQuery = ShoppingCartDetail::where('product_id', $productId);
+            if ($user) {
+                $fbQuery->where('user_id', $user->id);
+            } elseif ($cart) {
+                $fbQuery->where('shopping_cart_id', $cart);
+            }
+            if ($sizeId) {
+                $fbQuery->where('size_id', $sizeId);
+            }
+            if ($colorId) {
+                $fbQuery->where('color_id', $colorId);
+            }
+            $shoppingCartDetail = $fbQuery->first();
+        }
+
+        if ($shoppingCartDetail) {
+            DB::beginTransaction();
+
+            if (request()->has('is_same')) {
+                $is_same = request('is_same') == 1 ? 1 : 0;
+            } else {
+                $is_same = ($shoppingCartDetail->is_same == 0) ? 1 : 0;
+            }
+
+            $shoppingCartDetail->is_same = $is_same;
+            if ($shoppingCartDetail->save()) {
+                DB::commit();
+                return array('status' => true, 'is_same' => $is_same, 'data' => $this->getUpdatedProduct());
+            } else {
+                DB::rollback();
+                return array('status' => false);
+            }
+        }
+
+        return array('status' => false);
     }
 
     public function updatePlacement()

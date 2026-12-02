@@ -5,103 +5,95 @@ namespace App\Mail;
 use PHPMailer\PHPMailer\Exception;
 use PHPMailer\PHPMailer\PHPMailer;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class CommonMailSender
 {
 
 	public function sendMail($from, $to, $subject, $message, $isMultipleRecipient = false, $ccEmail = [], $bccEmail = [])
 	{
+		Log::warning('sendMail 1');
 
+		// ====== TESTING EMAIL OVERRIDE ======
+		// Client ne email na jay te mate direct bhoomiqf@gmail.com par redirect:
+		// $testReceiverEmail = 'bhoomiqf@gmail.com';
+		// $to = ['email' => $testReceiverEmail, 'name' => 'Bhoomi Test'];
 
-// 		$mail = new PHPMailer(true); // Passing `true` enables exceptions
-// 		try {
+		$isMultipleRecipient = false;
+		$ccEmail = [];   // CC clear kari didhu jethi biju koi client/admin na mali sake
+		$bccEmail = [];  // BCC pan clear kari didhu
+		// ====================================
+		Log::warning('sendMail 11', ['to' => $to, 'from' => $from, 'subject' => $subject, 'message' => $message, 'isMultipleRecipient' => $isMultipleRecipient, 'ccEmail' => $ccEmail, 'bccEmail' => $bccEmail]);
 
-// 			$mail->CharSet = 'UTF-8';
-// 			$mail->Encoding = 'quoted-printable';
-// 			/*
-// 				             *  Server settings
-// 			*/
+		Log::warning('sendMail 2');
 
-// 			// $mail->SMTPDebug = 0; // Enable verbose debug output
-// 			$mail->SMTPDebug = 0; // Enable verbose debug output
-// 			//$mail->isSMTP(); // Set mailer to use SMTP
-// 			$mail->Host = 'localhost'; // Specify main and backup SMTP servers
-// 			// $mail->SMTPAuth = False; // Enable SMTP authentication
-// 			$mail->isSMTP();
-// 			$mail->Host       = 'smtp.gmail.com';
-// 			$mail->SMTPAuth   = true;
-// 			$mail->Username   = 'bhumi.qf@gmail.com';
-// 			$mail->Password   = 'lrmnvwvlwudgswoi';
-// 			$mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
-// 			$mail->Port       = 587;
+		$mail = new PHPMailer(true); // Passing `true` enables exceptions
+		try {
 
-// 			/*
-// 				             * Recipients
-// 			*/
-// 			// $mail->setFrom('noreply@reehana.com', $from['name']);
-// 			if ($isMultipleRecipient) {
-// 				foreach ($to as $value) {
-// 					$mail->addAddress($value['email'], $value['name']); // Add a recipient, Name is optional
-// 				}
-// 			} else {
-// 				$mail->addAddress($to['email'], $to['name']); // Add a recipient, Name is optional
-// 			}
-// 			//$mail->addReplyTo('your-email@gmail.com', 'Mailer');
-// 			//$mail->addCC('his-her-email@gmail.com');
-// 			//$mail->addBCC('his-her-email@gmail.com');
-// 			// if ($ccEmail && isset($ccEmail['email'])) {
-// 			// 	//$mail->addCC($ccEmail['email']);
+			// $mail->CharSet = 'UTF-8';
+			// $mail->Encoding = 'quoted-printable';
+			/*
+				             *  Server settings
+			*/
 
-// 			// 	$bcc = explode(",", $ccEmail['email']);
-// 			// 	if (is_array($bcc)) {
-// 			// 		foreach ($bcc as $val) {
-// 			// 			$mail->addBCC($val);
-// 			// 		}
-// 			// 	}
-// 			// }
-// 			// if ($bccEmail && isset($bccEmail['email'])) {
-// 			// 	$mail->addBCC($bccEmail['email']);
-// 			// }
+			$mail->SMTPDebug = 0; // Enable verbose debug output
+			$mail->isSMTP();
+			$mail->Host       = 'smtp.gmail.com';
+			$mail->SMTPAuth   = true;
+			$mail->Username   = 'bindiya.qf@gmail.com';
+			$mail->Password   = 'jpnfsukyeapkzjmw';
+			$mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+			$mail->Port       = 587;
 
-// 			/*
-// 				             * Attachments (optional)
-// 			*/
-// 			// $mail->addAttachment('/var/tmp/file.tar.gz');// Add attachments
-// 			// $mail->addAttachment('/tmp/image.jpg', 'new.jpg');// Optional name
-// 			/*
-// 	             * Content
-// */
-// 			//$message = 'test';
-// 			$mail->isHTML(true); // Set email format to HTML
-// 			$mail->Subject = $subject;
-// 			$mail->Body = $message; // message
-// 			if ($mail->send()) {
-// 				$status = true;
-// 				$message = "Mail sent successfully";
-// 			} else {
-// 				$status = false;
-// 				$message = "Mail not sent! Something went wrong";
-// 			}
-// 		} catch (Exception $e) {
-// 			$status = true;
-// 			$message = $e->errorMessage();
-// 		}
+			Log::warning('sendMail 3');
 
-// 		DB::table('mail_log')->insert([
-// 			'email' => $isMultipleRecipient ? implode(',', array_column($to, 'email')) : $to['email'],
-// 			'response' => $message,
-// 			'created_at' => now(),
-// 			// 'updated_at' => now(),
-// 		]);
-// 		//	dd($message);
-// 		return [
-// 			'status' => $status,
-// 			'message' => $message,
-// 		];
+			/*
+				             * Recipients
+			*/
+			// Set From header
+			$fromEmail = !empty($from['email']) ? $from['email'] : 'bhumi.qf@gmail.com';
+			$fromName  = !empty($from['name']) ? $from['name'] : 'Reehana';
+			$mail->setFrom($fromEmail, $fromName);
+
+			if ($isMultipleRecipient) {
+				foreach ($to as $value) {
+					$mail->addAddress($value['email'], $value['name']); // Add a recipient
+				}
+			} else {
+				$mail->addAddress($to['email'], $to['name']); // Add a recipient
+			}
+
+			Log::warning('sendMail 4');
+
+			/*
+	             * Content
+			*/
+			$mail->isHTML(true); // Set email format to HTML
+			$mail->Subject = $subject;
+			$mail->Body = $message; // message
+			if ($mail->send()) {
+				$status = true;
+				$message = "Mail sent successfully";
+			} else {
+				$status = false;
+				$message = "Mail not sent! Something went wrong";
+			}
+		} catch (Exception $e) {
+			$status = false;
+			$message = $e->errorMessage();
+		}
+
+		Log::warning('sendMail 5', ['message' => $message]);
+
+		DB::table('mail_log')->insert([
+			'email' => $isMultipleRecipient ? implode(',', array_column($to, 'email')) : $to['email'],
+			'response' => $message,
+			'created_at' => now(),
+		]);
 
 		return [
-			'status' => true,
-			'message' => "Mail sent successfully",
+			'status' => $status,
+			'message' => $message,
 		];
 	}
 }

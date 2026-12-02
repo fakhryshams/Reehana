@@ -13,6 +13,7 @@ class ShippingService
     private const FEDEX_TRANSIENT_ERROR_CODES = [
         'SYSTEM.UNAVAILABLE.EXCEPTION',
         'SYSTEM.UNEXPECTED.ERROR',
+        'SERVICE.UNAVAILABLE.ERROR',
     ];
     private const FEDEX_RATE_MAX_RETRIES = 2;
     private const BASE_CURRENCY_CODE = 'KWD';
@@ -53,10 +54,11 @@ class ShippingService
 
         $isCurrencyKwd = ($selectedCurrencyCode === 'KWD');
         $isShippingCountryKuwait = $address && strtoupper($countryCode) === 'KW';
-        $skipFedexRateCall = $isCurrencyKwd && $isShippingCountryKuwait;
+        $skipFedexRateCall = (!Helper::isFedexEnabled()) || ($isCurrencyKwd && $isShippingCountryKuwait);
 
-        $cityName = $address->city ?? '';
+        $cityName = '';
         if ($address) {
+            $cityName = $address->city ?? '';
             $cityDesc = AdminCityDescription::where('city_id', $address->city_id)
                 ->where('language_id', 1)
                 ->first();
@@ -96,7 +98,12 @@ class ShippingService
             $product_width = (int)($product->product_width ?? 10);
             $product_height = (int)($product->product_height ?? 10);
              
-             // Check attributes for weight override
+            $prodPrice = $product->product_regular_price;
+            if ($product->is_product_sale_price_null == 0 && $product->product_sale_price) {
+                $prodPrice = $product->product_sale_price;
+            }
+
+            // Check attributes for weight override
             if ($sizeId || $colorId) {
                 $attributePrice = $product->getProductAttributeProductPage($product->id, $sizeId, $colorId);
 
@@ -105,9 +112,14 @@ class ShippingService
                     $product_length = (int)($attributePrice->product_length ?? $product_length);
                     $product_width = (int)($attributePrice->product_width ?? $product_width);
                     $product_height = (int)($attributePrice->product_height ?? $product_height);
+
+                    $prodPrice = ($product->is_product_sale_price_null == 0 && $attributePrice->product_sale_price)
+                        ? $attributePrice->product_sale_price
+                        : $attributePrice->product_regular_price;
                 }
             }
 
+            $itemKey = $record->product_id . '_' . ($sizeId ?: 's') . '_' . ($colorId ?: 'c');
             $weight = ($product_weight > 0 ? $product_weight : 0.5) * $record->quantity;
 
             if (!$isPickup) {
@@ -119,11 +131,12 @@ class ShippingService
                     'width'  => (int)($product_width ?? 10),
                     'height' => (int)($product_height ?? 10),
                     'count'  => (int)$record->quantity,
+                    'price'  => max((float)$prodPrice, 10.0),
                     'description' => $product->product_title_eng ?? 'Item',
                     'hs_code' => $hsCode
                 ];
                 
-                $productWeights[$record->product_id] = $weight;
+                $productWeights[$itemKey] = ($productWeights[$itemKey] ?? 0) + $weight;
                 $totalWeight += $weight;
             }
         }
@@ -157,14 +170,21 @@ class ShippingService
                 // Let validation errors bubble up immediately to the checkout flow
                 throw $e;
             } catch (\App\Exceptions\FedExRateException $e) {
-                // Handled in CartController/CheckoutController directly
+                // For international shipments FedEx is the only authorised rate source.
+                // Re-throw so the caller can surface a clear "shipping unavailable" message
+                // rather than silently substituting a manually derived fallback amount.
+                \Log::warning('FedEx rate unavailable for international shipment: ' . $e->getMessage());
                 throw $e;
             } catch (\Exception $e) {
                 \Log::error('FedEx Shipping Error: ' . $e->getMessage());
+                throw new \App\Exceptions\FedExRateException('[FEDEX_ERROR] ' . $e->getMessage(), 0, $e);
             }
         }
         
-        // 2. Fallback (Weight Based)
+        // 2. Zone/Country Fallback — applied ONLY for KWD + Kuwait shipments
+        // (where $skipFedexRateCall was true and FedEx was never attempted).
+        // For international shipments, FedEx is required and any failure above
+        // would have already thrown; execution only reaches here for local routes.
         if (!$fedexRateFound && !$isPickup) {
              // Special Address Logic
              if ($address && $address->id == 7) {
@@ -239,22 +259,29 @@ class ShippingService
         }
 
         // 🔥 Split shipping product-wise based on weight
-        if ($totalShipping > 0 && $totalWeight > 0) {
+        if ($totalShipping > 0 && $totalWeight > 0 && !empty($productWeights)) {
+            $runningSum = 0;
+            $keys = array_keys($productWeights);
+            $lastKey = end($keys);
 
             foreach ($productWeights as $productId => $weight) {
+                if ($productId === $lastKey) {
+                    // Give remaining exact amount to last item to prevent rounding mismatch
+                    $itemShipping = round($totalShipping - $runningSum, 3);
+                } else {
+                    $ratio = $weight / $totalWeight;
+                    $itemShipping = round($totalShipping * $ratio, 3);
+                    $runningSum += $itemShipping;
+                }
 
-                $ratio = $weight / $totalWeight;
-
-                $productShipping[$productId] = Helper::formatNumber(
-                    $totalShipping * $ratio
-                );
+                $productShipping[$productId] = Helper::formatNumber($itemShipping);
             }
 
         } else {
 
             // If pickup or free shipping
             foreach ($productWeights as $productId => $weight) {
-                $productShipping[$productId] = 0;
+                $productShipping[$productId] = Helper::formatNumber(0);
             }
         }
 
@@ -266,38 +293,15 @@ class ShippingService
 
     private function getFedexRatesWithRetry(FedExService $fedexService, array $recipientParams, array $package): array
     {
-        $attempt = 0;
-        $maxAttempts = self::FEDEX_RATE_MAX_RETRIES + 1;
-
-        while ($attempt < $maxAttempts) {
-            try {
-                return $fedexService->getRates($recipientParams, $package);
-            } catch (\Exception $e) {
-                $attempt++;
-                $matchedTransientErrorCode = $this->getMatchedTransientFedexErrorCode($e->getMessage());
-                $isTransientFedexError = $matchedTransientErrorCode !== null;
-                $shouldRetry = $isTransientFedexError && $attempt < $maxAttempts;
-
-                if (!$shouldRetry) {
-                    throw $e;
-                }
-
-                \Log::warning('FedEx rate retrying after transient error', [
-                    'attempt' => $attempt,
-                    'max_attempts' => $maxAttempts,
-                    'error_code' => $matchedTransientErrorCode,
-                ]);
-
-                usleep($attempt * 500000); // 0.5s, then 1.0s
-            }
-        }
-
-        throw new \Exception('FedEx rate retries exhausted.');
+        // Retry logic is now handled inside FedExService::getRates() at the HTTP-call
+        // level, so auth, address validation, and payload building only happen once.
+        return $fedexService->getRates($recipientParams, $package);
     }
 
     private function getMatchedTransientFedexErrorCode(string $message): ?string
     {
         foreach (self::FEDEX_TRANSIENT_ERROR_CODES as $errorCode) {
+            // Match both bare code (legacy) and bracketed prefix [CODE] format
             if (strpos($message, $errorCode) !== false) {
                 return $errorCode;
             }

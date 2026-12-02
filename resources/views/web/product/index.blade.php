@@ -434,7 +434,7 @@
         $(".clear-all").click(function() {
 			
 			var filtertype = '{{$filterType}}';
-            //            $("input[name='category[]']").prop('checked', false);
+            $("input[name='category[]']").prop('checked', false);
             $("input[name='color[]']").prop('checked', false);
             $("input[name='price']").prop('checked', false);
             $("input[name='size[]']").prop('checked', false);

@@ -1,4 +1,4 @@
-<div id="address" class="modal fade" role="dialog">
+<div id="address" class="modal fade" role="dialog" style="display:none;">
 
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
@@ -65,7 +65,11 @@ $language = Helper::getLanguage();
                                 <?php
 $countryDescription = $record->getCountryDescription($language->id)
 ?>
-                                <option data-code="{{$record->country_code}}" {{old('country_id') == $record->id ? 'selected': '' }} value="{{$record->id}}">{{ucfirst($countryDescription->country_name)}}</option>
+<?php
+$cNameLower = strtolower($countryDescription->country_name ?? '');
+$cCode = $record->country_code ?: ($record->is_default == 1 || $record->id == 2 || $cNameLower == 'kuwait' ? 'KW' : '');
+?>
+                                <option data-code="{{$cCode}}" data-country-name="{{$cNameLower}}" data-is-default="{{$record->is_default}}" {{old('country_id') == $record->id ? 'selected': '' }} value="{{$record->id}}">{{ucfirst($countryDescription->country_name)}}</option>
                                 @endforeach
                             </select>
                             @error('country_id')
@@ -91,17 +95,17 @@ $countryDescription = $record->getCountryDescription($language->id)
                             <label class="text-red"> {{ $message }}</label>
                             @endif
                         </div>
-                         <div class="form-item col-md-6 col-sm-12">
-                            <label>{{__('web.state')}}</label>
-                            <input type="text" data-type="others" id="state" name="state" value="{{old('state')}}" class="required state" placeholder="{{__('web.state')}}*">
+                         <div class="form-item col-md-6 col-sm-12 state_box" style="display: none;">
+                            <label class="state_label">{{__('web.state')}}<b>*</b></label>
+                            <input type="text" data-type="others" id="state" name="state" value="{{old('state')}}" class="state" placeholder="{{__('web.state')}}">
                             <i class="error"></i>
                             @error('state')
                             <div class="text-red"> {{ $message }}</div>
                             @endif
                         </div>
-                         <div class="form-item col-md-6 col-sm-12">
-                            <label>{{__('web.pin_code')}}</label>
-                            <input type="text" data-type="others" id="pin_code" name="pin_code" value="{{old('pin_code')}}" class="required pin_code" placeholder="{{__('web.pin_code')}}*">
+                         <div class="form-item col-md-6 col-sm-12 pin_code_box" style="display: none;">
+                            <label class="pin_code_label">{{__('web.pin_code')}}<b>*</b></label>
+                            <input type="text" data-type="others" id="pin_code" name="pin_code" value="{{old('pin_code')}}" class="pin_code" placeholder="{{__('web.pin_code')}}">
                             <i class="error"></i>
                             @error('pin_code')
                             <div class="text-red"> {{ $message }}</div>
@@ -116,9 +120,9 @@ $countryDescription = $record->getCountryDescription($language->id)
                                                     <div class="text-red"> {{ $message }}</div>
                                                     @endif
                                                 </div>-->
-                        <div class="form-item col-md-6 col-sm-12">
-                            <label>{{__('web.block')}}</label>
-                            <input type="text" data-type="others" id="addBlock" name="block" value="{{old('block')}}" class="required block" placeholder="{{__('web.block')}}*">
+                        <div class="form-item col-md-6 col-sm-12 block_box">
+                            <label class="block_label">{{__('web.block')}}</label>
+                            <input type="text" data-type="others" id="addBlock" name="block" value="{{old('block')}}" class="block" placeholder="{{__('web.block')}}">
                             <i class="error"></i>
                             @error('block')
                             <div class="text-red"> {{ $message }}</div>
@@ -232,7 +236,7 @@ if (old('check_billing_address') == 2) {
                             </div>
                             <div class="form-item col-md-6 col-sm-12">
                                 <label class="required">Email</label>
-                                <input type="email" data-type="email" id="addEmail" name="pEmail" class="required" value="{{old('pEmail')}}" placeholder="youremail@email.com" pattern="^(([-wd]+)(.[-wd]+)*@([-wd]+)(.[-wd]+)*(.([a-zA-Z]{2,5}|[d]{1,3})){1,2})$">
+                                <input type="email" data-type="email" id="addEmail" name="pEmail" class="bill-address billing_email billing-required" value="{{old('pEmail')}}" placeholder="youremail@email.com" pattern="^(([-wd]+)(.[-wd]+)*@([-wd]+)(.[-wd]+)*(.([a-zA-Z]{2,5}|[d]{1,3})){1,2})$">
                                 <i class="error"></i>
                             </div>
                             <div class="form-item col-md-6 col-sm-12">
@@ -264,7 +268,11 @@ $language = Helper::getLanguage();
                                     <?php
 $countryDescription = $record->getCountryDescription($language->id)
 ?>
-                                    <option data-code="{{$record->country_code}}" {{old('billing_country_id') == $record->id ? 'selected': '' }} value="{{$record->id}}">{{ucfirst($countryDescription->country_name)}}</option>
+<?php
+$cNameLower = strtolower($countryDescription->country_name ?? '');
+$cCode = $record->country_code ?: ($record->is_default == 1 || $record->id == 2 || $cNameLower == 'kuwait' ? 'KW' : '');
+?>
+                                    <option data-code="{{$cCode}}" data-country-name="{{$cNameLower}}" data-is-default="{{$record->is_default}}" {{old('billing_country_id') == $record->id ? 'selected': '' }} value="{{$record->id}}">{{ucfirst($countryDescription->country_name)}}</option>
                                     @endforeach
                                 </select>
                                 <i class="error"></i>
@@ -290,17 +298,17 @@ $countryDescription = $record->getCountryDescription($language->id)
                                 <label class="text-red"> {{ $message }}</label>
                                 @endif
                             </div>
-                             <div class="form-item col-md-6 col-sm-12">
-                                <label class="required left_lable">{{__('State')}}<b>*</b>:</label>
-                                <input type="text" data-type="others" id="bchangeState" name="billing_state" value="{{old('billing_state')}}" class="bill-address billing_state billing-required" placeholder="{{__('State')}}">
+                             <div class="form-item col-md-6 col-sm-12 billing_state_box" style="display: none;">
+                                <label class="left_lable billing_state_label">{{__('State')}}<b>*</b>:</label>
+                                <input type="text" data-type="others" id="bchangeState" name="billing_state" value="{{old('billing_state')}}" class="bill-address billing_state" placeholder="{{__('State')}}">
                                 <i class="error"></i>
                                 @error('billing_state')
                                 <label class="text-red"> {{ $message }}</label>
                                 @endif
                             </div>
-                             <div class="form-item col-md-6 col-sm-12">
-                                <label class="required left_lable">{{__('web.pin_code')}}<b>*</b>:</label>
-                                <input type="text" data-type="others" id="bchangePinCode" name="billing_pin_code" value="{{old('billing_pin_code')}}" class="bill-address billing_pin_code billing-required" placeholder="{{__('web.pin_code')}}">
+                             <div class="form-item col-md-6 col-sm-12 billing_pin_code_box" style="display: none;">
+                                <label class="left_lable billing_pin_code_label">{{__('web.pin_code')}}<b>*</b>:</label>
+                                <input type="text" data-type="others" id="bchangePinCode" name="billing_pin_code" value="{{old('billing_pin_code')}}" class="bill-address billing_pin_code" placeholder="{{__('web.pin_code')}}">
                                 <i class="error"></i>
                                 @error('billing_pin_code')
                                 <label class="text-red"> {{ $message }}</label>
@@ -315,9 +323,9 @@ $countryDescription = $record->getCountryDescription($language->id)
                                                             <label class="text-red"> {{ $message }}</label>
                                                             @endif
                                                         </div>-->
-                            <div class="form-item col-md-6 col-sm-12">
-                                <label class="required left_lable">{{__('web.block')}}<b>*</b>:</label>
-                                <input type="text" data-type="others" id="bchangeBlock" name="billing_block" value="{{old('billing_block')}}" class="bill-address billing_block billing-required" placeholder="{{__('web.block')}}">
+                            <div class="form-item col-md-6 col-sm-12 billing_block_box">
+                                <label class="left_lable billing_block_label">{{__('web.block')}}:</label>
+                                <input type="text" data-type="others" id="bchangeBlock" name="billing_block" value="{{old('billing_block')}}" class="bill-address billing_block" placeholder="{{__('web.block')}}">
                                 <i class="error"></i>
                                 @error('billing_block')
                                 <label class="text-red"> {{ $message }}</label>
@@ -401,52 +409,155 @@ $countryDescription = $record->getCountryDescription($language->id)
 ?>
 @section('page_specific_js')
 <script>
-    var currency = "{{$currency->code}}"
+    var currency = "{{$currency->code}}";
+
+    function isCountryKuwait(countryCode, selectElem) {
+        var el = selectElem || $('#country_id');
+        var selectedOpt = el.find(':selected');
+        var code = (countryCode || selectedOpt.data('code') || '').toString().toUpperCase();
+        var countryName = (selectedOpt.data('country-name') || selectedOpt.text() || '').toString().toLowerCase();
+        var countryId = el.val();
+
+        return (countryId == 2 || code === 'KW' || code === 'KUWAIT' || countryName.indexOf('kuwait') !== -1);
+    }
+
+    function isCountryStateRequired(countryCode, selectElem) {
+        var el = selectElem || $('#country_id');
+        var selectedOpt = el.find(':selected');
+        var code = (countryCode || selectedOpt.data('code') || '').toString().toUpperCase();
+        // Standard ISO country codes where FedEx & national post strictly enforce State / Province code
+        var stateStrictCountries = ['US', 'CA', 'MX', 'BR', 'AU'];
+        return stateStrictCountries.indexOf(code) !== -1;
+    }
+
     $(document).ready(function ()
     {
+
          function toggleFields(countryCode, isBilling = false, isEdit = false) {
              var prefix = isBilling ? 'billing_' : '';
-             var block = $('.' + prefix + 'block');
-             var street = $('.' + prefix + 'street');
-             var state = $('.' + prefix + 'state');
-             var pinCode = $('.' + prefix + 'pin_code');
-             
-             if((countryCode === 'KW' || countryCode === 'kuwait') && !isEdit) { // Check both code and potential text value just in case
-                block.addClass('required').closest('.form-item').addClass('mandatory');
-                street.addClass('required').closest('.form-item').addClass('mandatory');
-                // state.addClass('required').closest('.form-item').addClass('mandatory');
-                // pinCode.addClass('required').closest('.form-item').addClass('mandatory');
+             var selectElem = isBilling ? $('#billing_country_id') : $('#country_id');
+             var isKw = isCountryKuwait(countryCode, selectElem);
+             var hasCountrySelected = !!selectElem.val();
+
+             var blockInput = isBilling ? $('#bchangeBlock') : $('#addBlock');
+             var blockBox = isBilling ? $('.billing_block_box') : $('.block_box');
+             var blockLabel = isBilling ? $('.billing_block_label') : $('.block_label');
+             var streetInput = isBilling ? $('#bchangeStreet') : $('#changeStreet');
+             var streetBox = streetInput.closest('.form-item');
+             var stateInput = isBilling ? $('#bchangeState') : $('#state');
+             var stateBox = isBilling ? $('.billing_state_box') : $('.state_box');
+             var stateLabel = isBilling ? $('.billing_state_label') : $('.state_label');
+             var pinCodeInput = isBilling ? $('#bchangePinCode') : $('#pin_code');
+             var pinCodeBox = isBilling ? $('.billing_pin_code_box') : $('.pin_code_box');
+             var reqClass = isBilling ? 'billing-required' : 'required';
+
+             if (!hasCountrySelected) {
+                 stateInput.removeClass(reqClass + ' required invalid');
+                 stateBox.removeClass('mandatory').hide();
+                 pinCodeInput.removeClass(reqClass + ' required invalid');
+                 pinCodeBox.removeClass('mandatory').hide();
+                 return;
+             }
+
+             if (isKw) {
+                 // KUWAIT:
+                 // 1. Block is required in Kuwait
+                 blockInput.addClass(reqClass + ' required');
+                 blockBox.removeClass('mandatory').show();
+                 blockLabel.html("{{__('web.block')}}<b>*</b>");
+                 blockInput.attr('placeholder', "{{__('web.block')}}*");
+
+                 // 2. Street is required in Kuwait
+                 streetInput.addClass(reqClass);
+                 streetBox.removeClass('mandatory').show();
+
+                 // 3. State & Pincode NOT used in Kuwait -> Hide & Un-require
+                 stateInput.removeClass(reqClass + ' required invalid');
+                 stateBox.removeClass('mandatory').hide();
+                 stateBox.find('i.error').html('');
+                 if (!isEdit) {
+                     stateInput.val('');
+                 }
+
+                 pinCodeInput.removeClass(reqClass + ' required invalid');
+                 pinCodeBox.removeClass('mandatory').hide();
+                 pinCodeBox.find('i.error').html('');
+                 if (!isEdit) {
+                     pinCodeInput.val('');
+                 }
              } else {
-                block.removeClass('required').closest('.form-item').removeClass('mandatory');
-                street.removeClass('required').closest('.form-item').removeClass('mandatory');
-                // state.removeClass('required').closest('.form-item').removeClass('mandatory');
-                // pinCode.removeClass('required').closest('.form-item').removeClass('mandatory');
+                 // INTERNATIONAL / FEDEX:
+                 streetInput.addClass(reqClass);
+                 streetBox.removeClass('mandatory').show();
+
+                 // Block is NOT required outside Kuwait
+                 blockInput.removeClass(reqClass + ' required invalid');
+                 blockBox.removeClass('mandatory');
+                 blockBox.find('i.error').html('');
+                 blockLabel.html("{{__('web.block')}}");
+                 blockInput.attr('placeholder', "{{__('web.block')}}");
+
+                 // Pincode IS required for international
+                 pinCodeInput.addClass(reqClass);
+                 pinCodeBox.removeClass('mandatory').show();
+
+                 // State / Province Code:
+                 // Only mandatory for countries that strictly use state codes (US, CA, MX, BR, AU)
+                 var requiresState = isCountryStateRequired(countryCode, selectElem);
+                 if (requiresState) {
+                     stateInput.addClass(reqClass);
+                     stateBox.removeClass('mandatory').show();
+                     stateLabel.html("{{__('web.state')}}<b>*</b>");
+                     stateInput.attr('placeholder', "{{__('web.state')}} (e.g. NY, CA)*");
+                 } else {
+                     // For UK, Europe, GCC etc. - State is optional, no asterisk, no mandatory error
+                     stateInput.removeClass(reqClass + ' required invalid');
+                     stateBox.removeClass('mandatory').show();
+                     stateBox.find('i.error').html('');
+                     stateLabel.html("{{__('web.state')}}");
+                     stateInput.attr('placeholder', "{{__('web.state')}}");
+                 }
              }
          }
 
          $('#country_id').change(function(){
               var code = $(this).find(':selected').data('code');
+              $(this).closest('.form-item').removeClass('mandatory invalid');
+              $(this).next('i.error').html('');
               toggleFields(code, false);
          });
 
          $('#billing_country_id').change(function(){
               var code = $(this).find(':selected').data('code');
+              $(this).closest('.form-item').removeClass('mandatory invalid');
+              $(this).next('i.error').html('');
               toggleFields(code, true);
          });
 
          $(document).on('change', '#country_id', function(){
               var code = $(this).find(':selected').data('code');
+              $(this).closest('.form-item').removeClass('mandatory invalid');
+              $(this).next('i.error').html('');
               toggleFields(code, false); 
-         })
+         });
 
-         // Trigger on load if value selected
-         if($('#country_id').val()){
-             var code = $('#country_id').find(':selected').data('code'); // This might be undefined if loaded dynamically via ajax? But here options are static foreach
-             toggleFields(code, false);
-         }
+         $(document).on('change', '#billing_country_id', function(){
+              var code = $(this).find(':selected').data('code');
+              $(this).closest('.form-item').removeClass('mandatory invalid');
+              $(this).next('i.error').html('');
+              toggleFields(code, true); 
+         });
+
+         // Trigger on load
+                  $(document).on('input change', '#address-form input, #address-form select', function () {
+             if ($(this).val()) {
+                 $(this).closest('.form-item').removeClass('mandatory invalid');
+                 $(this).next('i.error').html('');
+             }
+         });
+toggleFields($('#country_id').find(':selected').data('code'), false);
          if($('#billing_country_id').val()){
-             var code = $('#billing_country_id').find(':selected').data('code');
-             toggleFields(code, true);
+             toggleFields($('#billing_country_id').find(':selected').data('code'), true);
          }
 
         $(".remove_address").click(function (e)
@@ -744,6 +855,8 @@ if ($errors->any()) {
                             var code = $("#billing_country_id").find(':selected').data('code');
                             toggleFields(code, true, true);
                             $("[name=billing_city]").val(data.billing_city);
+                            $("[name=billing_state]").val(data.billing_state_or_province_code ?? '');
+                            $("[name=billing_pin_code]").val(data.billing_pin_code ?? '');
                             $("[name=billing_address_detail]").val(data.billing_address_detail);
                             $("[name=pEmail]").val(data.billing_email);
 
@@ -785,15 +898,28 @@ if ($errors->any()) {
                 this.reset();
             });
             $('#address_id').val("");
+            toggleFields(null, false, false);
+            toggleFields(null, true, false);
             $(".modal-header").text("{{__('web.add_address')}}");
             $(".save-address").text("{{__('web.save_address')}}");
 
             $('#address').modal('show');
         });
 
-        $('input[type=radio][name=is_default]').change(function ()
-        {
-            window.location.href = $(this).attr('data-default');
+        $(document).on('change click', 'input[type=radio][name=is_default]', function () {
+            var defaultUrl = $(this).attr('data-default');
+            if (defaultUrl) {
+                window.location.href = defaultUrl;
+            }
+        });
+
+        $(document).on('click', '.address-item.options', function (e) {
+            if ($(e.target).closest('.edit-address, .edit_address, a, button, input').length === 0) {
+                var $radio = $(this).find('input[type=radio][name=is_default]');
+                if ($radio.length && !$radio.is(':checked')) {
+                    $radio.prop('checked', true).trigger('change');
+                }
+            }
         });
 
         $("#billing-form").change(function ()
@@ -824,7 +950,8 @@ if ($errors->any()) {
                 $(".billing-required").addClass('required');
                 $('.is_billing_city').val(1);
                 changeBillingCountry();
-
+                var bCode = $("#billing_country_id").find(':selected').data('code');
+                toggleFields(bCode, true);
             }
         }
 
@@ -852,7 +979,10 @@ if ($errors->any()) {
         $(".save-address").click(function (e)
         {
             e.preventDefault();
-            var form = $('.address_data').closest("form");
+            var form = $(this).closest("form");
+            if (form.length === 0) {
+                form = $('#address-form');
+            }
             if (validate(form)) {
 
                 $('.save-address').attr('disabled', 'disabled');
@@ -919,8 +1049,51 @@ if ($('#bchangeMobile').length > 0) {
         });
     });
     function validate(form) {
+        var isShippingKw = isCountryKuwait(null, $('#country_id'));
+        var isShippingStateReq = isCountryStateRequired(null, $('#country_id'));
+        var isBillingKw = isCountryKuwait(null, $('#billing_country_id'));
+        var isBillingStateReq = isCountryStateRequired(null, $('#billing_country_id'));
+        var isBillingSame = $('#billing-form').is(':checked') || $('#check_billing_address').val() == '1';
+
         $(form).find("input.required").each(function () {
-            var data = $(this).val();
+            // If billing address is hidden / same as delivery, skip all billing inputs
+            if (isBillingSame && $(this).closest('#billing-address, .billing-form-data').length > 0) {
+                $(this).removeClass('required invalid');
+                $(this).parent().removeClass('mandatory invalid');
+                $(this).next("i.error").html('');
+                return;
+            }
+
+            // Block is not required for international shipping
+            if ($(this).hasClass('block') && !isShippingKw) {
+                $(this).removeClass('required invalid');
+                $(this).parent().removeClass('mandatory invalid');
+                $(this).next("i.error").html('');
+                return;
+            }
+            // State is not required for countries outside US/CA/MX/BR/AU
+            if ($(this).hasClass('state') && !isShippingStateReq) {
+                $(this).removeClass('required invalid');
+                $(this).parent().removeClass('mandatory invalid');
+                $(this).next("i.error").html('');
+                return;
+            }
+            // Billing block check
+            if ($(this).hasClass('billing_block') && !isBillingKw) {
+                $(this).removeClass('required invalid');
+                $(this).parent().removeClass('mandatory invalid');
+                $(this).next("i.error").html('');
+                return;
+            }
+            // Billing state check
+            if ($(this).hasClass('billing_state') && !isBillingStateReq) {
+                $(this).removeClass('required invalid');
+                $(this).parent().removeClass('mandatory invalid');
+                $(this).next("i.error").html('');
+                return;
+            }
+
+            var data = $.trim($(this).val());
             if (data == "" || data == null) {
                 $(this).parent().removeClass('valid').removeClass('invalid').addClass('mandatory');
                 $(this).next("i.error").html('mandatory field');

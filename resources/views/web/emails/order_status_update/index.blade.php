@@ -43,7 +43,9 @@
                         <?php
                         $currency = Helper::getDefaultCurrency();
                         $currencyCode = $currency ? $currency->code : config('custom.currency');
-                        $conversionRate = $currency ? $currency->value : 1;
+                        if (!empty($order->currency_code)) {
+                            $currencyCode = $order->currency_code;
+                        }
                         ?>
                         @foreach($orderDetail as $record)
                         <?php
@@ -100,13 +102,7 @@
                             }
                         }
 
-                        if ($order->currency_rate)
-                        {
-                            $record->product_price = $record->product_price * $order->currency_rate;
-                            $record->total_price = $record->total_price * $order->currency_rate;
-                            $order->gift_wrap = $order->gift_wrap * $order->currency_rate;
-                            $order->gift_box = $order->gift_box * $order->currency_rate;
-                        }
+                        // Prices are already saved in order's currency ($order->currency_code)
                         ?>
                         <tr style="border-bottom: 1px solid #eee8e0;">
                             <td style="padding: 10px; vertical-align: top;" colspan="2">
@@ -137,6 +133,12 @@
                                 @foreach($monogramVal as $key =>  $monogramVal)
                                 <?php
                                 $font = \App\Helpers\Helper::getMonogramStyle($monogramVal['font']);
+                                $fontStyleName = $font ? $font->style_name : ($monogramVal['font_style_name'] ?? '');
+                                $fontStyleImage = $font ? ($font->style_image ?? '') : ($monogramVal['font_style_image'] ?? '');
+                                $fontImageUrl = $fontStyleImage ? asset(Storage::url($fontStyleImage)) : '';
+                                if (!empty($fontImageUrl) && strpos($fontImageUrl, 'http://localhost') === 0) {
+                                    $fontImageUrl = str_replace('http://localhost/reehana-production', 'https://reehana.com', $fontImageUrl);
+                                }
                                 $initials = \App\Helpers\Helper::getInitials($monogramVal['initials_count'], $monogramVal['left_text'], $monogramVal['center_text'], $monogramVal['right_text'], $monogramVal['text4']);
                                 $color = \App\Helpers\Helper::getMonogramColor($monogramVal['monogram_color_id']);
                                 $placement = \App\Helpers\Helper::getPlacement($monogramVal['placement']);
@@ -156,7 +158,12 @@
                                                 <td style="font-family: 'Futura Bk BT'; font-size: 12px; color: #aaa; text-align: center; width: 20%;">PLACEMENT</td>
                                             </tr>
                                             <tr>
-                                                <td style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; font-size: 14px; text-align: center;"><img style="width: 41px" src="{{asset(Storage::url($font->style_image))}}"></td>
+                                                <td style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; font-size: 14px; text-align: center;">
+                                                    @if($fontImageUrl)
+                                                        <img style="width: 41px; max-height: 35px; display: block; margin: 0 auto;" src="{{$fontImageUrl}}" alt="{{$fontStyleName}}">
+                                                    @endif
+                                                    <span style="display: block; font-size: 12px; margin-top: 2px;">{{$fontStyleName}}</span>
+                                                </td>
                                                 <td style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; font-size: 14px; text-align: center;">{{$initials}}</td>
                                                 <td style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; font-size: 14px; text-align: center;"> {{$color->color_name}}</td>
                                                 <td style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; font-size: 14px; text-align: center;">{{$placement->placement_desc}}</td>
@@ -216,7 +223,7 @@
                                     <div style="display: inline-block; line-height: 1.5em;">
                                         <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000">{{__('web.gift_wrap')}}</div>
                                         <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000">{{__('web.quantity')}}: 1</div>
-                                        <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; margin-bottom: 15px;">{{__('web.price')}}: {{$order->gift_wrap? $order->gift_wrap : 0 }}  {{$currencyCode}}</div>
+                                        <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; margin-bottom: 15px;">{{__('web.price')}}: {{ Helper::formatNumber($order->gift_wrap ?: 0) }}  {{$currencyCode}}</div>
                                         @if($order->gift_title)
                                         <div style="font-family: 'Futura Bk BT'; font-size: 15px; color: #000">{{__('web.title')}}:<br>{{$order->gift_title}}</div>
                                         @endif
@@ -244,7 +251,7 @@
                                     <div style="display: inline-block; line-height: 1.5em;">
                                         <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000">{{__('web.gift_box')}}</div>
                                         <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000">{{__('web.quantity')}}: 1</div>
-                                        <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; margin-bottom: 15px;">{{__('web.price')}}: {{$order->gift_box? $order->gift_box : 0 }}  {{$currencyCode}}</div>
+                                        <div style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; margin-bottom: 15px;">{{__('web.price')}}: {{ Helper::formatNumber($order->gift_box ?: 0) }}  {{$currencyCode}}</div>
                                         @if($order->gift_box_title)
                                         <div style="font-family: 'Futura Bk BT'; font-size: 15px; color: #000">{{__('web.title')}}:<br>{{$order->gift_box_title}}</div>
                                         @endif
@@ -265,7 +272,7 @@
                             <?php
                             $gift_wrap = $order->gift_wrap ? $order->gift_wrap : 0;
                             $gift_box = $order->gift_box ? $order->gift_box : 0;
-                            $subtotal = ($order->order_price * $conversionRate) + $gift_wrap + $gift_box;
+                            $subtotal = $order->order_price + $gift_wrap + $gift_box;
                             ?>
                             <td style="padding: 10px;">
                                 <div style="text-align: right; font-size: 14px;">
@@ -281,7 +288,7 @@
                             </td>
                             <td style="padding: 10px;">
                                 <div style="text-align: right; font-size: 14px;">
-                                    <span style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; display: inline-block; white-space: nowrap;">{{Helper::formatNumber($order->delivery_price*$conversionRate)}} {{$currencyCode}}</span>
+                                    <span style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; display: inline-block; white-space: nowrap;">{{Helper::formatNumber($order->delivery_price)}} {{$currencyCode}}</span>
                                 </div>
                             </td>
                         </tr>
@@ -294,7 +301,7 @@
                             </td>
                             <td style="padding: 10px;">
                                 <div style="text-align: right; font-size: 14px;">
-                                    <span style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; display: inline-block; white-space: nowrap;">- {{Helper::formatNumber($order->coupon_discount_amount*$conversionRate)}} {{$currencyCode}}</span>
+                                    <span style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000; display: inline-block; white-space: nowrap;">- {{Helper::formatNumber($order->coupon_discount_amount)}} {{$currencyCode}}</span>
                                 </div>
                             </td>
                         </tr>
@@ -308,7 +315,7 @@
                             </td>
                             <td style="padding: 10px;">
                                 <div style="text-align: right; font-size: 14px;">
-                                    <span style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000;display: inline-block; white-space: nowrap;">{{Helper::formatNumber($order->order_total*$conversionRate)}} {{$currencyCode}}</span>
+                                    <span style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000;display: inline-block; white-space: nowrap;">{{Helper::formatNumber($order->order_total)}} {{$currencyCode}}</span>
                                 </div>
                             </td>
                         </tr>
@@ -328,7 +335,7 @@
                                 </td>
                                 <td style="padding: 10px;">
                                     <div style="text-align: right; font-size: 14px;">
-                                        <span style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000;display: inline-block; white-space: nowrap;">{{Helper::formatNumber($customTotal*$conversionRate)}} {{$currencyCode}}</span>
+                                        <span style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000;display: inline-block; white-space: nowrap;">{{Helper::formatNumber($customTotal)}} {{$currencyCode}}</span>
                                     </div>
                                 </td>
                             </tr>
@@ -340,7 +347,7 @@
                                 </td>
                                 <td style="padding: 10px;">
                                     <div style="text-align: right; font-size: 14px;">
-                                        <span style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000;display: inline-block; white-space: nowrap;">{{Helper::formatNumber($customAdvance*$conversionRate)}} {{$currencyCode}}</span>
+                                        <span style="font-family: 'Futura Bk BT'; font-size: 14px; color: #000;display: inline-block; white-space: nowrap;">{{Helper::formatNumber($customAdvance)}} {{$currencyCode}}</span>
                                     </div>
                                 </td>
                             </tr>
@@ -353,7 +360,7 @@
                                 </td>
                                 <td style="padding: 10px;">
                                     <div style="text-align: right; font-size: 14px;">
-                                        <span style="font-family: 'Futura Bk BT'; font-size: 14px; color: red; display: inline-block; white-space: nowrap;">{{Helper::formatNumber($customPending*$conversionRate)}} {{$currencyCode}}</span>
+                                        <span style="font-family: 'Futura Bk BT'; font-size: 14px; color: red; display: inline-block; white-space: nowrap;">{{Helper::formatNumber($customPending)}} {{$currencyCode}}</span>
                                     </div>
                                 </td>
                             </tr>

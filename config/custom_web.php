@@ -73,7 +73,7 @@ return [
     'show_coupon_card'           => true, //true=Show,false=Hide
     'initials'                   => [1 => 'one', 2 => 'two', 3 => 'three', 4 => 'four'],
     'initials_front'             => ['one' => 1, 'two' => 2, 'three' => 3, 'four' => 4],
-    'payment_type'               => ['1' => 'knet', '2' => 'cc', '4' => 'Pay At Shop', '5' => 'Digital Payment', '6' => 'Pay At Shop'],
+    'payment_type'               => ['1' => 'knet', '2' => 'cc', '4' => 'Pay At Shop', '5' => 'cc', '6' => 'Pay At Shop'],
     /* Fedex Status */
     'fedex_status'               => [
         'HL' => 'Hold at Location',

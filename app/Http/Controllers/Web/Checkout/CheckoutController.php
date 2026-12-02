@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web\Checkout;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use App\UserModel\UserAddress;
 use App\AdminModel\City\AdminCity;
 use App\AdminModel\Product\AdminProduct;
@@ -31,6 +32,7 @@ use App\Services\FedExService;
 use App\AdminModel\City\AdminCityDescription;
 use App\Services\PaymentCalculationService;
 use App\Services\CustomizedOrderSyncService;
+use App\Services\UPaymentsService;
 
 use App\Http\Controllers\Web\Cart\CartController;
 use App\Services\ShippingService;
@@ -375,6 +377,7 @@ class CheckoutController extends Controller
                 // 🔥 FEDEX SHIPPING HERE
                 // =========================
                 $shippingService = new ShippingService();
+                $productShipping = [];
                 try {
                     $shippingData = $shippingService->getShippingWithCache(
                         $useraddress,
@@ -382,17 +385,75 @@ class CheckoutController extends Controller
                         $user->id
                     );
                     session()->forget('checkout_error');
-                    $totalShipping = $shippingData['totalShipping'];
-                    $productShipping = $shippingData['productShipping'];
-                } catch (\App\Exceptions\FedExAddressValidationException | \App\Exceptions\FedExRateException $e) {
+                    $rawShipping = (float) str_replace(',', '', (string) ($shippingData['totalShipping'] ?? 0));
+                    $productShipping = $shippingData['productShipping'] ?? [];
+                } catch (\App\Exceptions\FedExAddressValidationException $e) {
                     session()->flash('checkout_error', $e->getMessage());
-                    $totalShipping = 0;
-                    $productShipping = [];
+                    $rawShipping = 0;
+                } catch (\App\Exceptions\FedExRateException $e) {
+                    // FedEx is required for international routes — surface a clear message
+                    // and leave $rawShipping at 0 so the checkout-error banner blocks the button.
+                    session()->flash('checkout_error', 'Shipping charges are currently unavailable. Please refresh to try again.');
+                    $rawShipping = 0;
+                } catch (\Exception $e) {
+                    session()->flash('checkout_error', 'Shipping charges could not be retrieved. Please try again.');
+                    $rawShipping = 0;
+                }
+
+                $cartSubTotal = 0;
+                foreach ($cart as $record) {
+                    $product = AdminProduct::find($record->product_id);
+                    if (!$product) continue;
+                    $pReg = $product->product_regular_price;
+                    $pSale = $product->product_sale_price;
+                    if ($record->size_id || $record->color_id) {
+                        $attr = $product->getProductAttributeProductPage($product->id, $record->size_id, $record->color_id);
+                        if ($attr) {
+                            $pReg = $attr->product_regular_price;
+                            $pSale = $attr->product_sale_price;
+                        }
+                    }
+                    $price = ($product->is_product_sale_price_null == 0 && $pSale) ? $pSale : $pReg;
+                    $cartSubTotal += ($price * $record->quantity);
+                    if ($record->is_monogram == 1) {
+                        $checkoutCurrency = Helper::getDefaultCurrency();
+                        $checkoutCurrencyRate = (float)($checkoutCurrency->value ?? 1);
+                        $monogramPrice = Helper::getMonogramPrice() * ($checkoutCurrencyRate > 0 ? $checkoutCurrencyRate : 1);
+                        if ($record->is_same == 1) {
+                            $cartSubTotal += ($monogramPrice * $record->quantity);
+                        } else {
+                            $monogramCount = \App\UserModel\Cart\MonogramShoppingCartDetail::where('shopping_cart_detail_id', $record->id)->count();
+                            $cartSubTotal += ($monogramPrice * $monogramCount);
+                        }
+                    }
+                }
+
+                $totalShipping = Helper::getShippingAmount($cartSubTotal, $rawShipping, $useraddress);
+
+                $totalShippingFloat = (float) str_replace(',', '', (string) $totalShipping);
+                if ($totalShippingFloat <= 0) {
+                    foreach ($productShipping as $pid => $v) {
+                        $productShipping[$pid] = Helper::formatNumber(0);
+                    }
+                } elseif ($rawShipping > 0 && abs($totalShippingFloat - $rawShipping) > 0.0001) {
+                    $runningSum = 0;
+                    $keys = array_keys($productShipping);
+                    $lastKey = end($keys);
+                    foreach ($productShipping as $pid => $v) {
+                        if ($pid === $lastKey) {
+                            $itemShipping = round($totalShippingFloat - $runningSum, 3);
+                        } else {
+                            $oldVal = (float) str_replace(',', '', (string) $v);
+                            $itemShipping = round($totalShippingFloat * ($oldVal / $rawShipping), 3);
+                            $runningSum += $itemShipping;
+                        }
+                        $productShipping[$pid] = Helper::formatNumber($itemShipping);
+                    }
                 }
 
                 // Assign shipping to each cart record
                 foreach ($cart as $record) {
-                    $record->shipping_cost = $productShipping[$record->product_id] ?? 0;
+                    $record->shipping_cost = $totalShipping;
                     $record->save();
                 }
             }
@@ -401,6 +462,8 @@ class CheckoutController extends Controller
 
                 $paymentMethod = PaymentMethod::getPaymentMethod();
                 $totalShipping = 0;
+                $useraddress = null;
+                $productShipping = [];
 
                 return view('web.checkout.cart_review', compact(
                     'cart',
@@ -408,7 +471,9 @@ class CheckoutController extends Controller
                     'language',
                     'user',
                     'paymentMethod',
-                    'totalShipping'
+                    'totalShipping',
+                    'productShipping',
+                    'useraddress'
                 ));
             }
 
@@ -425,7 +490,9 @@ class CheckoutController extends Controller
                 'language',
                 'user',
                 'paymentMethod',
-                'totalShipping'
+                'totalShipping',
+                'productShipping',
+                'useraddress'
             ));
         }
 
@@ -517,6 +584,7 @@ class CheckoutController extends Controller
             $customCartStatus = false;
             $user     = Auth::user();
             $language = Helper::getLanguage();
+            $currency = Helper::getDefaultCurrency();
             if (session('cart')) {
                 $cart = session('cart');
             }
@@ -619,8 +687,8 @@ class CheckoutController extends Controller
                     }
 
 
-                    $product_regular_price = $product->origina_price;
-                    $product_sale_price = $product->original_discount;
+                    $product_regular_price = $product->product_regular_price;
+                    $product_sale_price = $product->product_sale_price;
                     $is_product_sale_price_null = $product->is_product_sale_price_null;
 
 
@@ -629,8 +697,8 @@ class CheckoutController extends Controller
 
                         if ($attributePrice) {
 
-                            $product_regular_price = $attributePrice->origina_price;
-                            $product_sale_price = $attributePrice->original_discount;
+                            $product_regular_price = $attributePrice->product_regular_price;
+                            $product_sale_price = $attributePrice->product_sale_price;
                             $is_product_sale_price_null = $attributePrice->is_product_sale_price_null;
                             $product_weight                      = $attributePrice->weight;
                         }
@@ -649,8 +717,15 @@ class CheckoutController extends Controller
                     $price = $is_product_sale_price_null == 0  ? $product_sale_price : $product_regular_price;
                     $price2 = $is_product_sale_price_null == 0  ? $product_sale_price : $product_regular_price;
                     if ($record->is_monogram) {
-                        $monogramPrice = \App\Helpers\Helper::getMonogramPrice();
-                        $price         = $price + $monogramPrice;
+                        $currencyRate = (float)($currency->value ?? 1);
+                        $monogramPrice = \App\Helpers\Helper::getMonogramPrice() * ($currencyRate > 0 ? $currencyRate : 1);
+                        if ($record->is_same == 1) {
+                            $price = $price + $monogramPrice;
+                        } else {
+                            $mCount = \App\UserModel\Cart\MonogramShoppingCartDetail::where('shopping_cart_detail_id', $record->id)->count();
+                            $mCount = $mCount > 0 ? $mCount : 1;
+                            $price = $price + ($monogramPrice * $mCount);
+                        }
                     }
 
                     $categoryDiscount = Helper::getCategoryDiscount($record['product_id']);
@@ -762,12 +837,19 @@ class CheckoutController extends Controller
                          $shippingcharges = 0;
                      } elseif ($address) {
                         if(count($cart) > 0) {
-                            // Use ShippingService for calculation (Handling FedEx + Fallback)
+                            // Use ShippingService — FedEx is required for international routes
                             $shippingService = new \App\Services\ShippingService();
-                            $shippingData = $shippingService->getShippingWithCache($address, $cart, $user->id);
-                            session()->forget('checkout_error');
-                            // Helper::formatNumber returns string, ensure float for addition
-                            $shippingcharges = (float) $shippingData['totalShipping']; 
+                            try {
+                                $shippingData = $shippingService->getShippingWithCache($address, $cart, $user->id);
+                                session()->forget('checkout_error');
+                                $shippingcharges = (float) $shippingData['totalShipping'];
+                            } catch (\App\Exceptions\FedExRateException $e) {
+                                session()->flash('checkout_error', 'Shipping charges are currently unavailable. Please try again shortly.');
+                                $shippingcharges = 0;
+                            } catch (\Exception $e) {
+                                session()->flash('checkout_error', 'Shipping charges could not be retrieved. Please try again.');
+                                $shippingcharges = 0;
+                            }
                         }
                      }
                 }
@@ -888,6 +970,10 @@ class CheckoutController extends Controller
                     $orderId = $this->createOrder('', config('custom_web.Pending', 7), false, $effectivePaymentMethod);
 
                     if ($orderId) {
+                        $order = Order::find($orderId);
+                        if ($order && $order->order_type == 'custom') {
+                            $this->sendCustomOrderMail($order, false);
+                        }
                         if ($user) {
                             ShoppingCart::where('user_id', $user->id)->delete();
                             ShoppingCartDetail::where('user_id', $user->id)->delete();
@@ -897,9 +983,16 @@ class CheckoutController extends Controller
                             session()->forget('customized_order_details');
                         }
 
-                        return redirect()
+                        if ($order && $order->order_type == 'custom') {
+							return redirect()
+								->route('web.checkout.order_summary', ['id' => $orderId])
+								->with('success', 'Order Placed and Payment Link Sent Successfully');
+						}
+						else {
+							return redirect()
                             ->route('web.checkout.order_summary', ['id' => $orderId])
                             ->with('success', 'Order placed successfully.');
+						}
                     }
 
                     return redirect()
@@ -938,6 +1031,9 @@ class CheckoutController extends Controller
                         }
 
                         if ($linkTotal <= 0.0001) {
+                            if ($order && $order->order_type == 'custom') {
+                                $this->sendCustomOrderMail($order, false);
+                            }
                             if ($user) {
                                 ShoppingCart::where('user_id', $user->id)->delete();
                                 ShoppingCartDetail::where('user_id', $user->id)->delete();
@@ -947,6 +1043,8 @@ class CheckoutController extends Controller
                             }
                             return redirect()->route('web.checkout.order_summary', ['id' => $orderId])->with('success', 'Order placed successfully.');
                         }
+
+                        // dd($linkTotal);
 
                         $paymentResult = $this->getUpaymentsLink($orderId, $linkTotal, $user, $address, $products, $customizedAdvance, $effectivePaymentMethod, $isPendingPaymentLinkRequested);
                         
@@ -994,7 +1092,7 @@ class CheckoutController extends Controller
                         $discountApplied = $catdiscountApplied;
                     }
 
-                    $shippingcharges =  Helper::getShippingAmount($total, $shippingcharges);
+                    $shippingcharges =  Helper::getShippingAmount($mainTotal, $shippingcharges, $address);
 
                     $final_total = $total + $shippingcharges - $discountApplied - $couponDiscountFinal;
 
@@ -1075,7 +1173,7 @@ class CheckoutController extends Controller
                             try {
                                 $failedOrder = Order::find($status);
                                 if ($failedOrder && $failedOrder->order_status == config('custom_web.Pending', 7)) {
-                                    OrderProductDetail::where('order_id', $status)->delete();
+                                    OrderDetail::where('order_id', $status)->delete();
                                     Order::where('parent_id', $status)->delete();
                                     $failedOrder->delete();
                                 }
@@ -1270,114 +1368,117 @@ class CheckoutController extends Controller
                 ->where('order_type', '!=', 'custom')->latest()->first();
 
                 if($regularOrderQuery) {
-                    $address = $regularOrderQuery->getUserAddress();
-                    $city = $address->city;
-                    if($address->city_id) {
-                        $cityData = AdminCity::where('id', $address->city_id)->first();
-                        if($cityData) {
-                            $city = $cityData->city_name;
+                    $address = $regularOrderQuery->getShippingAddress();
+                    $country_code = $address?->getcountry()?->country_code ?? 'KW';
+
+                    if(Helper::isFedexEnabled() && isset($country_code) && !empty($country_code) && $country_code != 'KW') {
+                        $city = $address ? ($address->city ?? '') : '';
+                        if ($address && $address->city_id) {
+                            $cityData = AdminCity::where('id', $address->city_id)->first();
+                            if($cityData) {
+                                $city = $cityData->city_name;
+                            }
+                        }
+
+                        $orderDetails = $regularOrderQuery->getOrderDetail(true);
+
+                        $products = [];
+                        $commodities = [];
+
+                        foreach($orderDetails as $detail) {
+                            $product = $detail->getProduct();
+                            $productDetail = $detail->getProductDetail();
+                            
+                            $products[] = [
+                                "name" => $product->products_name,
+                                "description" => $product->products_description,
+                                "quantity" => $detail->quantity,
+                                "price" => Helper::formatNumber($detail->total_price),
+                                'weight' => [
+                                    'units' => strtoupper($productDetail->weight_unit) ?? 'KG',
+                                    'value' => max(0.1, (float)($productDetail->product_weight ?? 1))
+                                ],
+                                'dimensions' => [
+                                    'length' => $productDetail->product_length ?? 10,
+                                    'width'  => $productDetail->product_width ?? 10,
+                                    'height' => $productDetail->product_height ?? 10,
+                                    'units'  => strtoupper($productDetail->dimension_unit) ?? 'CM'
+                                ]
+                            ];
+
+                            $hsCode = $productDetail->getHsCode($detail->size_id, $detail->color_id);
+
+                            $commodities[] = [
+                                'description' => strip_tags($product->products_name),
+                                'quantity' => $detail->quantity,
+                                'price' => Helper::formatNumber($detail->total_price),
+                                'weight' => $productDetail->product_weight ?? 1, // Replace with actual product weight
+                                'weight_unit' => $productDetail->weight_unit ?? 'KG', // Replace with actual product weight
+                                'currency' => $address->getcountry()->currency_code ?? 'KWD', // or dynamic currency
+                                'countryOfManufacture' => $productDetail->country_of_origin, // Example: Portugal
+                                'harmonizedCode' => $hsCode
+                            ];
+                        }
+
+                        $fedexService = new FedExService();
+
+                        try{
+                        $response = $fedexService->createShipment([
+                            'requestedShipment' => [
+                                'recipients' => [
+                                    'contact' => [
+                                        'personName' => $address->first_name . ' ' . $address->last_name,
+                                        'phoneNumber' => $address->phone,
+                                    ],
+                                    'address' => [
+                                        'streetLines' => $address ? array_filter([
+                                            // $address->address_title ?? '',
+                                            $address->block ?? '',
+                                            $address->street ?? '',
+                                            $address->house_number ?? '',
+                                            $address->address_detail ?? ''
+                                        ]) : [],
+                                        'city' => $city,
+                                        'stateOrProvinceCode' => $address->state_or_province_code,
+                                        'postalCode' => $address->pin_code ?? '00000',
+                                        'countryCode' => $address->getcountry()->country_code ?? 'KW',
+                                    ]
+                                ],
+                                'requestedPackageLineItems' => $products,
+                                'commodities' => $commodities
+                            ]
+                        ]);
+
+                        
+                        if (
+                            $response &&
+                            isset($response['output']['transactionShipments'][0]['pieceResponses'][0]['trackingNumber'])
+                        ) {
+
+                            $shipment = $response['output']['transactionShipments'][0];
+                            $piece    = $shipment['pieceResponses'][0];
+
+                            $trackingNumber = $piece['trackingNumber'];
+                            $serviceType    = $shipment['serviceType'] ?? 'INTERNATIONAL_PRIORITY';
+                            $labelUrl       = $piece['packageDocuments'][0]['url'] ?? null;
+
+                            Order::where('id', $reqOrderId)->update([
+                                'carrier' => 'FedEx',
+                                'courier_id' => CourierCompany::where('company_name', 'FedEx')->first()->id ?? null,
+                                'tracking_number' => $trackingNumber,
+                                'shipping_service' => $serviceType,
+                                'shipment_status' => 'CREATED',
+                                'fedex_label_url' => $labelUrl,
+                                'shipping_response' => json_encode($response),
+                                'shipped_at' => now(),
+                            ]);
+                        }
+                        }
+                        catch(\Exception $e) {
+                            // Log error but do not fail the order
+                            \Log::error('FedEx Shipment Creation Failed: ' . $e->getMessage());
                         }
                     }
-
-                    $orderDetails = $regularOrderQuery->getOrderDetail(true);
-
-                    $products = [];
-                    $commodities = [];
-
-                    foreach($orderDetails as $detail) {
-                        $product = $detail->getProduct();
-                        $productDetail = $detail->getProductDetail();
-                        
-                        $products[] = [
-                            "name" => $product->products_name,
-                            "description" => $product->products_description,
-                            "quantity" => $detail->quantity,
-                            "price" => Helper::formatNumber($detail->total_price),
-                            'weight' => [
-                                'units' => strtoupper($productDetail->weight_unit) ?? 'KG',
-                                'value' => max(0.1, (float)($productDetail->product_weight ?? 1))
-                            ],
-                            'dimensions' => [
-                                'length' => $productDetail->product_length ?? 10,
-                                'width'  => $productDetail->product_width ?? 10,
-                                'height' => $productDetail->product_height ?? 10,
-                                'units'  => strtoupper($productDetail->dimension_unit) ?? 'CM'
-                            ]
-                        ];
-
-                        $hsCode = $productDetail->getHsCode($detail->size_id, $detail->color_id);
-
-                        $commodities[] = [
-                            'description' => strip_tags($product->products_name),
-                            'quantity' => $detail->quantity,
-                            'price' => Helper::formatNumber($detail->total_price),
-                            'weight' => $productDetail->product_weight ?? 1, // Replace with actual product weight
-                            'weight_unit' => $productDetail->weight_unit ?? 'KG', // Replace with actual product weight
-                            'currency' => $address->getcountry()->currency_code ?? 'KWD', // or dynamic currency
-                            'countryOfManufacture' => $productDetail->country_of_origin, // Example: Portugal
-                            'harmonizedCode' => $hsCode
-                        ];
-                    }
-
-                    $fedexService = new FedExService();
-
-                    try{
-                    $response = $fedexService->createShipment([
-                        'requestedShipment' => [
-                            'recipients' => [
-                                'contact' => [
-                                    'personName' => $address->first_name . ' ' . $address->last_name,
-                                    'phoneNumber' => $address->phone,
-                                ],
-                                'address' => [
-                                    'streetLines' => $address ? array_filter([
-                                        // $address->address_title ?? '',
-                                        $address->block ?? '',
-                                        $address->street ?? '',
-                                        $address->house_number ?? '',
-                                        $address->address_detail ?? ''
-                                    ]) : [],
-                                    'city' => $city,
-                                    'stateOrProvinceCode' => $address->state_or_province_code,
-                                    'postalCode' => $address->pin_code ?? '00000',
-                                    'countryCode' => $address->getcountry()->country_code ?? 'KW',
-                                ]
-                            ],
-                            'requestedPackageLineItems' => $products,
-                            'commodities' => $commodities
-                        ]
-                    ]);
-
-                    
-                    if (
-                        $response &&
-                        isset($response['output']['transactionShipments'][0]['pieceResponses'][0]['trackingNumber'])
-                    ) {
-
-                        $shipment = $response['output']['transactionShipments'][0];
-                        $piece    = $shipment['pieceResponses'][0];
-
-                        $trackingNumber = $piece['trackingNumber'];
-                        $serviceType    = $shipment['serviceType'] ?? 'INTERNATIONAL_PRIORITY';
-                        $labelUrl       = $piece['packageDocuments'][0]['url'] ?? null;
-
-                        Order::where('id', $reqOrderId)->update([
-                            'carrier' => 'FedEx',
-                            'courier_id' => CourierCompany::where('company_name', 'FedEx')->first()->id ?? null,
-                            'tracking_number' => $trackingNumber,
-                            'shipping_service' => $serviceType,
-                            'shipment_status' => 'CREATED',
-                            'fedex_label_url' => $labelUrl,
-                            'shipping_response' => json_encode($response),
-                            'shipped_at' => now(),
-                        ]);
-                    }
-                    }
-                    catch(\Exception $e) {
-                        // Log error but do not fail the order
-                        \Log::error('FedEx Shipment Creation Failed: ' . $e->getMessage());
-                    }
-
                 }
             }
 
@@ -1555,15 +1656,15 @@ class CheckoutController extends Controller
                 }
                 $product_weight = $product->product_weight;
 
-                $product_regular_price = $product->origina_price;
-                $product_sale_price = $product->original_discount;
+                $product_regular_price = $product->product_regular_price;
+                $product_sale_price = $product->product_sale_price;
                 $is_product_sale_price_null = $product->is_product_sale_price_null;
                 if ($record->color_id || $record->size_id) {
                     $attributePrice = $product->getProductAttributeProductPage($product->id, $record->size_id, $record->color_id);
 
                     if ($attributePrice) {
-                        $product_regular_price = $attributePrice->origina_price;
-                        $product_sale_price = $attributePrice->original_discount;
+                        $product_regular_price = $attributePrice->product_regular_price;
+                        $product_sale_price = $attributePrice->product_sale_price;
                         $is_product_sale_price_null = $attributePrice->is_product_sale_price_null;
                         $product_weight                      = $attributePrice->weight;
                     }
@@ -1577,7 +1678,8 @@ class CheckoutController extends Controller
 
                 $sum2 = $record->quantity * $product_price;
                 if ($record->is_monogram) {
-                    $monogramPrice = \App\Helpers\Helper::getMonogramPrice();
+                    $currencyRate = (float)($currency->value ?? 1);
+                    $monogramPrice = \App\Helpers\Helper::getMonogramPrice() * ($currencyRate > 0 ? $currencyRate : 1);
                     if ($record->is_same == 0) {
 
                         $monogrcount = \App\UserModel\Cart\MonogramShoppingCartDetail::where('shopping_cart_detail_id', $record->id)->get()->count();
@@ -1613,18 +1715,34 @@ class CheckoutController extends Controller
                 $order_price += $sum;
             }
 
-            $order_price = (float) $order_price * ($currency->value ?? 1);
+            // $order_price is already in selected currency because $product->product_regular_price / product_sale_price
+            // and $monogramPrice were already multiplied by currency rate!
+            $order_price = (float) $order_price;
 
             // Customized Order Advance was previously added here. 
             // Now we handle customized order separately.
             // Keep $order_price for regular items only.
 
             if($cart && count($cart) > 0) {
-                // Use ShippingService for correct FedEx/Fallback calculation
+                // Use ShippingService for correct FedEx calculation
                 $shippingService = new \App\Services\ShippingService();
-                $shippingData = $shippingService->getShippingWithCache($address, $cart, $user->id);
-                session()->forget('checkout_error');
-                $shippingcharges = (float) $shippingData['totalShipping'];
+                try {
+                    $shippingData = $shippingService->getShippingWithCache($address, $cart, $user->id);
+                    session()->forget('checkout_error');
+                    $rawShipping = (float) str_replace(',', '', (string) ($shippingData['totalShipping'] ?? 0));
+                } catch (\App\Exceptions\FedExRateException $e) {
+                    \Log::warning('[createOrder] FedEx rate unavailable at order placement: ' . $e->getMessage());
+                    DB::rollBack();
+                    session()->flash('checkout_error', 'Shipping charges are currently unavailable. Please try again shortly.');
+                    return false;
+                } catch (\Exception $e) {
+                    \Log::error('[createOrder] Shipping calculation failed: ' . $e->getMessage());
+                    DB::rollBack();
+                    session()->flash('checkout_error', 'Shipping charges could not be retrieved. Please try again.');
+                    return false;
+                }
+                $shippingcharges = (float) Helper::getShippingAmount($order_price, $rawShipping, $address);
+
                 $shipping_charge = 0; // Base rate not relevant for FedEx/Dynamic
             }
 
@@ -2023,6 +2141,7 @@ class CheckoutController extends Controller
                 }
 
                 $order->order_total  = $finalTotal + $gift_price + $gift_box_price;
+                $order->delivery_price  = $shippingcharges;
                 $order->order_price  = $order_price;
                 $order->gift_wrap    = $gift_price;
                 $order->gift_title   = $gift_wrap['title'];
@@ -2130,7 +2249,7 @@ class CheckoutController extends Controller
                 }
 
                 $customOrderSession['order_id'] = $order->id ?? null;
-                $order->custom_order_details = json_encode($customOrderSession);
+                // $order->custom_order_details = json_encode($customOrderSession);
 
                 // Persist structured billing fields
                 if (isset($customOrderSession['customer']) && is_array($customOrderSession['customer'])) {
@@ -3058,6 +3177,366 @@ class CheckoutController extends Controller
         }
     }
 
+    public function printOrderPdf($id)
+    {
+        $user = Auth::user();
+        if (!$id || !$user) {
+            abort(404, 'Order not found');
+        }
+
+        $order = Order::where('id', $id)->where('user_id', $user->id)->withTrashed()->first();
+        if (!$order || $order->order_type !== 'custom') {
+            abort(404, 'Customized order not found');
+        }
+
+        $address = UserAddress::where('id', $order->shipping_address_id)->withTrashed()->first();
+        $orderProductDetail = OrderDetail::where('order_id', $id)->get();
+
+        $isPurchaseOrder = ($order->custom_order_type === 'purchase_order');
+        $currencyCode = $order->currency_code ?: 'KWD';
+
+        // Extract customized order details & customer info
+        $customOrderDetails = !empty($order->custom_order_details) ? json_decode($order->custom_order_details, true) : [];
+        $customer = $customOrderDetails['customer'] ?? null;
+        if (!$customer) {
+            $customer = [
+                'name'           => !empty($address) ? trim($address->first_name . ' ' . $address->last_name) : null,
+                'email'          => $order->email,
+                'phone'          => $order->cphone,
+                'country_id'     => $order->custom_billing_country_id ?: ($address->country_id ?? null),
+                'city'           => $order->custom_billing_city ?: ($address->city ?? null),
+                'state'          => !empty($address->state_or_province_code) ? $address->state_or_province_code : (!empty($address->state) ? $address->state : null),
+                'state_or_province_code' => !empty($address->state_or_province_code) ? $address->state_or_province_code : (!empty($address->state) ? $address->state : null),
+                'pin_code'       => $address->pin_code ?? null,
+                'block'          => $order->custom_billing_block ?: ($address->block ?? null),
+                'apartment'      => $order->custom_billing_block ?: ($address->apartment ?? null),
+                'street'         => $order->custom_billing_street ?: ($address->street ?? null),
+                'house_number'   => $order->custom_billing_house_number ?: ($address->house_number ?? null),
+                'floor'          => $order->custom_billing_floor ?: ($address->floor ?? null),
+                'address_detail' => $order->custom_billing_address_detail ?: ($address->address_detail ?? null),
+                'address_url'    => $order->custom_billing_address_url ?: ($address->address_url ?? null),
+                'note'           => $order->note ?? null,
+            ];
+        }
+
+        $customerCountry = '';
+        if (!empty($customer['country_id'])) {
+            $cn = \App\AdminModel\AdminCountryDescription::where('country_id', $customer['country_id'])->first();
+            $customerCountry = $cn ? $cn->country_name : '';
+        }
+
+        // Map items
+        $visibleItems = [];
+        $showColor = false;
+        $showSize = false;
+        $showItemCode = false;
+
+        foreach ($orderProductDetail as $record) {
+            $attrs = [];
+            if (!empty($record->custom_attributes)) {
+                $attrs = json_decode($record->custom_attributes, true) ?: [];
+            }
+            $color = $attrs['color'] ?? ($record->color ?? '');
+            $size = $attrs['size'] ?? ($record->size ?? '');
+            $itemCode = $attrs['item_code'] ?? ($record->item_code ?? '');
+            $itemDesc = $attrs['description'] ?? '';
+            $itemImage = $attrs['image'] ?? null;
+
+            if (!empty($color)) $showColor = true;
+            if (!empty($size)) $showSize = true;
+            if (!empty($itemCode)) $showItemCode = true;
+
+            $visibleItems[] = [
+                'product_title' => $record->product_name ?: ($itemCode ?: 'Custom Item'),
+                'item_code'     => $itemCode,
+                'description'   => $itemDesc,
+                'image'         => $itemImage,
+                'color'         => $color,
+                'size'          => $size,
+                'price'         => (float) $record->product_price,
+                'quantity'      => (int) $record->quantity,
+                'total'         => (float) $record->total_price,
+            ];
+        }
+
+        $gift_wrap = (float) ($order->gift_wrap ?: 0);
+        $gift_box = (float) ($order->gift_box ?: 0);
+        $subTotal = (float) ($order->order_price ?: 0) + $gift_wrap + $gift_box;
+        $shipping = (float) ($order->delivery_price ?: 0);
+        $discountAmount = (float) ($order->discount ?: 0);
+        $grandTotal = (float) ($order->order_total ?: 0);
+
+        $paidAmount = 0;
+        if ($isPurchaseOrder) {
+            $paidAmount = (float) ($order->paid_amount ?: 0);
+            if ($paidAmount <= 0 && $order->order_status_id != 1) {
+                // If order status is confirmed/in process, paid amount could be advance amount
+                $paidAmount = (float) ($order->advance_amount ?: 0);
+            }
+        }
+        $pendingAmount = max(0, $grandTotal - $paidAmount);
+
+        // Check for active pending payment link
+        $paymentLinkUrl = null;
+        if ($isPurchaseOrder && $pendingAmount > 0) {
+            $paymentLinkObj = PaymentLink::where('status', 'pending')
+                ->where(function ($query) use ($id, $order) {
+                    $query->where('order_id', $id);
+                    if (!empty($order->parent_id)) {
+                        $query->orWhere('order_id', $order->parent_id);
+                    }
+                })
+                ->whereNotNull('payment_link')
+                ->where('payment_link', '!=', '')
+                ->latest()
+                ->first();
+
+            if ($paymentLinkObj) {
+                if (!empty($paymentLinkObj->payment_request_id)) {
+                    $paymentLinkUrl = rtrim(config('custom.web_url', config('app.url')), '/') . '/payment-review/' . $paymentLinkObj->payment_request_id;
+                } elseif (!empty($paymentLinkObj->payment_link)) {
+                    $paymentLinkUrl = $paymentLinkObj->payment_link;
+                }
+            }
+        }
+
+        $language = Helper::getLanguage();
+        $paymentMethodName = !empty($order->payment_method) ? Helper::getPaymentMethodByID($order->payment_method, $language ? $language->id : null) : null;
+        $formattedDateTime = $order->created_at ? date("d M Y h:i A", strtotime($order->created_at)) : date("d M Y h:i A");
+
+        $documentDate = $order->created_at ? $order->created_at->format('d M, Y h:i A') : now()->format('d M, Y h:i A');
+
+        $data = [
+            'order'              => $order,
+            'isPurchaseOrder'    => $isPurchaseOrder,
+            'headPrefix'         => $isPurchaseOrder ? 'PO' : 'QO',
+            'temporaryOrderId'   => $order->id,
+            'documentDate'       => $documentDate,
+            'paymentMethodName'  => $paymentMethodName,
+            'formattedDateTime'  => $formattedDateTime,
+            'summaryLabel'       => $isPurchaseOrder ? __('web.po_summary') : __('web.qo_summary'),
+            'itemsCount'         => count($visibleItems),
+            'customer'           => $customer,
+            'customerCountry'    => $customerCountry,
+            'visibleItems'       => $visibleItems,
+            'showColor'          => $showColor,
+            'showSize'           => $showSize,
+            'showItemCode'       => $showItemCode,
+            'currencyCode'       => $currencyCode,
+            'subTotal'           => $subTotal,
+            'shipping'           => $shipping,
+            'discountAmount'     => $discountAmount,
+            'grandTotal'         => $grandTotal,
+            'advance'            => $paidAmount,
+            'pendingAmount'      => $pendingAmount,
+            'paymentLinkUrl'     => $paymentLinkUrl,
+            'previewSource'      => 'summary',
+        ];
+
+        // Resolve rounded images
+        $data['pdfLogo'] = public_path('front/img/Rehana-Logo-HD-Left.png');
+        $defaultImg = public_path('storage/default.png');
+        if (!file_exists($defaultImg)) {
+            $defaultImg = storage_path('app/public/default.png');
+        }
+        $data['defaultImagePath'] = $defaultImg;
+
+        $data['resolveImagePath'] = function ($rawPath) use ($defaultImg) {
+            if (empty($rawPath)) {
+                $matched = $defaultImg;
+            } else {
+                $clean = ltrim(str_replace('\\', '/', $rawPath), '/');
+                $clean = preg_replace('/^public\//', '', $clean);
+                $clean = preg_replace('/^storage\//', '', $clean);
+
+                $candidates = [
+                    public_path('storage/' . $clean),
+                    storage_path('app/public/' . $clean),
+                    public_path($clean),
+                ];
+                $matched = null;
+                foreach ($candidates as $cand) {
+                    if (file_exists($cand)) {
+                        $matched = $cand;
+                        break;
+                    }
+                }
+                if (!$matched) {
+                    $matched = $defaultImg;
+                }
+            }
+
+            if (!$matched || !file_exists($matched)) {
+                return null;
+            }
+
+            try {
+                $cacheDir = storage_path('app/mpdf/rounded_thumbs');
+                if (!is_dir($cacheDir)) {
+                    @mkdir($cacheDir, 0775, true);
+                }
+                $cacheFile = $cacheDir . '/' . md5($matched . filemtime($matched)) . '.png';
+                if (file_exists($cacheFile)) return $cacheFile;
+
+                $info = @getimagesize($matched);
+                if (!$info) return $matched;
+                $mime = $info['mime'] ?? '';
+                if ($mime === 'image/jpeg' || $mime === 'image/jpg') {
+                    $srcImg = @imagecreatefromjpeg($matched);
+                } elseif ($mime === 'image/png') {
+                    $srcImg = @imagecreatefrompng($matched);
+                } elseif ($mime === 'image/webp' && function_exists('imagecreatefromwebp')) {
+                    $srcImg = @imagecreatefromwebp($matched);
+                } else {
+                    return $matched;
+                }
+                if (!$srcImg) return $matched;
+
+                $w = 208;
+                $h = 208;
+                $radius = 16;
+                $origW = imagesx($srcImg);
+                $origH = imagesy($srcImg);
+
+                $resized = imagecreatetruecolor($w, $h);
+                imagealphablending($resized, false);
+                imagesavealpha($resized, true);
+                $transparent = imagecolorallocatealpha($resized, 0, 0, 0, 127);
+                imagefilledrectangle($resized, 0, 0, $w, $h, $transparent);
+                imagecopyresampled($resized, $srcImg, 0, 0, 0, 0, $w, $h, $origW, $origH);
+                imagedestroy($srcImg);
+
+                $mask = imagecreatetruecolor($w, $h);
+                imagealphablending($mask, false);
+                imagesavealpha($mask, true);
+                imagefilledrectangle($mask, 0, 0, $w, $h, $transparent);
+                $opaque = imagecolorallocate($mask, 255, 255, 255);
+                imagefilledrectangle($mask, $radius, 0, $w - $radius, $h, $opaque);
+                imagefilledrectangle($mask, 0, $radius, $w, $h - $radius, $opaque);
+                imagefilledellipse($mask, $radius, $radius, $radius * 2, $radius * 2, $opaque);
+                imagefilledellipse($mask, $w - $radius, $radius, $radius * 2, $radius * 2, $opaque);
+                imagefilledellipse($mask, $radius, $h - $radius, $radius * 2, $radius * 2, $opaque);
+                imagefilledellipse($mask, $w - $radius, $h - $radius, $radius * 2, $radius * 2, $opaque);
+
+                for ($x = 0; $x < $w; $x++) {
+                    for ($y = 0; $y < $h; $y++) {
+                        $alpha = (imagecolorat($mask, $x, $y) >> 24) & 0x7F;
+                        if ($alpha > 0) {
+                            $c = imagecolorat($resized, $x, $y);
+                            $r = ($c >> 16) & 0xFF;
+                            $g = ($c >> 8) & 0xFF;
+                            $b = $c & 0xFF;
+                            $newC = imagecolorallocatealpha($resized, $r, $g, $b, 127);
+                            imagesetpixel($resized, $x, $y, $newC);
+                        }
+                    }
+                }
+                imagedestroy($mask);
+
+                $borderColor = imagecolorallocate($resized, 205, 205, 205);
+                imagesetthickness($resized, 2);
+                imageline($resized, $radius, 1, $w - $radius, 1, $borderColor);
+                imageline($resized, $radius, $h - 2, $w - $radius, $h - 2, $borderColor);
+                imageline($resized, 1, $radius, 1, $h - $radius, $borderColor);
+                imageline($resized, $w - 2, $radius, $w - 2, $h - $radius, $borderColor);
+                imagearc($resized, $radius, $radius, $radius * 2, $radius * 2, 180, 270, $borderColor);
+                imagearc($resized, $w - $radius - 1, $radius, $radius * 2, $radius * 2, 270, 360, $borderColor);
+                imagearc($resized, $w - $radius - 1, $h - $radius - 1, $radius * 2, $radius * 2, 0, 90, $borderColor);
+                imagearc($resized, $radius, $h - $radius - 1, $radius * 2, $radius * 2, 90, 180, $borderColor);
+
+                imagepng($resized, $cacheFile);
+                imagedestroy($resized);
+
+                return $cacheFile;
+            } catch (\Exception $e) {
+                return $matched;
+            }
+        };
+
+        try {
+            $tempDir = storage_path('app/mpdf');
+            if (!is_dir($tempDir)) {
+                @mkdir($tempDir, 0775, true);
+            }
+
+            $defaultConfig = (new \Mpdf\Config\ConfigVariables())->getDefaults();
+            $fontDirs = $defaultConfig['fontDir'];
+            $customFontDirs = array_merge($fontDirs, [
+                resource_path('fonts'),
+                storage_path('app/mpdf'),
+            ]);
+
+            $defaultFontConfig = (new \Mpdf\Config\FontVariables())->getDefaults();
+            $fontData = $defaultFontConfig['fontdata'];
+            $customFontData = $fontData + [
+                'futura' => [
+                    'R' => 'GOTHIC.TTF',
+                    'B' => 'GOTHICB.TTF',
+                    'I' => 'GOTHICI.TTF',
+                    'BI' => 'GOTHICBI.TTF',
+                ],
+                'poppinsmedium' => [
+                    'R' => 'Poppins-Medium.ttf',
+                ],
+                'poppinslight' => [
+                    'R' => 'Poppins-Regular.ttf',
+                ],
+            ];
+
+            $mpdf = new \Mpdf\Mpdf([
+                'mode' => 'utf-8',
+                'format' => 'A4',
+                'margin_top' => 25,
+                'margin_left' => 8,
+                'margin_right' => 8,
+                'margin_bottom' => 25,
+                'margin_header' => 5,
+                'margin_footer' => 8,
+                'tempDir' => $tempDir,
+                'autoScriptToLang' => true,
+                'autoLangToFont' => true,
+                'useFixedNormalLineHeight' => true,
+                'normalLineheight' => 1.4,
+                'fontDir' => $customFontDirs,
+                'fontdata' => $customFontData,
+                'default_font' => 'futura',
+            ]);
+
+            // $html = view('web.checkout.customized_order_summary_pdf', $data)->render();
+            // $mpdf->WriteHTML($html);
+
+            $html = view('web.checkout.customized_order_summary_pdf', $data)->render();
+
+            // Debug payment URL and rendered anchor
+            preg_match(
+                '/<a\b[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)<\/a>/is',
+                $html,
+                $matches
+            );
+
+            Log::info('MPDF PAYMENT LINK DEBUG', [
+                'payment_link_url' => $paymentLinkUrl,
+                'anchor_found' => !empty($matches),
+                'anchor_href' => $matches[1] ?? null,
+                'anchor_text' => strip_tags($matches[2] ?? ''),
+            ]);
+
+            $mpdf->WriteHTML($html);
+
+            $prefix = $isPurchaseOrder ? 'PO' : 'QO';
+            $filename = "{$prefix}-{$order->id}.pdf";
+
+            return response($mpdf->Output($filename, \Mpdf\Output\Destination::STRING_RETURN))
+                ->header('Content-Type', 'application/pdf')
+                ->header('Content-Disposition', 'inline; filename="' . $filename . '"');
+        } catch (\Exception $e) {
+            Log::error('Order Summary PDF Generation Error: ' . $e->getMessage(), [
+                'exception' => $e,
+            ]);
+            return response('Unable to generate PDF at this time. Please try again later.', 500);
+        }
+    }
+
     public function printOrder($id, $page)
     {
         $user = Auth::user();
@@ -3213,6 +3692,25 @@ class CheckoutController extends Controller
     public function sendCustomOrderMail($order, $isSuccess, $paymentLink = null)
     {
         try {
+            
+// Combined regular + customized order payment emails
+// are handled by sendPaymentLinkEmail().
+if (
+    $paymentLink &&
+    $order->order_type === 'custom' &&
+    !empty($order->parent_id)
+) {
+    \Log::info(
+        '[sendCustomOrderMail] Skipping duplicate payment email for child custom order',
+        [
+            'custom_order_id' => $order->id,
+            'parent_order_id' => $order->parent_id
+        ]
+    );
+
+    return true;
+}
+
             $language         = Helper::getLanguage();
             $contactEmail     = Helper::getSettingById(19);
             $admin_mail       = $contactEmail ? $contactEmail->setting_val : "";
@@ -3274,9 +3772,18 @@ class CheckoutController extends Controller
              $customDetails = json_decode($order->custom_order_details, true) ?: [];
              $custName = $customDetails['customer']['name'] ?? ($shipping_address ? $shipping_address->first_name . ' ' . $shipping_address->last_name : 'Customer');
 
-            // If this is a quotation, use the quotation view and prefer the customer email from custom details
+            // If this is a quotation, use the quotation view
             $isQuotation = (isset($order->custom_order_type) && $order->custom_order_type == 'quotation');
-            $mailTo = $customDetails['customer']['email'] ?? $order->email ?? null;
+
+            // Strict email routing for customized order: only send to customized order shipping/customer email
+            $mailTo = null;
+            if (!empty($customDetails['customer']['email'])) {
+                $mailTo = trim($customDetails['customer']['email']);
+            } elseif (!empty($order->email)) {
+                $mailTo = trim($order->email);
+            } elseif ($shipping_address && !empty($shipping_address->email)) {
+                $mailTo = trim($shipping_address->email);
+            }
 
             if ($isQuotation) {
                 $view   = 'web.emails.custom_order_quotation';
@@ -3291,24 +3798,10 @@ class CheckoutController extends Controller
                 }
             }
 
-            // Fallback if still no email: try current user, or parent order's shipping address
             if (empty($mailTo)) {
-                $user = Auth::user();
-                if ($user) {
-                    $mailTo = $user->email ?? null;
-                } else {
-                    $mailTo = $shipping_address->email ?? null;
-                    if (!$mailTo && $order->parent_id) {
-                        $parent = Order::find($order->parent_id);
-                        if ($parent) {
-                            $parentAddr = UserAddress::find($parent->shipping_address_id);
-                            $mailTo = $parentAddr->email ?? null;
-                        }
-                    }
-                }
+                \Log::info("[sendCustomOrderMail] Skipped sending email for custom order {$order->id}: No customized order shipping email provided.");
+                return false; // Cannot send without shipping address email
             }
-
-            if (!$mailTo) return false; // Cannot send without email
 
             $to['email'] = $mailTo;
             $to['name']  = ucfirst($custName);
@@ -3326,8 +3819,10 @@ class CheckoutController extends Controller
                 
                  $message = \View::make($view, [
                     'order'            => $order,
+                    'regularOrder'     => !empty($order->parent_id) ? Order::find($order->parent_id) : ($order->order_type !== 'custom' ? $order : null),
                     'customOrder'      => $order,
                     'paymentLink'      => $paymentLink,
+                    'paymentLinkModel' => $paymentLinkInfo,
                     'customerName'     => $custName,
                     'currency'         => $order->currency_code ?? 'KWD',
                     'appName'          => $app_name,
@@ -3395,7 +3890,8 @@ class CheckoutController extends Controller
             } else {
                 return false;
             }
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
+            \Log::error("[sendPaymentLinkEmail] Error sending email for order {$order->id}: " . $e->getMessage());
             return false;
         }
     }
@@ -3472,6 +3968,7 @@ class CheckoutController extends Controller
 
     public function sendPaymentLinkEmail($order, $paymentLink, $paymentRequestId = null)
     {
+        \Log::warning("[sendPaymentLinkEmail] No email found for order mailTo");
         try {
             $language         = Helper::getLanguage();
             $contactEmail     = Helper::getSettingById(19);
@@ -3490,9 +3987,7 @@ class CheckoutController extends Controller
                 $paymentLinkModel = PaymentLink::where('payment_request_id', $paymentRequestId)->first();
             }
 
-            if ($paymentLinkModel && empty($paymentLinkModel->customer_email)) {
-                return false;
-            }
+            \Log::warning("[sendPaymentLinkEmail] No email found for order mailTo 1", ["paymentLinkModel" => $paymentLinkModel]);
 
             // Determine if we have sub-orders or if this is the only order
             $regularOrder = null;
@@ -3503,52 +3998,114 @@ class CheckoutController extends Controller
             // If parent order (regular/main)
             if ($order->order_type !== 'custom') {
                 $regularOrder = $order;
-                // Check for child custom order
-                $child = Order::where('parent_id', $order->id)->where('order_type', 'custom')->first();
+
+                $child = Order::where('parent_id', $order->id)
+                    ->where('order_type', 'custom')
+                    ->first();
+
                 if ($child) {
                     $customOrder = $child;
                 }
             } else {
-                // It is a custom order (Standalone)
                 $customOrder = $order;
+                if (!empty($order->parent_id)) {
+                    $regularOrder = Order::find($order->parent_id);
+                }
             }
+
+            
+// Fetch separate payment links for both orders
+$regularPaymentLinkModel = null;
+$customPaymentLinkModel = null;
+
+if ($regularOrder) {
+    $regularPaymentLinkModel = PaymentLink::where(
+        'order_id',
+        $regularOrder->id
+    )->latest()->first();
+}
+
+if ($customOrder) {
+    $customPaymentLinkModel = PaymentLink::where(
+        'order_id',
+        $customOrder->id
+    )->latest()->first();
+}
+
+// Generate separate URLs
+$regularPaymentLink = $regularPaymentLinkModel
+    ? url('/payment-review/' . $regularPaymentLinkModel->payment_request_id)
+    : null;
+
+$customPaymentLink = $customPaymentLinkModel
+    ? url('/payment-review/' . $customPaymentLinkModel->payment_request_id)
+    : null;
+
+            \Log::warning("[sendPaymentLinkEmail] No email found for order mailTo 1");
 
             // Determine Recipient Email & Name
-            
-            // 1. Try Custom Order Customer Details
             if ($customOrder) {
+                if ($paymentLinkModel && empty($paymentLinkModel->customer_email)) {
+                    return false;
+                }
+                // For custom order, ONLY send to custom order shipping/customer email
                 $customDetails = json_decode($customOrder->custom_order_details, true);
                 if (isset($customDetails['customer']['email']) && !empty($customDetails['customer']['email'])) {
-                    $mailTo = $customDetails['customer']['email'];
+                    $mailTo = trim($customDetails['customer']['email']);
                     $custName = $customDetails['customer']['name'] ?? $custName;
+                } elseif (!empty($customOrder->email)) {
+                    $mailTo = trim($customOrder->email);
+                }
+            } else {
+                \Log::warning("[sendPaymentLinkEmail] No email found for order mailTo 2");
+                // Regular order logic
+                if (!$mailTo && !empty($order->email)) {
+                    $mailTo = $order->email;
+                }
+
+                if (!$mailTo && !empty($order->shipping_address_id)) {
+                    $address = UserAddress::find($order->shipping_address_id);
+                    if ($address) {
+                        $mailTo = $address->email;
+                        $custName = trim($address->first_name . ' ' . $address->last_name) ?: $custName;
+                    }
+                }
+
+                if (!$mailTo && $regularOrder) {
+                    $address = UserAddress::find($regularOrder->shipping_address_id);
+                    if ($address) {
+                        $mailTo = $address->email;
+                        $custName = trim($address->first_name . ' ' . $address->last_name) ?: $custName;
+                    }
+                }
+                
+                if (!$mailTo && $order->parent_id) {
+                     $parent = Order::find($order->parent_id);
+                     if ($parent) {
+                          $address = UserAddress::find($parent->shipping_address_id);
+                          if ($address) {
+                              $mailTo = $address->email;
+                              $custName = trim($address->first_name . ' ' . $address->last_name) ?: $custName;
+                          }
+                     }
+                }
+
+                if (!$mailTo && $paymentLinkModel && !empty($paymentLinkModel->customer_email)) {
+                    $mailTo = $paymentLinkModel->customer_email;
+                }
+
+                if (!$mailTo) {
+                     $user = Auth::user();
+                     if ($user) $mailTo = $user->email ?? null;
                 }
             }
 
-            // 2. Try Regular Order Shipping Address
-            if (!$mailTo && $regularOrder) {
-                $address = UserAddress::find($regularOrder->shipping_address_id);
-                if ($address) {
-                    $mailTo = $address->email;
-                    $custName = $address->first_name . ' ' . $address->last_name;
-                }
-            }
-            
-            // 3. Try User Account (only if payment link email is not tracked)
-            if (!$mailTo && !$paymentLinkModel) {
-                 $user = Auth::user();
-                 if ($user) $mailTo = $user->email ?? null;
-            }
+            \Log::warning("[sendPaymentLinkEmail] No email found for order mailTo :{$mailTo}");
 
-            // 4. Try Parent Order Shipping (if pure custom sub-order passed, though unlikely in this flow)
-            if (!$mailTo && $order->parent_id) {
-                 $parent = Order::find($order->parent_id);
-                 if ($parent) {
-                      $address = UserAddress::find($parent->shipping_address_id);
-                      if ($address) $mailTo = $address->email;
-                 }
+            if (!$mailTo) {
+                \Log::warning("[sendPaymentLinkEmail] No email found for order {$order->id}");
+                return false;
             }
-
-            if (!$mailTo) return false;
 
             $to['email'] = $mailTo;
             // $to['email'] = "bhoomiqf@gmail.com";
@@ -3559,16 +4116,27 @@ class CheckoutController extends Controller
             
             $view = 'web.emails.payment_due_link';
 
-            $message = \View::make($view, [
-                'order'            => $order, 
-                'regularOrder'     => $regularOrder,
-                'customOrder'      => $customOrder,
-                'paymentLink'      => $paymentLink,
-                'customerName'     => $custName,
-                'currency'         => $order->currency_code ?? 'KWD',
-                'appName'          => $app_name,
-                'customerCareEmail'=> $customerCareEmail,
-            ])->render();
+            
+$message = \View::make($view, [
+    'order'                     => $order,
+    'regularOrder'              => $regularOrder,
+    'customOrder'               => $customOrder,
+
+    'regularPaymentLink'        => $regularPaymentLink,
+    'regularPaymentLinkModel'   => $regularPaymentLinkModel,
+
+    'customPaymentLink'         => $customPaymentLink,
+    'customPaymentLinkModel'    => $customPaymentLinkModel,
+
+    'paymentLink'               => $paymentLink,
+    'paymentLinkModel'          => $paymentLinkModel,
+
+    'customerName'              => $custName,
+    'currency'                  => $order->currency_code ?? 'KWD',
+    'appName'                   => $app_name,
+    'customerCareEmail'         => $customerCareEmail,
+])->render();
+
 
             $phpMail      = new \App\Mail\CommonMailSender();
             $mailResponse = $phpMail->sendMail($from, $to, $subject, $message, false, $cc);
@@ -3594,7 +4162,8 @@ class CheckoutController extends Controller
 
             return $sent;
 
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
+            \Log::error("[sendPaymentLinkEmail] Error sending email for order {$order->id}: " . $e->getMessage());
             return false;
         }
     }
@@ -3605,6 +4174,8 @@ class CheckoutController extends Controller
             $language         = Helper::getLanguage();
             $contactEmail     = Helper::getSettingById(19);
             $admin_mail       = $contactEmail ? $contactEmail->setting_val : "";
+            $reciveEmail      = Helper::getSettingById(18);
+            $reciveAdminEmail = "";
             
             $customerCareEmail = Helper::getCustomerCareEmail();
             $app_name          = Helper::getAppName();
@@ -3612,33 +4183,70 @@ class CheckoutController extends Controller
             $from['email'] = $admin_mail;
             $from['name']  = $app_name;
 
+            $cc['email'] = $reciveAdminEmail;
+
+            $paymentLinkInfo = PaymentLink::where(function ($query) use ($order) {
+                $query->where('order_id', $order->id);
+
+                if (!empty($order->parent_id)) {
+                    $query->orWhere('order_id', $order->parent_id);
+                }
+            })
+            ->latest()->first();
+
             // Recipients
             $to = [];
             
-            // 1. Generated Link User (Staff/Admin who created the link)
-            if ($paymentLink && $paymentLink->generated_by) {
-                $generatedByUser = \App\User::find($paymentLink->generated_by);
-                if ($generatedByUser && $generatedByUser->email) {
-                    $to[] = ['email' => $generatedByUser->email, 'name' => $generatedByUser->name];
+            // Determine if we have regular order, customized order, or both
+            $regularOrder = null;
+            $customOrder  = null;
+            $mailTo       = null;
+            $custName     = 'Customer';
+
+            if ($order->order_type !== 'custom') {
+                $regularOrder = $order;
+                $child = Order::where('parent_id', $order->id)->where('order_type', 'custom')->first();
+                if ($child) {
+                    $customOrder = $child;
+                }
+            } else {
+                $customOrder = $order;
+                if ($order->parent_id) {
+                    $parent = Order::find($order->parent_id);
+                    if ($parent && $parent->order_type !== 'custom') {
+                        $regularOrder = $parent;
+                    }
                 }
             }
-            
-            // 2. Info Email
-            // $to[] = ['email' => 'info@reehana.com', 'name' => 'Reehana Info'];
-            // $to[] = ['email' => 'bhoomiqf@gmail.com', 'name' => 'Bhoomi'];
 
+            // Check if paymentLink contains split payment details
+            if ($paymentLink) {
+                $splitPayment = is_array($paymentLink->gateway_response)
+                    ? ($paymentLink->gateway_response['split_payment'] ?? null)
+                    : null;
+                if (is_array($splitPayment) && !empty($splitPayment['custom_order_id'])) {
+                    $splitCustom = Order::find((int) $splitPayment['custom_order_id']);
+                    if ($splitCustom) {
+                        $customOrder = $splitCustom;
+                    }
+                }
+            }
+
+            // Shipping address & Customer details
             $shipping_address = null;
-            // Prepare Data
-            if($order->order_type == 'custom') {
-                $customDetails = json_decode($order->custom_order_details, true);
+            if ($customOrder) {
+                $customDetails = json_decode($customOrder->custom_order_details, true);
                 $customerInfo = isset($customDetails['customer']) ? $customDetails['customer'] : null;
-                if($customerInfo) {
+                $countryName = '';
+                if ($customerInfo) {
                     $cust = $customerInfo;
-                    // Country name lookup
-                    $countryName = '';
                     if (isset($cust['country_id']) && $cust['country_id']) {
                         $cn = \App\AdminModel\AdminCountryDescription::where('country_id', $cust['country_id'])->first();
                         if ($cn) $countryName = $cn->country_name;
+                    }
+                    $custName = $customerInfo['name'] ?? $custName;
+                    if (!empty($customerInfo['email'])) {
+                        $mailTo = trim($customerInfo['email']);
                     }
                 }
 
@@ -3650,35 +4258,60 @@ class CheckoutController extends Controller
                     'block'=> $cust['block'] ?? '',
                     'floor' => $cust['floor'] ?? '',
                     'house_number' => $cust['house_number'] ?? '',
+                    'house' => $cust['house_number'] ?? '',
                     'city' => $cust['city'] ?? '',
                     'country_name' => $countryName,
-                    'address_detail' => $cust['address_detail'] ?? ''
+                    'address_detail' => $cust['address_detail'] ?? '',
+                    'street' => $cust['street'] ?? '',
                 ];
-            } else {
-                $shipping_address = UserAddress::find($order->shipping_address_id);
             }
-            
-            $orderDetail = OrderDetail::where('order_id', $order->id)->get();
+
+            if (!$mailTo && $regularOrder) {
+                if (!empty($regularOrder->shipping_address_id)) {
+                    $regAddress = UserAddress::find($regularOrder->shipping_address_id);
+                    if ($regAddress) {
+                        $mailTo = $regAddress->email;
+                        $custName = trim($regAddress->first_name . ' ' . $regAddress->last_name) ?: $custName;
+                        if (!$shipping_address) {
+                            $shipping_address = $regAddress;
+                        }
+                    }
+                }
+                if (!$mailTo && !empty($regularOrder->email)) {
+                    $mailTo = trim($regularOrder->email);
+                }
+            }
+
+            if (!$mailTo && !empty($order->email)) {
+                $mailTo = trim($order->email);
+            }
+
+            $to['email']   = $mailTo;
+            $to['name']    = $custName;
             
             $subject = "Payment Rejected - Order #" . $order->id;
             
             $view = 'web.emails.payment_reject';
             
-            $message = \View::make($view, compact(
-                'order', 
-                'paymentLink', 
-                'paymentResponse', 
-                'shipping_address', 
-                'orderDetail', 
-                'language', 
-                'customerCareEmail'
-            ))->render();
+            $message = \View::make($view, [
+                'order'            => $order,
+                'regularOrder'     => $regularOrder,
+                'customOrder'      => $customOrder,
+                'paymentLink'      => $paymentLink,
+                'paymentLinkModel' => $paymentLinkInfo,
+                'customerName'     => $custName,
+                'currency'         => $order->currency_code ?? 'KWD',
+                'appName'          => $app_name,
+                'customerCareEmail'=> $customerCareEmail,
+                'language'         => $language,
+                'admin_mail'       => $admin_mail
+            ])->render();
             
             $phpMail = new \App\Mail\CommonMailSender();
              
              // Send to recipients
              if (!empty($to)) {
-                 $phpMail->sendMail($from, $to, $subject, $message, true);
+                 $phpMail->sendMail($from, $to, $subject, $message, true, $cc);
              }
              
              return true;
@@ -3712,10 +4345,19 @@ class CheckoutController extends Controller
         $hasPickupStoreAddressSelected = Helper::getPickupStoreAddress();
         $paymentRequestId = uniqid('pay_', true);
 
-        if ($order && $order->order_type === 'custom') {
+        // If this is a parent order that has a custom sub-order, resolve that custom sub-order
+        $childCustomOrder = null;
+        if ($order && $order->order_type !== 'custom') {
+            $childCustomOrder = Order::where('parent_id', $order->id)->where('order_type', 'custom')->first();
+        }
+
+        // dd("hi",$order->order_type === 'custom', $final_total);
+
+        if ($order && ($order->order_type === 'custom' || $childCustomOrder)) {
+            $effectiveCustomOrder = ($order->order_type === 'custom') ? $order : $childCustomOrder;
             $customOrder = [];
-            if (!empty($order->custom_order_details)) {
-                $customOrder = json_decode($order->custom_order_details, true);
+            if (!empty($effectiveCustomOrder->custom_order_details)) {
+                $customOrder = json_decode($effectiveCustomOrder->custom_order_details, true);
             }
             $customCustomer = $customOrder['customer'] ?? null;
 
@@ -3733,17 +4375,13 @@ class CheckoutController extends Controller
 
             $customerName = is_array($customCustomer) && !empty($customCustomer['name']) ? $customCustomer['name'] : $fallbackName;
 
-            // Customer Email fallback
-            $fallbackEmail = '';
-            if ($address && !empty($address->email)) {
-                $fallbackEmail = $address->email;
-            } elseif ($user && !empty($user->email)) {
-                $fallbackEmail = $user->email;
+            // Strictly use customized customer/shipping email for custom order
+            $customerEmailForLink = '';
+            if (is_array($customCustomer) && !empty($customCustomer['email'])) {
+                $customerEmailForLink = trim($customCustomer['email']);
+            } elseif (!empty($effectiveCustomOrder->email)) {
+                $customerEmailForLink = trim($effectiveCustomOrder->email);
             }
-
-            $customerEmailForLink = is_array($customCustomer) && !empty($customCustomer['email'])
-                ? $customCustomer['email']
-                : $fallbackEmail;
 
             // Customer Mobile fallback
             $customerMobile = is_array($customCustomer) && !empty($customCustomer['phone'])
@@ -3751,16 +4389,19 @@ class CheckoutController extends Controller
                 : ($address->phone ?? ($user->phone ?? ''));
 
             $isAdvanceDone = PaymentCalculationService::isAdvancePaymentDone($order);
-            if (!$isAdvanceDone) {
-                // STAGE 1: Advance payment not completed. Charge amount is strictly the advance amount.
-                $chargeAmount = (float) $customizedAdvance;
-                if ($chargeAmount <= 0 && (float) $final_total > 0) {
-                    $chargeAmount = (float) $final_total;
-                }
-            } else {
+            // if (!$isAdvanceDone) {
+            //     // dd("j");
+            //     // STAGE 1: Advance payment not completed. Charge amount is strictly the advance amount.
+            //     // $chargeAmount = (float) $customizedAdvance;
+            //     // if ($chargeAmount <= 0 && (float) $final_total > 0) {
+            //     //     dd("j");
+            //         $chargeAmount = (float) $final_total;
+            //     // }
+            //     // dd("j", $chargeAmount);
+            // } else {
                 // STAGE 2: Advance completed. Charge amount is the final total (authoritative pending balance).
                 $chargeAmount = (float) $final_total;
-            }
+            // }
 
             if ($chargeAmount <= 0 && (float) $order->order_total > 0 && !$isAdvanceDone) {
                 $chargeAmount = (float) $order->paid_amount > 0 ? (float) $order->paid_amount : (float) $order->order_total;
@@ -3861,61 +4502,34 @@ class CheckoutController extends Controller
 
         \Log::info("[KNET REQUEST] order_id={$orderId} | payment_link_id={$paymentRequestId} | total={$totalFormatted} | total_paid={$totalPaidFormatted} | pending={$pendingFormatted} | payment_type={$paymentTypeLabel} | payment_link_amount={$chargeAmountFormatted} | knet_request_amount={$chargeAmountFormatted}");
 
-        $basURL     = env('PAYMENT_URL', '');
-        $apiKey     = env('PAYMENT_API_KEY', '');
-        $response = false;
-        $httpCode = 0;
-        $curlError = '';
-        $maxAttempts = 3;
+        $apiResult = UPaymentsService::executeRequest('POST', 'charge', $post_data, [
+            'connect_timeout' => 10,
+            'timeout' => 30,
+            'max_attempts' => 3,
+        ]);
 
-        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
-            $curl = curl_init();
-            curl_setopt_array($curl, array(
-                CURLOPT_URL => $basURL . 'charge',
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_ENCODING => '',
-                CURLOPT_MAXREDIRS => 10,
-                CURLOPT_CONNECTTIMEOUT => 10,
-                CURLOPT_TIMEOUT => 30,
-                CURLOPT_FOLLOWLOCATION => true,
-                CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-                CURLOPT_CUSTOMREQUEST => 'POST',
-                CURLOPT_POSTFIELDS => json_encode($post_data),
-                CURLOPT_HTTPHEADER => array(
-                    'Content-Type: application/json',
-                    'Accept: application/json',
-                    'Authorization: Bearer ' . $apiKey
-                ),
-            ));
-
-            $response = curl_exec($curl);
-            $httpCode = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
-            $curlError = curl_error($curl);
-            curl_close($curl);
-
-            $shouldRetry = in_array($httpCode, [502, 503, 504], true) || $httpCode === 0;
-            if (!$shouldRetry || $attempt === $maxAttempts) {
-                break;
-            }
-
-            \Log::warning('UPayments charge transient failure, retrying', [
-                'attempt' => $attempt,
-                'max_attempts' => $maxAttempts,
-                'http_code' => $httpCode,
-                'curl_error' => $curlError,
-            ]);
-
-            usleep($attempt * 500000); // 0.5s, 1.0s
-        }
-
-        $res = json_decode($response);
+        $httpCode = $apiResult['http_code'];
+        $response = $apiResult['response'];
+        $res = $apiResult['decoded'];
+        $curlError = $apiResult['error'];
 
         if ($httpCode >= 400 || $response === false) {
             $fallbackMessage = $curlError ?: 'Payment service is temporarily unavailable. Please try again.';
+            $providerMessage = null;
+
+            if (is_object($res)) {
+                if (isset($res->errors)) {
+                    $providerMessage = Helper::getErrorFromUpayments($res);
+                } elseif (isset($res->error) && is_string($res->error)) {
+                    $providerMessage = $res->error;
+                } elseif (isset($res->message) && is_string($res->message)) {
+                    $providerMessage = $res->message;
+                }
+            }
 
             return [
                 'status' => false,
-                'message' => (is_object($res) && isset($res->errors)) ? (Helper::getErrorFromUpayments($res) ?: $fallbackMessage) : $fallbackMessage,
+                'message' => $providerMessage ?: $fallbackMessage,
             ];
         }
         if ($res && isset($res->status) && $res->status) {
@@ -3929,6 +4543,7 @@ class CheckoutController extends Controller
 
             PaymentLink::create([
                 'order_id'       => $orderId,
+                'linked_order_id'=> $order && ($order->order_type !== 'custom' && $childCustomOrder) ? $childCustomOrder->id : null, 
                 'payment_link'   => $res->data->link,
                 'payment_request_id'=> $paymentRequestId,
                 'amount'         => (float) $chargeAmount,
@@ -4041,11 +4656,6 @@ class CheckoutController extends Controller
     {
         \Log::info('regeneratePaymentLink called for order: ' . $order->id);
         
-        $merchant   = env('PAYMENT_MERCHANT', '');
-        $basURL     = env('PAYMENT_URL', '');
-        $apiKey     = env('PAYMENT_API_KEY', '');
-        $websiteURL = URL::to('/');
-
         $successurl = $this->buildWebUrl(route('web.checkout.payment_success', [], false));
         $failururl  = $this->buildWebUrl(route('web.checkout.payment_error', [], false));
 
@@ -4127,31 +4737,9 @@ class CheckoutController extends Controller
         );
         
         \Log::info('Calling payment gateway with data: ' . json_encode($post_data));
-                
-        $curl = curl_init();
 
-        curl_setopt_array($curl, array(
-            CURLOPT_URL => $basURL . 'charge',
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_ENCODING => '',
-            CURLOPT_MAXREDIRS => 10,
-            CURLOPT_TIMEOUT => 0,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-            CURLOPT_CUSTOMREQUEST => 'POST',
-            CURLOPT_POSTFIELDS => json_encode($post_data),
-            CURLOPT_HTTPHEADER => array(
-                'Content-Type: application/json',
-                'Authorization: Bearer ' . $apiKey
-            ),
-        ));
-
-        $response = curl_exec($curl);
-        curl_close($curl);
-        
-        \Log::info('Payment gateway response: ' . $response);
-
-        $res = json_decode($response);
+        $apiResult = UPaymentsService::executeRequest('POST', 'charge', $post_data);
+        $res = $apiResult['decoded'];
 
         if ($res && isset($res->status) && $res->status) {
             $red_url = $res->data->link;
@@ -4252,14 +4840,63 @@ class CheckoutController extends Controller
         ]);
         
         $order = Order::find($paymentLink->order_id);
-        if($order) {
-            $order->update([
-                'order_status' => config('custom_web.cancel', 5) 
-            ]);
-        }
-
+        $regularOrder = null;
+        $customOrder = null;
 
         if ($order) {
+            if ($order->order_type !== 'custom') {
+                $regularOrder = $order;
+                $child = Order::where('parent_id', $order->id)->where('order_type', 'custom')->first();
+                if ($child) {
+                    $customOrder = $child;
+                }
+            } else {
+                $customOrder = $order;
+                if ($order->parent_id) {
+                    $parent = Order::find($order->parent_id);
+                    if ($parent && $parent->order_type !== 'custom') {
+                        $regularOrder = $parent;
+                    }
+                }
+            }
+
+            // Check if payment link contains split payment details
+            $splitPayment = is_array($paymentLink->gateway_response)
+                ? ($paymentLink->gateway_response['split_payment'] ?? null)
+                : null;
+            if (is_array($splitPayment) && !empty($splitPayment['custom_order_id'])) {
+                $splitCustom = Order::find((int) $splitPayment['custom_order_id']);
+                if ($splitCustom) {
+                    $customOrder = $splitCustom;
+                }
+            }
+
+            // Cancel Regular Order if exists
+            $cancelStatus = config('custom_web.cancel', 5);
+            if ($regularOrder) {
+                $regularOrder->update([
+                    'order_status' => $cancelStatus
+                ]);
+            }
+
+            // Cancel Custom Order if exists
+            if ($customOrder) {
+                $customOrder->update([
+                    'order_status' => $cancelStatus
+                ]);
+                CustomizedOrderSyncService::syncActualOrderToDraft($customOrder);
+
+                // Also reject derived split payment link if it was created
+                $derivedPaymentRequestId = $paymentLink->payment_request_id . '_custom_' . $customOrder->id;
+                PaymentLink::where('payment_request_id', $derivedPaymentRequestId)
+                    ->where('status', 'pending')
+                    ->update([
+                        'status' => 'rejected',
+                        'updated_by' => auth()->check() ? auth()->id() : null
+                    ]);
+            }
+
+            // Send rejection email with both orders
             $this->sendPaymentRejectEmail($order, $paymentLink, null);
         }
 

@@ -170,6 +170,7 @@ class CountryController extends Controller
             $model->shipping_charge = $request->shipping_charge;
             $model->free_shipping_amount = $request->free_shipping_amount;
             $model->country_code    = strtoupper($request->country_code);
+            $model->fedex_account_number = $request->fedex_account_number ? trim($request->fedex_account_number) : null;
             $model->currency_code   = strtoupper($request->currency_code);
             $model->currency_rate   = $request->currency_rate;
             $model->is_default      = 0;
@@ -367,6 +368,7 @@ class CountryController extends Controller
                     $model->shipping_charge = $request->shipping_charge;
                     $model->free_shipping_amount = $request->free_shipping_amount;
                     $model->country_code    = strtoupper($request->country_code);
+                    $model->fedex_account_number = $request->fedex_account_number ? trim($request->fedex_account_number) : null;
                     $model->currency_code   = strtoupper($request->currency_code);
                     $model->currency_rate   = $request->currency_rate;
 

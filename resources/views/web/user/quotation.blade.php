@@ -32,6 +32,43 @@ if ($address) {
 <?php
     $customOrderDetails = json_decode($order->custom_order_details, true);
     $customerInfo = isset($customOrderDetails['customer']) ? $customOrderDetails['customer'] : null;
+
+    // Fallback: build customerInfo from dedicated custom_billing_* columns on the order.
+    // This handles orders created before custom_order_details JSON was persisted.
+    if (!$customerInfo) {
+        $userAddr    = $order->getUserAddress();
+        $fbCity      = $order->custom_billing_city ?: ($userAddr->city ?? null);
+        $fbCountryId = $order->custom_billing_country_id ?: ($userAddr->country_id ?? null);
+        $fbBlock     = $order->custom_billing_block ?: ($userAddr->block ?? null);
+        $fbStreet    = $order->custom_billing_street ?: ($userAddr->street ?? null);
+        $fbHouse     = $order->custom_billing_house_number ?: ($userAddr->house_number ?? null);
+        $fbFloor     = $order->custom_billing_floor ?: ($userAddr->floor ?? null);
+        $fbDetail    = $order->custom_billing_address_detail ?: ($userAddr->address_detail ?? null);
+        $fbUrl       = $order->custom_billing_address_url ?: ($userAddr->address_url ?? null);
+        $fbState     = !empty($userAddr->state_or_province_code) ? $userAddr->state_or_province_code : ($userAddr->state ?? null);
+        $fbPinCode   = $order->pin_code ?: ($userAddr->pin_code ?? null);
+        $fbEmail     = $order->email ?: ($userAddr->email ?? null);
+        $fbPhone     = $order->cphone ?: ($userAddr->phone ?? null);
+        $fbName      = trim(($userAddr->first_name ?? '') . ' ' . ($userAddr->last_name ?? ''));
+        if ($fbCity || $fbCountryId || $fbBlock || $fbStreet || $fbHouse || $fbFloor || $fbDetail || $fbEmail || $fbPhone || $fbState || $fbPinCode) {
+            $customerInfo = [
+                'name'           => $fbName ?: null,
+                'email'          => $fbEmail,
+                'phone'          => $fbPhone,
+                'country_id'     => $fbCountryId,
+                'city'           => $fbCity,
+                'state_or_province_code' => $fbState,
+                'state'          => $fbState,
+                'pin_code'       => $fbPinCode,
+                'block'          => $fbBlock,
+                'street'         => $fbStreet,
+                'house_number'   => $fbHouse,
+                'floor'          => $fbFloor,
+                'address_detail' => $fbDetail,
+                'address_url'    => $fbUrl,
+            ];
+        }
+    }
 ?>
 <section class="breadcrumbs">
     <div class="container">
@@ -100,6 +137,97 @@ if ($address) {
                 <h4>{{ __('web.customized_items') }}</h4>
                 <div class="cart-table-container">
                     <style>
+        .desktop-customized-items {
+            display: table !important;
+            width: 100% !important;
+        }
+        .mobile-customized-items {
+            display: none !important;
+        }
+
+        @media (max-width: 768px) {
+            .desktop-customized-items {
+                display: none !important;
+            }
+            .mobile-customized-items {
+                display: table !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                box-sizing: border-box !important;
+                border-collapse: collapse !important;
+                margin-bottom: 20px !important;
+                border: none !important;
+                background: transparent !important;
+            }
+            .customized-mobile-table tbody {
+                display: block !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+                border: 1px solid #e2e8f0 !important;
+                border-radius: 8px !important;
+                padding: 12px 14px !important;
+                margin-bottom: 16px !important;
+                background: #ffffff !important;
+                box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+            }
+            .customized-mobile-table tbody:last-child {
+                margin-bottom: 0 !important;
+            }
+            .customized-mobile-table tr {
+                display: block !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+                padding: 8px 0 !important;
+                border-bottom: 1px solid #f1f5f9 !important;
+            }
+            .customized-mobile-table tr:last-child {
+                border-bottom: none !important;
+                padding-bottom: 0 !important;
+            }
+            .customized-mobile-table th.mobile-th {
+                display: block !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+                font-size: 11px !important;
+                font-weight: 700 !important;
+                text-transform: uppercase !important;
+                letter-spacing: 0.5px !important;
+                color: #64748b !important;
+                margin-bottom: 4px !important;
+                padding: 0 !important;
+                border: none !important;
+                background: transparent !important;
+                text-align: left !important;
+                line-height: 1.2 !important;
+            }
+            .customized-mobile-table td.mobile-td {
+                display: block !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+                font-size: 14px !important;
+                color: #0f172a !important;
+                line-height: 1.4 !important;
+                min-width: 0 !important;
+                padding: 0 !important;
+                border: none !important;
+                background: transparent !important;
+                text-align: left !important;
+                white-space: normal !important;
+                word-break: normal !important;
+                overflow-wrap: anywhere !important;
+            }
+            .product-mobile-image {
+                width: 60px !important;
+                height: 60px !important;
+                object-fit: cover !important;
+                border: 1px solid #e2e8f0 !important;
+                border-radius: 6px !important;
+                padding: 2px !important;
+                background: #fff !important;
+                display: block !important;
+            }
+        }
+
                         .summary-table-head th {
                             text-transform: uppercase;
                             font-size: 11px;
@@ -161,7 +289,7 @@ if ($address) {
                         return $a['hasData'] <=> $b['hasData'];
                     })->values()->all();
                     ?>
-                    <table class="cart-list-table" style="table-layout:fixed; width:100%;">
+                    <table class="cart-list-table desktop-customized-items" style="table-layout:fixed; width:100%;">
                         <colgroup>
                             <col style="width:{{ $imageColPct }}%;">{{-- Image --}}
                             <col style="width:{{ $itemColPct }}%;">{{-- Item --}}
@@ -253,6 +381,84 @@ if ($address) {
                         </tr>
                         @endforelse
                     </table>
+
+                    <table class="cart-list-table customized-mobile-table mobile-customized-items" style="width:100%;">
+                        @forelse($visibleOrderProductDetail as $row)
+                        <?php
+                        $record = $row['record'];
+                        $recordIndex = $row['recordIndex'];
+                        $customAttributes = [];
+                        if (!empty($record->custom_attributes)) {
+                            $customAttributes = json_decode($record->custom_attributes, true);
+                            if (!is_array($customAttributes)) $customAttributes = [];
+                        }
+                        $productName = Helper::formatCustomizedTitle(
+                            $record->product_name
+                            ?: ($customAttributes['item_code'] ?? null)
+                            ?: ($customAttributes['description'] ?? null)
+                            ?: 'Custom Item'
+                        );
+                        $itemImage = $customAttributes['image'] ?? ($customOrderDetails['items'][$recordIndex]['image'] ?? null);
+                        $itemImage = $itemImage ? preg_replace('/^public\//', '', $itemImage) : null;
+                        $itemImgUrl = $itemImage ? asset(Storage::url($itemImage)) : asset(Storage::url('default.png'));
+                        ?>
+                        <tbody class="mobile-product-tbody">
+                            <tr>
+                                <th class="mobile-th">{{ __('admin.image') }}</th>
+                                <td class="mobile-td">
+                                    <a href="{{ $itemImgUrl }}" target="_blank" style="display:inline-block;">
+                                        <img class="product-mobile-image" src="{{ $itemImgUrl }}" alt="Reference Image" onerror="this.onerror=null;this.src='{{ asset(Storage::url('default.png')) }}'">
+                                    </a>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th class="mobile-th">Item &amp; Description</th>
+                                <td class="mobile-td">
+                                    <div class="prod-name" style="font-weight: 700; color: #111;">{{ $productName }}</div>
+                                    @if(!empty($customAttributes['description']))
+                                        <div class="item-description" style="margin-top: 4px; font-size: 13px; color: #555; text-transform: uppercase;">{{ Helper::formatCustomizedDescription($customAttributes['description']) }}</div>
+                                    @endif
+                                </td>
+                            </tr>
+                            @if($showItemCode && !empty($customAttributes['item_code']))
+                            <tr>
+                                <th class="mobile-th">{{ __('web.item_code') }}</th>
+                                <td class="mobile-td barcode-cell">{{ $customAttributes['item_code'] }}</td>
+                            </tr>
+                            @endif
+                            @if($showColor && !empty($customAttributes['color']))
+                            <tr>
+                                <th class="mobile-th">{{ __('web.color') }}</th>
+                                <td class="mobile-td">{{ $customAttributes['color'] }}</td>
+                            </tr>
+                            @endif
+                            @if($showSize && !empty($customAttributes['size']))
+                            <tr>
+                                <th class="mobile-th">{{ __('web.size') }}</th>
+                                <td class="mobile-td">{{ $customAttributes['size'] }}</td>
+                            </tr>
+                            @endif
+                            <tr>
+                                <th class="mobile-th">{{ __('web.price') }}</th>
+                                <td class="mobile-td">{{ Helper::formatNumber($record->product_price) }} {{ $currency->code }}</td>
+                            </tr>
+                            <tr>
+                                <th class="mobile-th">{{ __('web.qty') }}</th>
+                                <td class="mobile-td qty-cell">{{ $record->quantity }}</td>
+                            </tr>
+                            <tr>
+                                <th class="mobile-th">{{ __('web.total_price') }}</th>
+                                <td class="mobile-td total-price-td" style="font-weight: 700; color: #111;">{{ Helper::formatNumber($record->total_price) }} {{ $currency->code }}</td>
+                            </tr>
+                        </tbody>
+                        @empty
+                        <tbody>
+                            <tr>
+                                <td class="mobile-td text-center" style="padding: 16px; color: #666;">No items found.</td>
+                            </tr>
+                        </tbody>
+                        @endforelse
+                    </table>
                 </div>
             </div>
             <div class="order-details clearfix">
@@ -262,30 +468,35 @@ if ($address) {
                         <div class="address-item selected">
                             <label class="contact">
                                 @if($customerInfo)
+                                @if(!empty($customerInfo['name']))
                                 <div class="contact-name">
-                                    <span>
-                                        {{ isset($customerInfo['name']) ? ucfirst($customerInfo['name']) : '' }}
-                                    </span>
+                                    <span>{{ ucfirst($customerInfo['name']) }}</span>
                                 </div>
+                                @endif
                                 <div class="contact-address">
                                     <address>
                                         <?php
                                             $cust = $customerInfo;
                                             // Country name lookup
                                             $countryName = '';
-                                            if(isset($cust['country_id']) && $cust['country_id']){
+                                            if (!empty($cust['country_id'])) {
                                                 $cn = App\AdminModel\AdminCountryDescription::where('country_id', $cust['country_id'])->first();
-                                                if($cn) $countryName = $cn->country_name;
+                                                if ($cn) $countryName = $cn->country_name;
                                             }
                                         ?>
-                                        @if(isset($cust['block']) && $cust['block'])<div><strong>Appartment :</strong> {{ e($cust['block']) }}</div>@endif
-                                        @if(isset($cust['floor']) && $cust['floor'])<div><strong>Floor :</strong> {{ e($cust['floor']) }}</div>@endif
-                                        @if(isset($cust['house_number']) && $cust['house_number'])<div><strong>House Number :</strong> {{ e($cust['house_number']) }}</div>@endif
-                                        @if(isset($cust['city']) && $cust['city'])<div><strong>City :</strong> {{ e(ucfirst($cust['city'])) }}</div>@endif
+                                        @if(!empty($cust['block']))<div><strong>Appartment :</strong> {{ e($cust['block']) }}</div>@endif
+                                        @if(!empty($cust['street']))<div><strong>Street :</strong> {{ e($cust['street']) }}</div>@endif
+                                        @if(!empty($cust['house_number']))<div><strong>House Number :</strong> {{ e($cust['house_number']) }}</div>@endif
+                                        @if(!empty($cust['floor']))<div><strong>Floor :</strong> {{ e($cust['floor']) }}</div>@endif
+                                        @if(!empty($cust['city']))<div><strong>City :</strong> {{ e(ucfirst($cust['city'])) }}</div>@endif
+                                        @if(!empty($cust['state']) || !empty($cust['state_or_province_code']))
+                                            <div><strong>State :</strong> {{ e(!empty($cust['state']) ? $cust['state'] : $cust['state_or_province_code']) }}</div>
+                                        @endif
+                                        @if(!empty($cust['pin_code']))<div><strong>{{__('web.pin_code')}} :</strong> {{ e($cust['pin_code']) }}</div>@endif
                                         @if($countryName)<div><strong>Country :</strong> {{ e($countryName) }}</div>@endif
-                                        @if(isset($cust['address_detail']) && $cust['address_detail'])<div><strong>Address Detail :</strong> {{ e($cust['address_detail']) }}</div>@endif
-                                        <strong>{{__('admin.email')}} : </strong>{{ $customerInfo['email'] ?? '' }}<br>
-                                        <strong>{{__('admin.phone')}} : </strong>{{ $customerInfo['phone'] ?? '' }}<br>
+                                        @if(!empty($cust['address_detail']))<div><strong>Address Detail :</strong> {{ e($cust['address_detail']) }}</div>@endif
+                                        @if(!empty(trim((string)($customerInfo['email'] ?? ''))))<div><strong>{{__('admin.email')}} :</strong> {{ e($customerInfo['email']) }}</div>@endif
+                                        @if(!empty(trim((string)($customerInfo['phone'] ?? ''))))<div><strong>{{__('admin.phone')}} :</strong> {{ e($customerInfo['phone']) }}</div>@endif
                                     </address>
                                 </div>
                                 @elseif($address && $address->is_billing_address == 0)

@@ -224,8 +224,15 @@
   gtag('config', '{{$setting[10]->setting_val}}');
 </script>
 </head>
-<?php $monogramPrice = \App\Helpers\Helper::getMonogramPrice();
- ?>
+<?php 
+$monogramPrice = \App\Helpers\Helper::getMonogramPrice();
+$headCurrency = \App\Helpers\Helper::getDefaultCurrency();
+$headCurrencyRate = (float)($headCurrency->value ?? 1);
+if ($headCurrencyRate <= 0) {
+    $headCurrencyRate = 1.0;
+}
+$convertedMonogramPrice = $monogramPrice * $headCurrencyRate;
+?>
 <input type="hidden" name="murl" id="murl" value="{{route('web.product.get-monogram')}}">
 <input type="hidden" name="base_url" id="base_url" value="{{asset('storage/')}}">
 <input type="hidden" name="initials" id="initials_url" value="{{route('web.product.get_initials')}}">
@@ -233,5 +240,5 @@
 <input type="hidden" name="initials" id="update_monogram_url" value="{{route('web.product.update-monogram')}}">
 <input type="hidden"  id="placement_url" value="{{route('web.product.get-placement')}}">
 <input type="hidden"  id="apply_same_url" value="{{route('web.product.apply_same')}}">
-<input type="hidden"  id="monoPriceData" value="{{Helper::formatNumber($monogramPrice)}}">
+<input type="hidden"  id="monoPriceData" value="{{Helper::formatNumber($convertedMonogramPrice)}}">
 <input type="hidden" name="token" id="token" value="{{ csrf_token()}}">

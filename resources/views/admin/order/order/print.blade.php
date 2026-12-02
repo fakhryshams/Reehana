@@ -52,7 +52,7 @@
                 $conversationRate = 1;
                 if ($currency && $orderDetail->currency_code) {
                     $currency->code = $orderDetail->currency_code;
-                    $conversationRate = $orderDetail->currency_rate;
+                    // $conversationRate = $orderDetail->currency_rate;
                 } else {
                     $orderDetail->currency_code = config('custom.currency_convert_default_country');
                     $currency->code = config('custom.currency_convert_default_country');
@@ -61,15 +61,15 @@
                 $userAddress = $orderDetail->getUserAddress();
                 //$shippingAddress = $orderDetail->getShippingAddress();
                 $billingAddress = $orderDetail->getBillingAddress();
-                $billingCity = $billingAddress->billing_city;
-                if ($billingAddress->billing_city_id) {
-                    $billingCity = $billingAddress->getUserBillingCity(1) ? $billingAddress->getUserBillingCity(1)->city_name : '';
+                $billingCity = $billingAddress ? ($billingAddress->billing_city ?? '') : '';
+                if ($billingAddress && $billingAddress->billing_city_id) {
+                    $billingCity = $billingAddress->getUserBillingCity(1) ? $billingAddress->getUserBillingCity(1)->city_name : $billingCity;
                 }
                 $userAddressCountry = $userAddress ? $userAddress->getUserCountry() : '';
                 $shippingAddressCountry = $shippingAddress ? $shippingAddress->getUserCountry() : '';
-                $shippingCity = $shippingAddress->city;
-                if ($shippingAddress->city_id) {
-                    $shippingCity = $shippingAddress->getUserCity(1) ? $shippingAddress->getUserCity(1)->city_name : '';
+                $shippingCity = $shippingAddress ? ($shippingAddress->city ?? '') : '';
+                if ($shippingAddress && $shippingAddress->city_id) {
+                    $shippingCity = $shippingAddress->getUserCity(1) ? $shippingAddress->getUserCity(1)->city_name : $shippingCity;
                 }
                 $billingAddressCountry = $billingAddress ? $billingAddress->getUserBillingCountry(1) : '';
                 $orderStatus = $orderDetail->getOrderStatus();
@@ -285,13 +285,17 @@
 
                                         @foreach($monogramVal as $key => $monogramVal)
                                         <?php
+                                        $effectiveMonogramPrice = $monogramVal['monogram_price'];
+                                        if ($orderDetail->currency_rate) {
+                                            $effectiveMonogramPrice = $effectiveMonogramPrice * $orderDetail->currency_rate;
+                                        }
                                         if ($record->is_same == 0) {
-                                            $monogram_price = $monogram_price + $monogramVal['monogram_price'];
+                                            $monogram_price = $monogram_price + $effectiveMonogramPrice;
                                         }
                                         ?>
                                         <br>
                                         <br>
-                                        <span class="text-sm custom-font-monogram-title"><b>{{__('admin.selected_monogram')}}</b></span> <small>(+{{Helper::formatNumber(Helper::getMonogramPrice()*$conversationRate)}} {{$currency?$currency->code:config('custom.currency')}})</small><br>
+                                        <span class="text-sm custom-font-monogram-title"><b>{{__('admin.selected_monogram')}}</b></span> <small>(+{{Helper::formatNumber($effectiveMonogramPrice)}} {{$currency?$currency->code:config('custom.currency')}})</small><br>
                                         <div class="btn-group btn-group-toggle" data-toggle="buttons">
                                             <label class="btn btn-default text-center">
                                                 <input type="radio" name="color_option" id="color_option_b1" autocomplete="off">
@@ -364,7 +368,7 @@
                                 if ($record->is_active) {
 
                                     if ($record->is_same == 1) {
-                                        $monogram_price = $monogramVal['monogram_price'] * $record->quantity;
+                                        $monogram_price = $effectiveMonogramPrice * $record->quantity;
                                     }
 
 
@@ -568,12 +572,6 @@
                                         <th>{{__('admin.total')}}</th>
                                         <td>{{Helper::formatNumber($total*$conversationRate)}}<small> {{$currency?$currency->code:config('custom.currency')}}</small></td>
                                     </tr>
-                                    @if($currency && $currency->code!=config('custom.currency_convert_default_country'))
-                                    <tr>
-                                        <th>{{__('admin.total')}} in {{config('custom.currency_convert_default_country')}}</th>
-                                        <td>{{Helper::formatNumber($total)}}<small> {{config('custom.currency_convert_default_country')}}</small></td>
-                                    </tr>
-                                    @endif
                                 </tbody>
                             </table>
                         </div>

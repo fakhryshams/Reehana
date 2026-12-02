@@ -252,22 +252,15 @@
                 $placement = [];
 
 
-                if (count($cartproduct) > 0) {
-                    if ($user) {
-                        if ($cartproduct['is_monogram'] == 1) {
-                            $cartproduct['monogram'] = $cartproduct;
-                        } else {
-                            $cartproduct['monogram'] = [];
-                        }
-                    }
-                    if ($cartproduct['is_monogram'] == 1) {
-
-                        foreach ($cartproduct['monogram'] as  $value) {
-
-                            $font = \App\Helpers\Helper::getMonogramStyle($value['font']);
-                            $initials = \App\Helpers\Helper::getInitials($value['initials_count'], $value['left_text'], $value['center_text'], $value['right_text'], $value['text4']);
-                            $colors = \App\Helpers\Helper::getMonogramColor($value['monogram_color_id']);
-                            $placement = \App\Helpers\Helper::getPlacement($value['placement']);
+                if (!empty($cartproduct) && is_array($cartproduct)) {
+                    if (!empty($cartproduct['is_monogram']) && !empty($cartproduct['monogram']) && is_array($cartproduct['monogram'])) {
+                        foreach ($cartproduct['monogram'] as $value) {
+                            if (is_array($value)) {
+                                $font = !empty($value['font']) ? \App\Helpers\Helper::getMonogramStyle($value['font']) : [];
+                                $initials = \App\Helpers\Helper::getInitials($value['initials_count'] ?? '', $value['left_text'] ?? '', $value['center_text'] ?? '', $value['right_text'] ?? '', $value['text4'] ?? '');
+                                $colors = !empty($value['monogram_color_id']) ? \App\Helpers\Helper::getMonogramColor($value['monogram_color_id']) : [];
+                                $placement = !empty($value['placement']) ? \App\Helpers\Helper::getPlacement($value['placement']) : [];
+                            }
                         }
                     }
                 }

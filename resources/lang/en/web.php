@@ -256,6 +256,7 @@ return [
     'order_no' => 'Order No',
     'payment_mode' => 'Payment Mode',
     'status' => 'Status',
+    'updated' => 'Updated',
     'tracking_id' => 'Track ID',
     'change_password' => 'Change Password',
     /*
@@ -681,5 +682,6 @@ return [
     'error_generate_pending_payment_link_required' => 'Please check Generate Pending Amount Payment Link before saving.',
     'edit_po_order' => "Edit PO Order",
     'edit_qo_order' => "Edit QO Order",
-    "back_to_top" => "Back To Top"
+    "back_to_top" => "Back To Top",
+    'shipping_unavailable' => 'Shipping unavailable — please refresh',
 ];
