@@ -40,8 +40,8 @@ class CommonMailSender
 			$mail->isSMTP();
 			$mail->Host       = 'smtp.gmail.com';
 			$mail->SMTPAuth   = true;
-			$mail->Username   = 'bindiya.qf@gmail.com';
-			$mail->Password   = 'jpnfsukyeapkzjmw';
+			$mail->Username   = '';
+			$mail->Password   = '';
 			$mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
 			$mail->Port       = 587;
 
