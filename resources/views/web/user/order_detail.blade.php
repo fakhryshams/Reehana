@@ -45,7 +45,7 @@ if ($country)
             <p class="line1">{{__('web.thank_you_order_message')}}</p>
             <p class="line2">{{__('web.order_has_succ_placed')}}.</p>
             <?php $address = $order->getUserAddress(); ?>
-            <p class="line3">{{__('web.copy_of_order_mail')}} {{$address->email}}. {{__('web.if_not_get_mail')}}.</p>
+            <p class="line3">@if($address && trim((string)($address->email ?? '')) !== ''){{__('web.copy_of_order_mail')}} {{$address->email}}. {{__('web.if_not_get_mail')}}.@endif</p>
         </div>
         <div class="container">
             <div class="payment-info">
@@ -59,7 +59,7 @@ if ($country)
                     {
                         $paymentResponse = json_decode($paymentResponse);
 
-                        $paymentId = isset($paymentResponse->PaymentID) ? $paymentResponse->PaymentID : '';
+                        $paymentId = isset($paymentResponse->PaymentID) ? $paymentResponse->PaymentID : (isset($paymentResponse->payment_id) ? $paymentResponse->payment_id : '');
                     }
                     ?>
                     <div class="row">
@@ -79,7 +79,7 @@ if ($country)
                         </div>
                         @endif
                         <div class="col-md-3">
-                            <span>{{__('web.transaction_date_time')}}</span>
+                            <span>{{__('web.date_time')}}</span>
                             <label>{{date("d M Y h:i A", strtotime($order->created_at))}}</label>
                         </div>
                     </div>
@@ -98,9 +98,9 @@ if ($country)
                         <tr>
                             @foreach ($orderDetail as $record)
                             <?php
-                            $product = $record->getProductDetail();
-                            $productDetail = $product->getProductDescription($language->id);
-                            $productDefaultImage = $product->getDefaultImage();
+                            $product = $record->product_id ? $record->getProductDetail() : null;
+                            $productDetail = $product ? $product->getProductDescription($language->id) : null;
+                            $productDefaultImage = $product ? $product->getDefaultImage() : null;
                             $sizeId = $record['size_id'];
                             $color_id = $record['color_id'];
                             //   dd($color_id);
@@ -108,11 +108,12 @@ if ($country)
                             $Product_color = Helper::getColorName($color_id, $language->id);
 
                             $style = '';
-                            $attributePrice = $product->getProductAttributeProductPage($product->id, $sizeId, $color_id);
-
-                            if ($attributePrice)
-                            {
-                                $style = $attributePrice->style;
+                            if($product) {
+                                $attributePrice = $product->getProductAttributeProductPage($product->id, $sizeId, $color_id);
+                                if ($attributePrice)
+                                {
+                                    $style = $attributePrice->style;
+                                }
                             }
 
                             if ($order->currency_rate)
@@ -121,7 +122,6 @@ if ($country)
                                 $record->total_price = $record->total_price * $order->currency_rate;
                                 $record->monogram_price = $record->monogram_price * $order->currency_rate;
                                 $order->gift_wrap = $order->gift_wrap * $order->currency_rate;
-                                $order->gift_box = $order->gift_box * $order->currency_rate;
                             }
                             ?>
                             <td>
@@ -129,13 +129,28 @@ if ($country)
                                     <tr>
                                         <td><div class="prod-img">
                                                 <?php
-                                            $productImage2 = $product->getVariantThumbnailUrl($record['color_id'], $record['size_id']);
-                                            ?>
+                                                $productImage2 = $product->getVariantThumbnailUrl($record['color_id'], $record['size_id']);
+                                                ?>
+                                                @if($product)
                                                 <img src="{{asset(Storage::url($productImage2))}}" onerror="this.onerror=null;this.src='{{ asset(Storage::url('default.png')) }}'">
+                                                @else
+                                                <img src="{{asset('front/img/logo.png')}}" style="object-fit: contain;"> 
+                                                @endif
 
                                             </div></td>
                                         <td>
-                                            <div class="prod-name">{{$productDetail->products_name}}  {{ $style ? '('.$style.')': ''}}</div>
+                                            <div class="prod-name">
+                                                {{ $product ? $productDetail->products_name : ($record->product_name ?? 'Custom Item') }}  
+                                                {{ $style ? '('.$style.')': ''}}
+                                            </div>
+                                            
+                                            {{-- Custom Attributes Display --}}
+                                            @if(!$product && !empty($record->custom_attributes))
+                                                <?php $cAttribs = json_decode($record->custom_attributes, true); ?>
+                                                @if(isset($cAttribs['item_code']) && $cAttribs['item_code']) <div class="font-12">Code: {{$cAttribs['item_code']}}</div> @endif
+                                                @if(isset($cAttribs['description']) && $cAttribs['description']) <div class="font-12">{{$cAttribs['description']}}</div> @endif
+                                            @endif
+
                                             <div class="price mont sm-visible">  @if($record->is_active)
                                                 {{Helper::formatNumber($record->total_price)}} {{$currencyCode}} 
                                                 @else
@@ -159,7 +174,7 @@ if ($country)
                                                 </div>
                                                 @endif
                                             </div>
-                                            @if($record->is_monogram)
+                                            @if($record->is_monogram && $product)
                                             <?php
                                             $monogramVal = App\UserModel\OrderMonogramDetail::where('order_detail_id', $record->id)->get()->toArray();
                                             ?>
@@ -252,7 +267,7 @@ if ($country)
                             <td>
                                 <table>
                                     <tr>
-                                        <td><div class="prod-img"><img src="{{ Helper::getGiftImage() }}"></div></td>
+                                        <td><div class="prod-img"><img src="{{asset('front/img/giftwrap.png')}}"></div></td>
                                         <td class="gift-wrap">
                                             <div class="prod-name">{{__('web.gift_wrap')}}</div>
                                             <div class="price mont sm-visible">{{Helper::formatNumber($order->gift_wrap)}} {{$currencyCode}}</div>
@@ -282,16 +297,23 @@ if ($country)
                         </tr>
                         @endif
 
-                        @if($order->is_box == 1)
+                        @if($order->is_gift_box == 1)
+                        <?php
+                        $setting = \App\Helpers\Helper::getSetting();
+                        $giftBoxImageSetting = $setting->firstWhere('setting_key', 'Gift Box Image');
+                        $giftBoxImageUrl = $giftBoxImageSetting && $giftBoxImageSetting->setting_val
+                            ? asset(Storage::url($giftBoxImageSetting->setting_val))
+                            : asset('front/img/giftwrap.png');
+                        ?>
                         <tr>
                             <td>
                                 <table>
                                     <tr>
-                                        <td><div class="prod-img"><img src="{{ Helper::getGiftBoxImage() }}"></div></td>
+                                        <td><div class="prod-img"><img src="{{ $giftBoxImageUrl }}"></div></td>
                                         <td class="gift-wrap">
                                             <div class="prod-name">{{__('web.gift_box')}}</div>
                                             <div class="price mont sm-visible">{{Helper::formatNumber($order->gift_box)}} {{$currencyCode}}</div>
-                                            @if($order->gift_box_message  ||$order->gift_box_title )
+                                            @if($order->gift_box_message || $order->gift_box_title)
                                             <div class="v-flex">
                                                 @if($order->gift_box_title)
                                                 <div class="form-item">
@@ -317,6 +339,7 @@ if ($country)
                         </tr>
                         @endif
 
+
                     </table>
                 </div>
             </div>
@@ -326,6 +349,7 @@ if ($country)
                         <h4>{{__('web.shipping_details')}}</h4>
                         <div class="address-item">
                             <label class="contact">
+                                @if($address)
                                 <div class="contact-name">
                                     <span>{{ucfirst($address->first_name)}} {{ucfirst($address->last_name)}}</span>
                                     <span class="address-title">{{ucfirst($address->address_title)}}</span>
@@ -333,6 +357,11 @@ if ($country)
                                 <div class="contact-address">
                                     {!! Helper::showAddress('my_address',$address) !!}
                                 </div>
+                                @else
+                                <div class="contact-name">
+                                    <span>{{ __('web.not_available') }}</span>
+                                </div>
+                                @endif
                             </label>
                         </div>
                     </div>
@@ -342,7 +371,7 @@ if ($country)
                         <h4>{{__('web.billing_details')}}</h4>
                         <div class="address-item selected">
                             <label class="contact">
-                                @if($address->is_billing_address == 0)
+                                @if($address && $address->is_billing_address == 0)
                                 <div class="contact-name">
                                     <span>
                                         {{ucfirst($address->billing_first_name)}} {{ucfirst($address->billing_last_name)}}
@@ -351,7 +380,7 @@ if ($country)
                                 <div class="contact-address">
                                     {!! Helper::showAddress('my_address',$address,true) !!}
                                 </div>
-                                @else
+                                @elseif($address)
                                 <div class="contact-name">
                                     <span>
                                         {{$address->first_name}} {{$address->last_name}}
@@ -360,11 +389,34 @@ if ($country)
                                 <div class="contact-address">
                                     {!! Helper::showAddress('my_address',$address) !!}
                                 </div>
+                                @else
+                                <div class="contact-name">
+                                    <span>{{ __('web.not_available') }}</span>
+                                </div>
                                 @endif
                             </label>
                         </div>
                     </div>
                 </div>
+                
+                <?php
+                     // Check for Sub-Order (Custom Order Part of a Mixed Order)
+                     $subOrder = \App\UserModel\Order::where('parent_id', $order->id)->where('order_type', 'custom')->first();
+                     
+                     // Helper to get total values including sub-order
+                     $totalPayable = $order->order_total;
+                     $advancePaid = $order->paid_amount;
+                     $pendingAmount = $order->pending_amount;
+
+                     if($subOrder) {
+                         $advancePaid += $subOrder->paid_amount;
+                         $pendingAmount += $subOrder->pending_amount;
+                         // Main order total (Regular) + Sub order Advance (paid) is what was charged? 
+                         // No, usually they are separate or the user wants to see the full picture.
+                         // Let's list them properly.
+                     }
+                ?>
+                
                 <div class="w-33">
                     <h4>{{__('web.order_summary')}} <span>({{count($orderDetail)}}  {{__('web.items')}})</span></h4>
                     <div class="order-summary">
@@ -389,6 +441,8 @@ if ($country)
                                     <div class="item-price">- {{Helper::formatNumber($order->coupon_discount_amount)}} {{$currencyCode}}</div>
                                 </div>
                                 @endif
+                                
+                                {{-- Regular Order Total --}}
                                 <div class="total grandtotal">
                                     <div class="item">{{__('web.total_amount')}}</div>
                                     <div class="item-price">{{Helper::formatNumber($order->order_total)}} {{$currencyCode}}</div>
@@ -398,7 +452,15 @@ if ($country)
                     </div>
                 </div>
             </div>
+
             <div class="page-actions">
+                @if(isset($paymentLinks) && !empty($paymentLinks))
+                <button 
+                    class="btn btn-primary mr-3"
+                    onclick="copyPaymentLink('{{route('web.checkout.payment_review', ['token' => $paymentLinks->payment_request_id])}}')">
+                    Copy Payment Link
+                </button>
+                @endif
                 <button class="btn btn-secondary"> <a  href="{{route('web.user.my_order')}}" style="color: #000000 !important">     {{__('web.go_to_myorders')}}</a></button>
                 <button class="btn btn-primary print_summary" data-href="{{route('web.checkout.print-order',['id'=>$order->id,'page'=>'summary'])}}" id="print">{{__('web.print_summary')}}</button>
 
@@ -408,5 +470,18 @@ if ($country)
     </div>
 </section>
 @endsection
+<script>
+    function copyPaymentLink(link) {
+        navigator.clipboard.writeText(link);
+
+        const btn = event.target;
+        const originalText = btn.innerText;
+
+        btn.innerText = 'Copied!';
+        setTimeout(() => {
+            btn.innerText = originalText;
+        }, 1500);
+    }
+</script>
 @section('page_specific_html')
 @endsection

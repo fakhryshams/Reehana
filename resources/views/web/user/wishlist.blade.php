@@ -41,7 +41,7 @@
                             }
 							$productRedirectUrl = route('web.product.product_detail', ['slug' => $product->products_slug]);
                            
-                            if ($product && !$product->is_active)
+                            if ($product && !Helper::isProductVisibleForCurrentUser($product))
                             {
                                 continue;
                             }
@@ -86,7 +86,7 @@
                                 <div class="product {{$class}}">
                                     <div class="product-image">
                                         <a href="{{route('web.product.product_detail',['slug'=> $product->products_slug])}}">
-                                            <img class="image_{{$product->id}}" src="{{asset(Storage::url($productDefaultImage->image_thumb_url))}}" onerror="this.onerror=null;this.src='{{ asset(Storage::url('default.png')) }}'">
+                                            <img class="image_{{$product->id}}" src="{{asset(Storage::url($productDefaultImage ? $productDefaultImage->image_thumb_url : 'default.png'))}}" onerror="this.onerror=null;this.src='{{ asset(Storage::url('default.png')) }}'">
                                         </a>
                                         <input type="hidden" name="quantity_{{$product->id}}" value="1">
                                     </div>

@@ -28,10 +28,10 @@ class LoginController extends Controller
 
     public function __construct()
     {
-//        if (Auth::viaRemember())
-//        {
-//            dd(Auth::viaRemember());
-//        }
+        //        if (Auth::viaRemember())
+        //        {
+        //            dd(Auth::viaRemember());
+        //        }
         $this->middleware('guest:web')->except('logout');
     }
 
@@ -42,12 +42,9 @@ class LoginController extends Controller
     {
 
         $isExistRedirectUrl = session()->get('redirect_url');
-        if ($isExistRedirectUrl)
-        {
+        if ($isExistRedirectUrl) {
             $url = $isExistRedirectUrl;
-        }
-        else
-        {
+        } else {
             $url = url()->previous();
         }
 
@@ -60,39 +57,47 @@ class LoginController extends Controller
         $validate = $request->validate([
             'email' => 'required',
             'password' => 'required',
-                ], [
+        ], [
             'email.required' => \Lang::get($this->langFile . '.error-req-email'),
             'password.required' => \Lang::get($this->langFile . '.error-req-password'),
         ]);
         $credentials = $request->only('email', 'password');
         $remember = isset($request->remember) ? true : false; //Remember Me
-        if (Auth::attempt(['email' => $request->email, 'password' => $request->password, 'is_active' => 1], $remember))
-        {
+        if (Auth::attempt(['email' => $request->email, 'password' => $request->password, 'is_active' => 1], $remember)) {
             // Authentication passed...
             $user = Auth::user();
-            if ($user)
-            {
+            if ($user) {
                 $userSelectedLanguage = Helper::getLanguage();
 
-                if ($userSelectedLanguage)
-                {
+                if ($userSelectedLanguage) {
                     $user->locale = $userSelectedLanguage->id;
                 }
                 $user->login_type = 'website';
                 $user->last_login = date("Y-m-d H:i:s");
                 $user->save();
+                $this->syncSessionByDefaultAddress($user);
+                $this->clearCustomizedOrderForNonStoreUser($user);
+
+                if($user->user_type === "physical_store_user") {
+                    Helper::logUserLogin([
+                        'user_id'    => $user->id,
+                        'email'      => $user->email,
+                        'login_type' => $user->login_type,
+                        'physical_store_id' => $user->physical_store_id,
+                        'user_type' => $user->user_type,
+                        'status'     => 1,
+                        'message'    => 'Login successful',
+                    ]);
+                }
 
                 $isCartUpdated = $this->addToCart();
 
                 $appliedCoupon = session('couponCode');
-                if ($appliedCoupon)
-                {
+                if ($appliedCoupon) {
                     $couponStatus = Helper::checkCouponStatus(isset($appliedCoupon['coupon_code']) ? $appliedCoupon['coupon_code'] : false, $user);
-                    if ($couponStatus['status'])
-                    {
+                    if ($couponStatus['status']) {
                         $coupon_data = \App\UserModel\CouponCode::where('id', $couponStatus['data']['id'])->first();
-                        if ($coupon_data)
-                        {
+                        if ($coupon_data) {
                             $coupon_data->user_id = $user->id;
                             $coupon_data->email = $user->email;
                             $coupon_data->save();
@@ -113,25 +118,19 @@ class LoginController extends Controller
                         }
                     }
                 }
-                if (session()->get('previous_url'))
-                {
+                if (session()->get('previous_url')) {
                     $prev_url = session()->get('previous_url');
 
                     return redirect()->to($prev_url);
-                }
-                elseif ($isCartUpdated)
-                {
+                } elseif ($isCartUpdated) {
                     return redirect()->route('web.cart.index');
                 }
             }
-            if (isset($request->url))
-            {
+            if (isset($request->url)) {
                 return redirect()->to($request->url);
             }
             return redirect()->route('web.index');
-        }
-        else
-        {
+        } else {
             return redirect()->route('web.user.login')->with('login_error', \Lang::get($this->langFile . '.invalid-credentials-message'));
         }
     }
@@ -140,6 +139,8 @@ class LoginController extends Controller
     {
         Auth::guard('web')->logout();
         session()->put('couponCode', []);
+        session()->forget('customized_order_details');
+        session()->forget('customized_items');
         return redirect()->route('web.user.login');
     }
 
@@ -149,8 +150,7 @@ class LoginController extends Controller
     public function showRgeisterForm()
     {
         $url = '';
-        if (session()->get('previous_url'))
-        {
+        if (session()->get('previous_url')) {
             $url = session()->get('previous_url');
         }
         // $url = url()->previous();
@@ -161,8 +161,7 @@ class LoginController extends Controller
     {
         $emailValidationRule = "";
         $checkGuestEmail = User::where(['email' => $request->email, 'login_type' => 'guest'])->first();
-        if (!$checkGuestEmail)
-        {
+        if (!$checkGuestEmail) {
             $emailValidationRule = "|unique:users,email,NULL,id,deleted_at,NULL";
         }
 
@@ -173,8 +172,8 @@ class LoginController extends Controller
             'last_name' => 'required',
             'mobile' => 'required',
             't_and_c' => 'required',
-                //     'captcha' => 'required|captcha'
-                ], [
+            //     'captcha' => 'required|captcha'
+        ], [
             'email.required' => Lang::get($this->langFile . '.error-req-email'),
             'email.min' => Lang::get($this->langFile . '.error-req-email-min'),
             'email.unique' => Lang::get($this->langFile . '.error-req-email-unique'),
@@ -190,12 +189,9 @@ class LoginController extends Controller
             'captcha.captcha' => Lang::get($this->langFile . '.error-invalid-captcha'),
         ]);
 
-        if (!$checkGuestEmail)
-        {
+        if (!$checkGuestEmail) {
             $user = new User();
-        }
-        else
-        {
+        } else {
             $user = $checkGuestEmail;
         }
 
@@ -208,18 +204,16 @@ class LoginController extends Controller
         $user->is_active = 1;
         $user->mobile = $request->mobile;
         $userSelectedLanguage = Helper::getLanguage();
-        if ($userSelectedLanguage)
-        {
+        if ($userSelectedLanguage) {
             $user->locale = $userSelectedLanguage->id;
         }
-        if ($user->save())
-        {
-            $user->assignRole('user');
-            Auth::login($user);
-            $user = Auth::user();
-            if ($user)
-            {
-                $isCartUpdated = $this->addToCart();
+            if ($user->save()) {
+                $user->assignRole('user');
+                Auth::login($user);
+                $user = Auth::user();
+                if ($user) {
+                    $this->clearCustomizedOrderForNonStoreUser($user);
+                    $isCartUpdated = $this->addToCart();
 
                 /*
                  * Send Registration mail to User
@@ -241,34 +235,27 @@ class LoginController extends Controller
 
                 $mailResponse = $phpMail->sendMail($from, $to, $subject, $message, false);
 
-                if ($isCartUpdated)
-                {
+                if ($isCartUpdated) {
                     return redirect()->route('web.cart.index');
                 }
             }
 
-            if (isset($request->url))
-            {
+            if (isset($request->url)) {
                 $url = session()->get('previous_url');
                 unset($url);
                 return redirect()->to($request->url);
             }
             return redirect()->route('web.index')->with('success', Lang::get($this->langFile . '.register-message'));
-        }
-        else
-        {
+        } else {
             return redirect()->route('web.index')->with('error', Lang::get($this->langFile . '.error-message'));
         }
     }
 
     public function google_login()
     {
-        if (!Auth::user())
-        {
+        if (!Auth::user()) {
             return Socialite::driver('google')->redirect();
-        }
-        else
-        {
+        } else {
             return redirect()->route('web.index');
         }
     }
@@ -277,32 +264,27 @@ class LoginController extends Controller
     {
         $social_user = Socialite::driver('google')->stateless()->user();
         $user = User::where(['social_id' => $social_user->id, 'login_type' => 'google'])->first();
-        if ($user)
-        {
-            if ($user->is_active == 1)
-            {
+        if ($user) {
+            if ($user->is_active == 1) {
                 Auth::login($user);
                 $user = Auth::user();
-                if ($user)
-                {
+                if ($user) {
                     $userSelectedLanguage = Helper::getLanguage();
-                    if ($userSelectedLanguage)
-                    {
+                    if ($userSelectedLanguage) {
                         $user->locale = $userSelectedLanguage->id;
                     }
                     $user->login_type = 'google';
                     $user->last_login = date("Y-m-d H:i:s");
                     $user->save();
+                    $this->clearCustomizedOrderForNonStoreUser($user);
 
                     $isCartUpdated = $this->addToCart();
 
-                    if ($isCartUpdated)
-                    {
+                    if ($isCartUpdated) {
                         return redirect()->route('web.cart.index');
                     }
 
-                    if (session()->get('previous_url'))
-                    {
+                    if (session()->get('previous_url')) {
                         $prev_url = session()->get('previous_url');
                         $url = session()->get('previous_url');
                         unset($url);
@@ -311,18 +293,13 @@ class LoginController extends Controller
 
                     return redirect()->route('web.index');
                 }
-            }
-            else
-            {
+            } else {
                 return redirect()->route('web.user.login')->with('error', \Lang::get($this->langFile . '.account-disable'));
             }
-        }
-        else
-        {
+        } else {
             $user = User::where('email', $social_user->email)->first();
 
-            if (!$user)
-            {
+            if (!$user) {
                 $user = new User();
                 $user->password = '';
             }
@@ -334,8 +311,7 @@ class LoginController extends Controller
             $user->username = $social_user->email;
             $user->login_type = 'google';
             $userSelectedLanguage = Helper::getLanguage();
-            if ($userSelectedLanguage)
-            {
+            if ($userSelectedLanguage) {
                 $user->locale = $userSelectedLanguage->id;
             }
             $user->last_login = date("Y-m-d H:i:s");
@@ -347,8 +323,7 @@ class LoginController extends Controller
 
             Auth::login($user);
             $user = Auth::user();
-            if ($user)
-            {
+            if ($user) {
                 /*
                  * Send Registration mail to User
                  */
@@ -367,16 +342,15 @@ class LoginController extends Controller
 
                 $phpMail = new \App\Mail\CommonMailSender();
                 $mailResponse = $phpMail->sendMail($from, $to, $subject, $message, false);
+                $this->clearCustomizedOrderForNonStoreUser($user);
 
                 $isCartUpdated = $this->addToCart();
 
-                if ($isCartUpdated)
-                {
+                if ($isCartUpdated) {
                     return redirect()->route('web.cart.index');
                 }
 
-                if (session()->get('previous_url'))
-                {
+                if (session()->get('previous_url')) {
                     $prev_url = session()->get('previous_url');
                     $url = session()->get('previous_url');
                     unset($url);
@@ -389,12 +363,9 @@ class LoginController extends Controller
 
     public function facebook_login()
     {
-        if (!Auth::user())
-        {
+        if (!Auth::user()) {
             return Socialite::driver('facebook')->redirect();
-        }
-        else
-        {
+        } else {
             return redirect()->route('web.user');
         }
     }
@@ -402,41 +373,33 @@ class LoginController extends Controller
     public function facebook_login_callback()
     {
         $social_user = Socialite::driver('facebook')->user();
-        if ($social_user->email)
-        {
+        if ($social_user->email) {
             $user = User::where(['email' => $social_user->email])->first();
-        }
-        else
-        {
+        } else {
             $user = User::where(['social_id' => $social_user->id, 'login_type' => 'facebook'])->first();
         }
-        if ($user)
-        {
+        if ($user) {
             Auth::login($user);
             $user = Auth::user();
-            if ($user->is_active == 1)
-            {
+            if ($user->is_active == 1) {
                 Auth::login($user);
                 $user = Auth::user();
-                if ($user)
-                {
+                if ($user) {
                     $userSelectedLanguage = Helper::getLanguage();
-                    if ($userSelectedLanguage)
-                    {
+                    if ($userSelectedLanguage) {
                         $user->locale = $userSelectedLanguage->id;
                     }
                     $user->login_type = 'facebook';
                     $user->last_login = date("Y-m-d H:i:s");
                     $user->save();
+                    $this->clearCustomizedOrderForNonStoreUser($user);
                     $isCartUpdated = $this->addToCart();
 
-                    if ($isCartUpdated)
-                    {
+                    if ($isCartUpdated) {
                         return redirect()->route('web.cart.index');
                     }
 
-                    if (session()->get('previous_url'))
-                    {
+                    if (session()->get('previous_url')) {
                         $prev_url = session()->get('previous_url');
                         $url = session()->get('previous_url');
                         unset($url);
@@ -444,16 +407,11 @@ class LoginController extends Controller
                     }
                     return redirect()->route('web.index');
                 }
-            }
-            else
-            {
+            } else {
                 return redirect()->route('web.user.login')->with('error', \Lang::get($this->langFile . '.account-disable'));
             }
-        }
-        else
-        {
-            if (!$user)
-            {
+        } else {
+            if (!$user) {
                 $user = new User();
             }
             $user->social_id = $social_user->id;
@@ -465,8 +423,7 @@ class LoginController extends Controller
             $user->username = $social_user->email;
             $user->login_type = 'facebook';
             $userSelectedLanguage = Helper::getLanguage();
-            if ($userSelectedLanguage)
-            {
+            if ($userSelectedLanguage) {
                 $user->locale = $userSelectedLanguage->id;
             }
             $user->last_login = date("Y-m-d H:i:s");
@@ -474,8 +431,7 @@ class LoginController extends Controller
             $user->assignRole('user');
             Auth::login($user);
             $user = Auth::user();
-            if ($user)
-            {
+            if ($user) {
                 /*
                  * Send Registration mail to User
                  */
@@ -494,16 +450,15 @@ class LoginController extends Controller
 
                 $phpMail = new \App\Mail\CommonMailSender();
                 $mailResponse = $phpMail->sendMail($from, $to, $subject, $message, false);
+                $this->clearCustomizedOrderForNonStoreUser($user);
 
                 $isCartUpdated = $this->addToCart();
 
-                if ($isCartUpdated)
-                {
+                if ($isCartUpdated) {
                     return redirect()->route('web.cart.index');
                 }
 
-                if (session()->get('previous_url'))
-                {
+                if (session()->get('previous_url')) {
                     $prev_url = session()->get('previous_url');
                     $url = session()->get('previous_url');
                     unset($url);
@@ -553,29 +508,26 @@ class LoginController extends Controller
         $user = Auth::user();
         $sessioncart = [];
         $sessioncartid = '';
-        if (session()->get('cart'))
-        {
+        if (session()->get('cart')) {
 
             $sessioncartid = session()->get('cart');
         }
 
 
-        if ($sessioncartid)
-        {
+        if ($sessioncartid) {
             $cart = ShoppingCart::where('user_id', $user->id)->delete();
             $cartdetail = ShoppingCartDetail::where('user_id', $user->id)->delete();
             $sessioncart = ShoppingCartDetail::where('shopping_cart_id', $sessioncartid)->get()->toArray();
 
             $Shoppingcart = new ShoppingCart();
             $Shoppingcart->user_id = $user->id;
+            $Shoppingcart->physical_store_id = $user->physical_store_id ?? '';
             $Shoppingcart->save();
 
 
-            foreach ($sessioncart as $key => $value)
-            {
+            foreach ($sessioncart as $key => $value) {
                 $product = AdminProduct::find($value['product_id']);
-                if ($product)
-                {
+                if ($product) {
                     $Shoppingcartdetail = new ShoppingCartDetail();
                     $Shoppingcartdetail->shopping_cart_id = $Shoppingcart->id;
                     $Shoppingcartdetail->user_id = $user->id;
@@ -587,17 +539,14 @@ class LoginController extends Controller
                     $Shoppingcartdetail->is_monogram = 0;
                     $Shoppingcartdetail->is_same = $value['is_same'];
                     $sessioncartmonogram = MonogramShoppingCartDetail::where('shopping_cart_detail_id', $value['id'])->get()->toArray();
-                    if (count($sessioncartmonogram) > 0)
-                    {
+                    if (count($sessioncartmonogram) > 0) {
                         $Shoppingcartdetail->is_monogram = $value['is_monogram'];
                     }
-                    if ($Shoppingcartdetail->save())
-                    {
+                    if ($Shoppingcartdetail->save()) {
 
-                        foreach ($sessioncartmonogram as $record)
-                        {
+                        foreach ($sessioncartmonogram as $record) {
                             $monogrmShoppingcartdetail = new MonogramShoppingCartDetail();
-//                            $monogrmShoppingcartdetail->is_monogram         = $record['is_monogram'];
+                            //                            $monogrmShoppingcartdetail->is_monogram         = $record['is_monogram'];
                             $monogrmShoppingcartdetail->shopping_cart_detail_id = $Shoppingcartdetail->id;
                             $monogrmShoppingcartdetail->font = $record['font'];
                             $monogrmShoppingcartdetail->initials_count = $record['initials_count'];
@@ -627,38 +576,31 @@ class LoginController extends Controller
     {
         $validate = $request->validate([
             'gEmail' => 'required|min:6',
-                ], [
+        ], [
             'gEmail.required' => Lang::get($this->langFile . '.error-req-email'),
             'gEmail.min' => Lang::get($this->langFile . '.error-req-email-min'),
             'gEmail.unique' => Lang::get($this->langFile . '.error-req-email-unique'),
         ]);
         $user = User::Where('email', $request->gEmail)->first();
-        if ($user)
-        {
-        
-             if($user->id == config('config.store_admin_id'))
-             {
-              return redirect()->route('web.user.login')->with('error', 'You cannot login as guest using this email');
-             }
-            if ($user->is_active == 1)
-            {
+        if ($user) {
+
+            if ($user->id == config('config.store_admin_id')) {
+                return redirect()->route('web.user.login')->with('error', 'You cannot login as guest using this email');
+            }
+            if ($user->is_active == 1) {
                 $userSelectedLanguage = Helper::getLanguage();
-                if ($userSelectedLanguage)
-                {
+                if ($userSelectedLanguage) {
                     $user->locale = $userSelectedLanguage->id;
                 }
                 $user->last_login = date("Y-m-d H:i:s");
                 $user->login_type = 'guest';
                 $user->save();
                 Auth::login($user);
-            }
-            else
-            {
+                $this->syncSessionByDefaultAddress($user);
+            } else {
                 return redirect()->route('web.user.login')->with('error', \Lang::get($this->langFile . '.account-disable'));
             }
-        }
-        elseif (!$user)
-        {
+        } elseif (!$user) {
             $user = new User();
             $user->first_name = 'Guest';
             $user->last_name = 'User';
@@ -668,37 +610,70 @@ class LoginController extends Controller
             $user->username = $request->gEmail;
             $user->login_type = 'guest';
             $userSelectedLanguage = Helper::getLanguage();
-            if ($userSelectedLanguage)
-            {
+            if ($userSelectedLanguage) {
                 $user->locale = $userSelectedLanguage->id;
             }
             $user->last_login = date("Y-m-d H:i:s");
             $user->save();
             $user->assignRole('user');
             Auth::login($user);
-        }
-        else
-        {
+            $this->syncSessionByDefaultAddress($user);
+        } else {
             $user = null;
         }
 
 
-        if ($user)
-        {
+        if ($user) {
+            $this->clearCustomizedOrderForNonStoreUser($user);
 
             $this->addToCart();
 
-            if (session()->get('previous_url'))
-            {
+            if (session()->get('previous_url')) {
                 $prev_url = session()->get('previous_url');
 
                 return redirect()->to($prev_url);
             }
             return redirect()->route('web.cart.index');
-        }
-        else
-        {
+        } else {
             return redirect()->route('web.user.login')->with('error', \Lang::get($this->langFile . '.email-exist'));
+        }
+    }
+
+    private function syncSessionByDefaultAddress($user): void
+    {
+        if (!$user) {
+            return;
+        }
+
+        $defaultAddress = UserAddress::where('user_id', $user->id)
+            ->where('is_active', 1)
+            ->where('is_default', 1)
+            ->first();
+
+        if (!$defaultAddress) {
+            return;
+        }
+
+        Session::put('default_address', $defaultAddress->id);
+
+        $country = AdminCountry::find($defaultAddress->country_id);
+        if ($country) {
+            Session::put('currency', $country->id);
+        }
+    }
+
+    private function clearCustomizedOrderForNonStoreUser($user): void
+    {
+        if (!$user) {
+            return;
+        }
+
+        $isStoreUser = ((int) $user->id === (int) config('config.store_admin_id'))
+            || (isset($user->user_type) && $user->user_type === 'physical_store_user');
+
+        if (!$isStoreUser) {
+            Session::forget('customized_order_details');
+            Session::forget('customized_items');
         }
     }
 
@@ -706,55 +681,42 @@ class LoginController extends Controller
     {
         $validate = $request->validate([
             'femail' => 'required|min:6',
-                ], [
+        ], [
             'femail.required' => Lang::get($this->langFile . '.error-req-email'),
             'femail.min' => Lang::get($this->langFile . '.error-req-email-min'),
         ]);
         $user = user::where('email', $request->femail)->first();
-       
-        if ($user)
-        {
-            if (false)
-            {
+
+        if ($user) {
+            if (false) {
                 return redirect()->route('web.index')->with('error', Lang::get($this->langFile . '.fp_guest_user'));
-            }
-            else
-            {
+            } else {
                 $rand = rand(10000, 99999);
                 $user->password_reset_token = $rand;
-                if ($user->save())
-                {
+                if ($user->save()) {
                     $this->sendMail($user, $rand);
                     return redirect()->route('web.user.login')->with('email_suceess', Lang::get($this->langFile . '.reset-password-link-message'));
                 }
             }
-        }
-        else
-        {
+        } else {
             return redirect()->route('web.user.login')->with('email_error', Lang::get($this->langFile . '.email_not_exist'));
         }
     }
 
     public function resetPasswordPage(Request $request)
     {
-        if ($request->id && $request->token)
-        {
+        if ($request->id && $request->token) {
             $user_id = $request->id;
 
             $token = $request->token;
             $user = user::where('id', $user_id)->where('password_reset_token', $token)->first();
-            if ($user)
-            {
+            if ($user) {
 
                 return view('web.user.reset_password', compact('user_id', 'token'));
-            }
-            else
-            {
+            } else {
                 return redirect()->route('web.user.login')->with('error', Lang::get($this->langFile . '.token_not_exist'));
             }
-        }
-        else
-        {
+        } else {
             return redirect()->route('web.user.login')->with('error', Lang::get($this->langFile . '.error-message'));
         }
     }
@@ -765,24 +727,20 @@ class LoginController extends Controller
             'password' => 'required|confirmed|min:6',
             'id' => 'required',
             'token' => 'required',
-                ], [
+        ], [
             'password.required' => Lang::get($this->langFile . '.error-req-password'),
             'password.min' => Lang::get($this->langFile . '.error-req-password-min'),
             'password.password' => Lang::get($this->langFile . '.error-req-password-min'),
             'password.confirmed' => Lang::get($this->langFile . '.error-req-confirmed'),
         ]);
         $user = user::where('id', $request->id)->where('password_reset_token', $request->token)->first();
-        if ($user)
-        {
+        if ($user) {
             $user->password_reset_token = '';
             $user->password = bcrypt($request->password);
-            if ($user->save())
-            {
+            if ($user->save()) {
 
                 return redirect()->route('web.user.login')->with('success', Lang::get($this->langFile . '.password-reset-success'));
-            }
-            else
-            {
+            } else {
                 return redirect()->route('web.user.login')->with('error', Lang::get($this->langFile . '.error-message'));
             }
         }
@@ -806,17 +764,13 @@ class LoginController extends Controller
         $message = \View::make('web.emails.reset_password.index', compact('link', 'user'))->render();
         //echo $message;
         //die;
-        
+
         $phpMail = new \App\Mail\CommonMailSender();
         $mailResponse = $phpMail->sendMail($from, $to, $subject, $message, false);
-        if ($mailResponse['status'])
-        {
+        if ($mailResponse['status']) {
             return true;
-        }
-        else
-        {
+        } else {
             return false;
         }
     }
-
 }

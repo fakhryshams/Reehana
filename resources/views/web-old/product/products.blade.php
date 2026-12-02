@@ -72,8 +72,8 @@ if (isset($currency))
     <div class="product {{$class}}">
         <div class="product-image">
             <a href="{{$productRedirectUrl}}">
-                <input type="hidden" class="image_{{$record->id}}" value="{{asset(Storage::url($productDefaultImage->image_thumb_url))}}"> 
-                <img src="{{asset(Storage::url($productDefaultImage->image_thumb_url))}}" onerror="this.onerror=null;this.src='{{ asset(Storage::url('default.png')) }}'">
+                <input type="hidden" class="image_{{$record->id}}" value="{{asset(Storage::url($productDefaultImage ? $productDefaultImage->image_thumb_url : 'default.png'))}}"> 
+                <img src="{{asset(Storage::url($productDefaultImage ? $productDefaultImage->image_thumb_url : 'default.png'))}}" onerror="this.onerror=null;this.src='{{ asset(Storage::url('default.png')) }}'">
                 <img src="{{asset('front/img/prod-transparent.png')}}" class="transparent" onerror="this.onerror=null;this.src='{{ asset(Storage::url('default.png')) }}'">
             </a>
             <span class="icon">

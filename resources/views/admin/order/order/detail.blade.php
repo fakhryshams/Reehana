@@ -10,7 +10,7 @@ $orderActionCount = count($orderProductDetail);
 $conversationRate = 1;
 if ($currency && $orderDetail->currency_code) {
     $currency->code = $orderDetail->currency_code;
-    $conversationRate = $orderDetail->currency_rate;
+    // $conversationRate = $orderDetail->currency_rate;
 } else {
     $orderDetail->currency_code = config('custom.currency_convert_default_country');
     $currency->code = config('custom.currency_convert_default_country');
@@ -53,7 +53,11 @@ if ($currency && $orderDetail->currency_code) {
                                     <small>{{__('admin.order-date')}} : {{\Carbon\Carbon::parse($orderDetail->created_at)->format(config('custom.php_datetime_format'))}}</small>
                                     @if($orderDetail->order_status != config('custom_web.Pending'))
                                     @if($orderDetail->order_status != config('custom_web.cancel'))
+                                    @if($orderDetail->isFedexInTransit())
+                                    <a class="cancel_order_btn hidden" onclick="showSweetAlertCancelInTransit('{{route('admin.order.cancel-order',['id'=>base64_encode($orderDetail->id)])}}')"><button type="button" class="{{config('custom.btn-danger-form','btn btn-danger')}} float-right" title="{{__('admin.cancel_order_title')}}">{{__('admin.cancel_order')}}</button></a>
+                                    @else
                                     <a class="cancel_order_btn hidden" onclick="showSweetAlertCancel('{{route('admin.order.cancel-order',['id'=>base64_encode($orderDetail->id)])}}')"><button type="button" class="{{config('custom.btn-danger-form','btn btn-danger')}} float-right" title="{{__('admin.cancel_order_title')}}">{{__('admin.cancel_order')}}</button></a>
+                                    @endif
                                     @else
                                     <button type="button" class="cancel_order_btn {{config('custom.btn-danger-form','btn btn-danger')}} float-right" title="{{__('admin.cancelled_order')}}">{{__('admin.cancelled_order')}}</button>
                                     @endif
@@ -67,15 +71,15 @@ if ($currency && $orderDetail->currency_code) {
                         $userAddress = $orderDetail->getUserAddress();
                         //$shippingAddress = $orderDetail->getShippingAddress();
                         $billingAddress = $orderDetail->getBillingAddress();
-                        $billingCity = $billingAddress->billing_city;
-                        if ($billingAddress->billing_city_id) {
-                            $billingCity = $billingAddress->getUserBillingCity(1) ? $billingAddress->getUserBillingCity(1)->city_name : '';
+                        $billingCity = $billingAddress ? ($billingAddress->billing_city ?? '') : '';
+                        if ($billingAddress && $billingAddress->billing_city_id) {
+                            $billingCity = $billingAddress->getUserBillingCity(1) ? $billingAddress->getUserBillingCity(1)->city_name : $billingCity;
                         }
                         $userAddressCountry = $userAddress ? $userAddress->getUserCountry() : '';
                         $shippingAddressCountry = $shippingAddress ? $shippingAddress->getUserCountry() : '';
-                        $shippingCity = $shippingAddress->city;
-                        if ($shippingAddress->city_id) {
-                            $shippingCity = $shippingAddress->getUserCity(1) ? $shippingAddress->getUserCity(1)->city_name : '';
+                        $shippingCity = $shippingAddress ? ($shippingAddress->city ?? '') : '';
+                        if ($shippingAddress && $shippingAddress->city_id) {
+                            $shippingCity = $shippingAddress->getUserCity(1) ? $shippingAddress->getUserCity(1)->city_name : $shippingCity;
                         }
                         $billingAddressCountry = $billingAddress ? $billingAddress->getUserBillingCountry(1) : '';
                         ?>
@@ -109,7 +113,7 @@ if ($currency && $orderDetail->currency_code) {
                                     {!! $shippingAddress->street? '<strong>Street :</strong> '.$shippingAddress->street."<br>":'' !!}
                                     {!!$shippingAddress->house_number? '<strong>House Number : </strong> '. $shippingAddress->house_number:''!!}<br>
                                     {!! $shippingCity ? '<strong>City :</strong> '. ucfirst($shippingCity).'<br>' : ''!!}
-                                    {!!$shippingAddressCountry->country_name? '<strong>Country :</strong> '.$shippingAddressCountry->country_name." ":''!!}
+                                    {!!$shippingAddressCountry->country_name? '<strong>Country :</strong> '.$shippingAddressCountry->country_name." ":''!!}<br>
                                     {!!$shippingAddress->pin_code?'<strong> Pin Code :</strong> '. $shippingAddress->pin_code:""!!}<br>
                                     {!!$shippingAddress->address_detail?'<strong>Address Detail : </strong>'.$shippingAddress->address_detail ."<br>":''!!}
                                     <strong>{{__('admin.phone')}} : </strong>{{$shippingAddress->phone}}<br>
@@ -151,7 +155,7 @@ if ($currency && $orderDetail->currency_code) {
                                    
                                    {!!$shippingAddress->house_number? '<strong>House Number : </strong> '. $shippingAddress->house_number:''!!}<br>
                                     {!! $shippingCity ? '<strong>City :</strong> '. ucfirst($shippingCity).'<br>' : ''!!}
-                                    {!!$shippingAddressCountry->country_name? '<strong>Country :</strong> '.$shippingAddressCountry->country_name." ":''!!}
+                                    {!!$shippingAddressCountry->country_name? '<strong>Country :</strong> '.$shippingAddressCountry->country_name." ":''!!}<br>
                                     {!!$shippingAddress->pin_code?'<strong> Pin Code :</strong> '. $shippingAddress->pin_code:""!!}<br>
                                     {!!$shippingAddress->address_detail?'<strong>Address Detail : </strong>'.$shippingAddress->address_detail ."<br>":''!!}
                                     <strong>{{__('admin.phone')}} : </strong>{{$shippingAddress->phone}}<br>
@@ -167,7 +171,7 @@ if ($currency && $orderDetail->currency_code) {
                         </div>
                         
     
-                        <form method="POST" action="{{route('admin.order.update-order')}}" class="form-horizontal">
+                        <form method="POST" action="{{route('admin.order.update-order')}}" class="form-horizontal" id="update_order_status_form">
                             @csrf
                             <div class="row">
                                 <div class="col-xs-12 table-responsive">
@@ -231,6 +235,7 @@ if ($currency && $orderDetail->currency_code) {
                                                 @if($isbarcode > 0)
                                                 <th>Barcode</th>
                                                 @endif
+                                                <th>HS Code</th>
                                                 @if($orderDetail->order_status != config('custom_web.Pending'))
                                                 <th class="text-center">{{__('admin.action')}}
                                                     <div class="icheck-primary float-right custom-icheck hidden">
@@ -314,13 +319,17 @@ if ($currency && $orderDetail->currency_code) {
 
                                                     @foreach($monogramVal as $key => $monogramVal)
                                                     <?php
+                                                    $effectiveMonogramPrice = $monogramVal['monogram_price'];
+                                                    if ($orderDetail->currency_rate) {
+                                                        $effectiveMonogramPrice = $effectiveMonogramPrice * $orderDetail->currency_rate;
+                                                    }
                                                     if ($record->is_same == 0) {
-                                                        $monogram_price = $monogram_price + $monogramVal['monogram_price'];
+                                                        $monogram_price = $monogram_price + $effectiveMonogramPrice;
                                                     }
                                                     ?>
                                                     <br>
                                                     <br>
-                                                    <span class="text-sm custom-font-monogram-title"><b>{{__('admin.selected_monogram')}}</b></span> <small>(+{{Helper::formatNumber(Helper::getMonogramPrice()*$conversationRate)}} {{$currency?$currency->code:config('custom.currency')}})</small><br>
+                                                    <span class="text-sm custom-font-monogram-title"><b>{{__('admin.selected_monogram')}}</b></span> <small>(+{{Helper::formatNumber($effectiveMonogramPrice)}} {{$currency?$currency->code:config('custom.currency')}})</small><br>
                                                     <div class="btn-group btn-group-toggle" data-toggle="buttons">
                                                         <label class="btn btn-default text-center">
                                                             <input type="radio" name="color_option" id="color_option_b1" autocomplete="off">
@@ -395,6 +404,7 @@ if ($currency && $orderDetail->currency_code) {
                                                 @if($isbarcode > 0)
                                                 <td>{{$attributePrice ? $attributePrice->barcode :  $product_main->product_barcode}}</td>
                                                 @endif
+                                                <td>{{ $products->getHsCode($size ? $size->size_id : null, $color ? $color->color_id : null) }}</td>
                                                 @if($orderDetail->order_status != config('custom_web.Pending'))
                                               
                                                 <td class="text-center">
@@ -410,7 +420,7 @@ if ($currency && $orderDetail->currency_code) {
                                                     $orderStatusPastForm = config('order.pastForm');
                                                     $orderStatusText = $orderStatusPastForm[$record->order_status];
                                                     ?>
-                                                    <span class="badge {{$badgeColor[$record->order_status]}}">{{$orderStatusText}}</span>
+                                                    <span class="badge {{ $badgeColor[$record->order_status] ?? 'badge-secondary' }}">{{$orderStatusText}}</span>
                                                     @endif
                                                 </td>
                                                 @endif
@@ -421,7 +431,7 @@ if ($currency && $orderDetail->currency_code) {
                                             if ($record->is_active) {
 
                                                 if ($record->is_same == 1) {
-                                                    $monogram_price = $monogramVal['monogram_price'] * $record->quantity;
+                                                    $monogram_price = $effectiveMonogramPrice * $record->quantity;
                                                 }
 
 
@@ -434,9 +444,16 @@ if ($currency && $orderDetail->currency_code) {
                                             <!--GiftWarp-->
                                             @if($loop->last)
                                             @if($orderDetail->is_gift ==1)
+                                            <?php
+                                            $setting = \App\Helpers\Helper::getSetting();
+                                            $giftWrapImageSetting = $setting->firstWhere('setting_key', 'Gift Wrap Image');
+                                            $giftWrapImageUrl = $giftWrapImageSetting && $giftWrapImageSetting->setting_val
+                                                ? asset(Storage::url($giftWrapImageSetting->setting_val))
+                                                : asset('front/img/giftwrap.png');
+                                            ?>
                                             <tr>
                                                 <td class="text-center">
-                                                    <img class="logo-table" src="{{Helper::getGiftImage()}}" onclick="showDetails(this.src)" />
+                                                    <img class="logo-table" src="{{$giftWrapImageUrl}}" onclick="showDetails(this.src)" />
                                                 </td>
                                                 <td width="30%">
                                                     {{__('admin.gift_wrap')}}
@@ -455,7 +472,9 @@ if ($currency && $orderDetail->currency_code) {
                                                 <td class="text-center"></td>
                                                 <td class="text-center"></td>
                                                 <td class="text-center"></td>
+                                                <td class="text-center"></td>
                                                 @else
+                                                <td class="text-center"></td>
                                                 <td class="text-center"></td>
                                                 <td class="text-center"></td>
                                                 @endif
@@ -466,20 +485,26 @@ if ($currency && $orderDetail->currency_code) {
 
                                             <!--GiftBox-->
                                             @if($loop->last)
-                                            @if($orderDetail->is_box ==1)
+                                            @if($orderDetail->is_gift_box == 1)
+                                            <?php
+                                            $setting = \App\Helpers\Helper::getSetting();
+                                            $giftBoxImageSetting = $setting->firstWhere('setting_key', 'Gift Box Image');
+                                            $giftBoxImageUrl = $giftBoxImageSetting && $giftBoxImageSetting->setting_val
+                                                ? asset(Storage::url($giftBoxImageSetting->setting_val))
+                                                : asset('front/img/giftwrap.png');
+                                            ?>
                                             <tr>
                                                 <td class="text-center">
-                                                    <img class="logo-table" src="{{Helper::getGiftBoxImage()}}" onclick="showDetails(this.src)" />
+                                                    <img class="logo-table" src="{{$giftBoxImageUrl}}" onclick="showDetails(this.src)" />
                                                 </td>
                                                 <td width="30%">
-                                                    {{__('admin.gift_box')}}
+                                                    {{__('web.gift_box')}}
                                                     @if($orderDetail->gift_box_title)
                                                     <br><b>Title</b>: {{$orderDetail->gift_box_title}}
                                                     @endif
                                                     @if($orderDetail->gift_box_message)
                                                     <br><b>Message</b>: {{$orderDetail->gift_box_message}}
                                                     @endif
-
                                                 </td>
                                                 <td>{{Helper::formatNumber($orderDetail->gift_box*$conversationRate)}} <small>{{$currency?$currency->code:config('custom.currency')}}</small></td>
                                                 <td class="text-center">1</td>
@@ -488,7 +513,9 @@ if ($currency && $orderDetail->currency_code) {
                                                 <td class="text-center"></td>
                                                 <td class="text-center"></td>
                                                 <td class="text-center"></td>
+                                                <td class="text-center"></td>
                                                 @else
+                                                <td class="text-center"></td>
                                                 <td class="text-center"></td>
                                                 <td class="text-center"></td>
                                                 @endif
@@ -511,7 +538,7 @@ if ($currency && $orderDetail->currency_code) {
                                             $sumProductPrice += $orderDetail->gift_box;
                                         }
                                         
-                                       
+                                      
                                         $shippingTax = $sumProductPrice * $tax / 100;
                                         $deliveryPrice = $orderDetail->delivery_price;
                                         $discount = $orderDetail->discount;
@@ -606,12 +633,6 @@ if ($currency && $orderDetail->currency_code) {
                                                     <th>{{__('admin.total')}}</th>
                                                     <td>{{Helper::formatNumber($total*$conversationRate)}}<small> {{$currency?$currency->code:config('custom.currency')}}</small></td>
                                                 </tr>
-                                                @if($currency && $currency->code!=config('custom.currency_convert_default_country'))
-                                                <tr>
-                                                    <th>{{__('admin.total')}} in {{config('custom.currency_convert_default_country')}}</th>
-                                                    <td>{{Helper::formatNumber($total)}}<small> {{config('custom.currency_convert_default_country')}}</small></td>
-                                                </tr>
-                                                @endif
                                             </tbody>
                                         </table>
                                     </div>
@@ -682,6 +703,25 @@ if ($currency && $orderDetail->currency_code) {
                             </div>
                         </form>
 
+                        <!-- Tracking Modal -->
+                        <div class="modal fade" id="modal-tracking">
+                            <div class="modal-dialog modal-lg">
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <h4 class="modal-title">Shipment Tracking History</h4>
+                                        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                                            <span aria-hidden="true">&times;</span>
+                                        </button>
+                                    </div>
+                                    <div class="modal-body" id="tracking-content">
+                                        <p>Loading...</p>
+                                    </div>
+                                    <div class="modal-footer justify-content-between">
+                                        <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
 
                         <hr>
                         <form method="POST" action="{{route('admin.order.save-note')}}" class="form-horizontal">
@@ -727,6 +767,8 @@ if ($currency && $orderDetail->currency_code) {
                                             <th>{{__('admin.date')}}</th>
                                             <th>{{__('admin.time')}}</th>
                                             <th>{{__('admin.status')}}</th>
+                                            @if(\App\Helpers\Helper::isFedexEnabled()) <th>{{__('admin.fedex_status')}}</th> @endif
+                                            <th>{{__('admin.update_type')}}</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -743,7 +785,11 @@ if ($currency && $orderDetail->currency_code) {
                                                 {{\Carbon\Carbon::parse($record->created_at)->format(config('custom.php_time_format'))}}
                                             </td>
                                             <td>
-                                                <span class="badge {{$badgeColor[$record->order_status_id]}}">{{$orderStatus}}</span>
+                                                <span class="badge {{ $badgeColor[$record->order_status_id] ?? 'badge-secondary' }}">{{$orderStatus}}</span>
+                                            </td>
+                                            @if(\App\Helpers\Helper::isFedexEnabled()) <td>{{config('custom_web.fedex_status')[$record->fedex_status_code] ?? '-'}}</td> @endif
+                                            <td>
+                                                {{$record->type == 'admin' ? 'Admin' : 'FedEx API'}}
                                             </td>
                                         </tr>
                                         @endforeach
@@ -767,6 +813,103 @@ if ($currency && $orderDetail->currency_code) {
                                 <a href="{{route('admin.order.process-order',['id'=>$orderDetail->id])}}"><button type="button" class="{{config('custom.btn-primary','btn btn-outline-primary btn-sm')}} float-right" title="{{__('admin.process-order')}}"><i class="fas fa-check"></i> {{__('admin.process-order')}}</button></a>
                             </div>
                         </div>
+                        @endif
+                        
+                        @if($orderDetail->canRequestPickup())
+                            <hr>
+                            <div class="row mt-3">
+                                <div class="col-12">
+                                    <a href="{{ route('admin.order.request-pickup', ['id' => $orderDetail->id]) }}" class="btn btn-outline-success btn-sm float-right" title="{{__('admin.request-fedex-pickup')}}">
+                                        <i class="fas fa-truck"></i> {{__('admin.request-fedex-pickup')}}
+                                    </a>
+                                </div>
+                            </div>
+                        @endif
+
+                        @if($orderDetail->canRequestReturnToShipper())
+                            <hr>
+                            <div class="row mt-3">
+                                <div class="col-12">
+                                    <div class="alert alert-warning d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <i class="fas fa-exclamation-triangle mr-2"></i>
+                                            <strong>FedEx Package In Transit:</strong>
+                                            This package was picked up by FedEx. If customer wants to cancel/return, request a return to shipper.
+                                        </div>
+                                        <button type="button" class="btn btn-warning btn-sm" onclick="showSweetAlertReturnToShipper('{{ route('admin.order.return-to-shipper', ['id' => $orderDetail->id]) }}')">
+                                            <i class="fas fa-undo"></i> Request Return to Shipper
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
+
+                        @if($orderDetail->trade_document)
+                        <hr>
+                        <div class="row">
+                            <div class="col-12">
+                                <p class="mb-3">
+                                    <strong>{{ __('admin.trade_document') }}</strong>
+                                </p>
+                                <div class="alert alert-light border d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <i class="fas fa-file-pdf text-danger mr-2 fa-lg"></i>
+                                        <strong>{{ basename($orderDetail->trade_document) }}</strong>
+                                        @if($orderDetail->trade_document_uploaded_at)
+                                            <small class="text-muted ml-2">({{ \Carbon\Carbon::parse($orderDetail->trade_document_uploaded_at)->format('d-M-Y H:i:s') }})</small>
+                                        @endif
+                                        <span class="badge badge-success ml-2">Uploaded to FedEx</span>
+                                    </div>
+                                    <div>
+                                        <a href="{{ asset('storage/' . $orderDetail->trade_document) }}" target="_blank" class="btn btn-sm btn-success">
+                                            <i class="fas fa-external-link-alt"></i> View Document
+                                        </a>
+                                        <a href="{{ asset('storage/' . $orderDetail->trade_document) }}" download class="btn btn-sm btn-dark ml-1">
+                                            <i class="fas fa-download"></i> Download
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        @endif
+
+                        @if($orderDetail->canUploadTradeDocuments())
+                        <hr>
+
+                        <form method="POST"
+                            action="{{ route('admin.order.upload-documents', $orderDetail->id) }}"
+                            enctype="multipart/form-data">
+
+                            @csrf
+
+                            <p class="mb-3">
+                                <strong>{{ $orderDetail->trade_document ? __('admin.reupload_trade_documents') : __('admin.upload_trade_documents') }}</strong>
+                                @if($orderDetail->trade_document)
+                                    <small class="text-muted d-block mt-1"><i class="fas fa-info-circle text-info"></i> Uploading a new PDF will overwrite the previously uploaded invoice on FedEx for customs clearance.</small>
+                                @endif
+                            </p>
+
+                            <input type="hidden" name="order_id" value="{{ $orderDetail->id }}">
+
+                            <div class="form-group">
+                                <label>{{ __('admin.trade_document') }}</label>
+
+                                <input type="file"
+                                    name="trade_document"
+                                    class="form-control @error('trade_document') is-invalid @enderror"
+                                    accept="application/pdf"
+                                    required>
+
+                                @error('trade_document')
+                                    <div class="text-danger mt-1">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <button type="submit"
+                                    class="{{ config('custom.btn-success-form') }} float-right">
+                                {{ $orderDetail->trade_document ? __('admin.reupload') : __('admin.upload') }}
+                            </button>
+                        </form>
                         @endif
                     </div>
                     <!-- /.invoice -->
@@ -820,6 +963,31 @@ if ($currency && $orderDetail->currency_code) {
         $(".cancel_return").change(function() {
             orderStatus();
         });
+
+        // Intercept order status dropdown submit if changing to Cancel or Return when in transit
+        var isFedexInTransit = {{ $orderDetail->isFedexInTransit() ? 'true' : 'false' }};
+        var cancelStatusId   = '{{ config("custom_web.cancel", 5) }}';
+        var returnStatusId   = '{{ config("custom_web.return", 6) }}';
+
+        $('#update_order_status_form').on('submit', function(e) {
+            var selectedStatus = $('select[name=orders_status]').val();
+            if (isFedexInTransit && selectedStatus == cancelStatusId) {
+                e.preventDefault();
+                Swal.fire({
+                    title: 'Package is In Transit!',
+                    html: 'This package has already been picked up by FedEx and is on its way.<br><br><strong>FedEx will NOT cancel in-transit shipments automatically.</strong><br>Do you want to proceed with cancelling the order in the system anyway?<br><small class="text-danger">Note: You should also request a Return to Shipper.</small>',
+                    type: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: 'Yes, Cancel Order',
+                    cancelButtonText: 'No, Keep It',
+                    confirmButtonColor: '#d33'
+                }).then((result) => {
+                    if (result.value) {
+                        $('#update_order_status_form').off('submit').submit();
+                    }
+                });
+            }
+        });
     });
 
     function orderStatus() {
@@ -837,6 +1005,76 @@ if ($currency && $orderDetail->currency_code) {
             //    $(".order-status-div").removeClass("col-md-12");
             //    $(".order-status-div").addClass("col-md-3");
             $("select[name=orders_status]").val(currentOrderStatus);
+        }
+    }
+    function createDHLShipment(orderId) {
+        if(!confirm('Are you sure you want to create a DHL Shipment?')) return;
+        
+        $.ajax({
+            url: '{{ route("admin.order.create-shipment") }}',
+            type: 'POST',
+            data: {
+                _token: '{{ csrf_token() }}',
+                order_id: orderId
+            },
+            beforeSend: function() {
+                 Swal.fire({
+                    title: 'Creating Shipment...',
+                    allowOutsideClick: false,
+                    onBeforeOpen: () => {
+                        Swal.showLoading()
+                    },
+                });
+            },
+            success: function(response) {
+                if(response.status) {
+                    Swal.fire('Success', response.message, 'success').then(() => {
+                        location.reload();
+                    });
+                } else {
+                    Swal.fire('Error', response.message, 'error');
+                }
+            },
+            error: function(xhr) {
+                Swal.fire('Error', 'Something went wrong', 'error');
+            }
+        });
+    }
+
+    function viewTrackingHistory(orderId) {
+        $('#modal-tracking').modal('show');
+        $('#tracking-content').html('<div class="text-center"><i class="fas fa-spinner fa-spin fa-2x"></i><br>Loading tracking info...</div>');
+
+        $.ajax({
+            url: '{{ route("admin.order.get-tracking-history") }}',
+            type: 'POST',
+            data: {
+                _token: '{{ csrf_token() }}',
+                order_id: orderId
+            },
+            success: function(response) {
+                if(response.status) {
+                    $('#tracking-content').html(response.html);
+                } else {
+                    $('#tracking-content').html('<div class="alert alert-warning">' + response.message + '</div>');
+                }
+            },
+            error: function(xhr) {
+                $('#tracking-content').html('<div class="alert alert-danger">Failed to load tracking info.</div>');
+            }
+        });
+    }
+    
+    function readURL(input, imageClass)
+    {
+        if (input.files && input.files[0])
+        {
+            var reader = new FileReader();
+            reader.onload = function (e)
+            {
+                $('.' + imageClass).attr('src', e.target.result);
+            }
+            reader.readAsDataURL(input.files[0]);
         }
     }
 </script>

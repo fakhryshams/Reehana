@@ -9,7 +9,7 @@
         @yield('page_meta')
         <link rel="manifest" href="{{asset('front/css/manifest.json')}}">
 
-        <title>{{Helper::getAppName()?Helper::getAppName()." | ":''}} @yield('page_title')</title>
+        <title>{{Helper::getAppName()?Helper::getAppName()." | ":''}}{{ ($order->order_type ?? '') === 'custom' ? ((($order->custom_order_type ?? 'purchase_order') === 'quotation') ? 'QO-' : 'PO-') : 'INV-' }}{{ $order->id }}</title>
         <link rel="stylesheet" href="{{asset('front/css/bootstrap-reboot.min.css')}}">
         <link rel="stylesheet" href="{{asset('front/css/bootstrap.min.css')}}">
         <link rel="stylesheet" href="{{asset('front/css/fontawesome.css')}}">
@@ -21,45 +21,160 @@
         <link rel="stylesheet" href="{{asset('front/css/media.css')}}">
         <style>
             @media print {
-                html, body {
-                    min-height: 0 !important;
-                    height: auto !important;
+                /* Monogram information section */
+                .monogram-information {
+                    display: block !important;
+                    width: 100% !important;
+                    margin-top: 8px !important;
+                    page-break-inside: avoid !important;
+                    break-inside: avoid !important;
+                }
+
+                .monogram-information > .h-flex {
+                    display: block !important;
+                    width: 100% !important;
+                }
+
+                .monogram-information > .h-flex > .h-flex {
+                    display: flex !important;
+                    flex-direction: column !important;
+                    align-items: flex-start !important;
+                    gap: 3px !important;
+                }
+
+                /* Monogram card - fixed width and equal padding */
+                .monogram-information .border-panel {
+                    display: block !important;
+                    width: 155px !important;
+                    min-width: 155px !important;
+                    max-width: 155px !important;
+                    padding: 10px !important;
+                    margin: 0 !important;
+                    box-sizing: border-box !important;
+                    border: 1px solid #ddd !important;
+                    border-radius: 9px !important;
+                    page-break-inside: avoid !important;
+                    break-inside: avoid !important;
+                }
+
+                /* Two-column layout */
+                .monogram-information .border-panel > .h-flex {
+                    display: grid !important;
+                    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                    grid-template-rows: auto auto !important;
+                    gap: 8px 6px !important;
+                    width: 100% !important;
+                    margin: 0 !important;
+                    align-items: start !important;
+                    justify-items: stretch !important;
+                }
+
+                /* Individual monogram options */
+                .monogram-information .monogram-options {
+                    display: flex !important;
+                    flex-direction: column !important;
+                    align-items: center !important;
+                    justify-content: flex-start !important;
+                    width: 100% !important;
+                    min-width: 0 !important;
+                    margin: 0 !important;
+                    text-align: center !important;
+                    box-sizing: border-box !important;
+                }
+
+                /* All labels remain on a single line */
+                .monogram-information .monogram-options > label {
+                    display: flex !important;
+                    align-items: center !important;
+                    justify-content: center !important;
+                    width: 100% !important;
+                    height: 14px !important;
+                    min-height: 14px !important;
+                    margin: 0 0 4px !important;
+                    padding: 0 !important;
+                    white-space: nowrap !important;
+                    text-align: center !important;
+                    line-height: 14px !important;
+                    box-sizing: border-box !important;
+                }
+
+                /* Information content */
+                .monogram-information .monogram-options .info {
+                    display: flex !important;
+                    align-items: center !important;
+                    justify-content: center !important;
+                    flex-wrap: wrap !important;
+                    width: 100% !important;
+                    min-width: 0 !important;
+                    max-width: 100% !important;
+                    min-height: 24px !important;
                     margin: 0 !important;
                     padding: 0 !important;
-                    background-color: #ffffff !important;
+                    text-align: center !important;
+                    box-sizing: border-box !important;
                 }
-                .confirmation {
-                    margin-bottom: 0 !important;
+
+                /* Color information layout */
+                .monogram-information .monogram-options #colorInfo {
+                    display: flex !important;
+                    flex-direction: row !important;
+                    flex-wrap: wrap !important;
+                    align-items: center !important;
+                    justify-content: center !important;
+                    gap: 3px 4px !important;
+                    width: 100% !important;
+                    min-width: 0 !important;
+                    max-width: 100% !important;
+                    white-space: normal !important;
+                    overflow: visible !important;
+                    text-align: center !important;
                 }
-                .confirmation .container {
-                    margin-bottom: 0 !important;
-                    padding-bottom: 0 !important;
+
+                /* Color swatch */
+                .monogram-information #colorInfo .color-plate {
+                    display: inline-block !important;
+                    flex: 0 0 20px !important;
+                    width: 20px !important;
+                    height: 20px !important;
+                    min-width: 20px !important;
+                    box-sizing: border-box !important;
                 }
-                .page-actions {
-                    display: none !important;
+
+                /* Color name - automatic wrapping */
+                .monogram-information #colorInfo .monogram-color-name {
+                    display: inline-block !important;
+                    flex: 0 1 auto !important;
+                    width: auto !important;
+                    min-width: 0 !important;
+                    max-width: 100% !important;
+                    white-space: normal !important;
+                    overflow-wrap: anywhere !important;
+                    word-break: break-word !important;
+                    text-align: center !important;
+                    line-height: 1.3 !important;
                 }
-                .swal2-container, .modal, .modal-backdrop, #preloader {
-                    display: none !important;
+
+                /* Monogram style image */
+                .monogram-information .monogram-options .info img {
+                    display: block !important;
+                    max-width: 55px !important;
+                    max-height: 25px !important;
+                    object-fit: contain !important;
                 }
-                /* Section and Row Page-Break Settings */
-                .payment-info, 
-                .shipping-summary, 
-                .billing-summary, 
-                .order-summary {
-                    page-break-inside: avoid !important;
-                    break-inside: avoid !important;
+
+                /* Price */
+                .monogram-information .monogram-price {
+                    white-space: nowrap !important;
                 }
-                tr {
-                    page-break-inside: avoid !important;
-                    break-inside: avoid !important;
+
+                /* Preserve colors in print */
+                .monogram-information,
+                .monogram-information .border-panel,
+                .monogram-information .color-plate {
+                    -webkit-print-color-adjust: exact !important;
+                    print-color-adjust: exact !important;
                 }
-                .cart-list-table {
-                    border-collapse: collapse !important;
-                }
-                .cart-list-table > tbody > tr > td {
-                    border-top: none !important;
-                    border-bottom: 1px solid #d7d7d7 !important;
-                }
+
             }
         </style>
     </head>
@@ -76,17 +191,17 @@
     {
         $currencyCode = $order->currency_code;
     }
-    if ($order->currency_rate)
-    {
-        $order->order_price = $order->order_price * $order->currency_rate;
-        $order->coupon_discount_amount = $order->coupon_discount_amount * $order->currency_rate;
-        $order->delivery_price = $order->delivery_price * $order->currency_rate;
-        $order->discount = $order->discount * $order->currency_rate;
-        $order->order_total = $order->order_total * $order->currency_rate;
-    }
+    // if ($order->currency_rate)
+    // {
+    //     $order->order_price = $order->order_price * $order->currency_rate;
+    //     $order->coupon_discount_amount = $order->coupon_discount_amount * $order->currency_rate;
+    //     $order->delivery_price = $order->delivery_price * $order->currency_rate;
+    //     $order->discount = $order->discount * $order->currency_rate;
+    //     $order->order_total = $order->order_total * $order->currency_rate;
+    // }
     $orderDetail = $order->getOrderDetail(true);
     $deliveryTime = config('custom.default_delivery_time');
-    $country = $address->getUserCountry($language->id);
+    $country = $address ? $address->getUserCountry($language->id) : null;
     if ($country)
     {
         $deliveryTime = $country->delivery_time;
@@ -110,7 +225,7 @@
                                 {
                                     $paymentResponse = json_decode($paymentResponse);
 
-                                    $paymentId = isset($paymentResponse->PaymentID) ? $paymentResponse->PaymentID : '';
+                                    $paymentId = isset($paymentResponse->PaymentID) ? $paymentResponse->PaymentID : (isset($paymentResponse->payment_id) ? $paymentResponse->payment_id : '');
                                 }
                                 ?>
                                 <div class="row">
@@ -130,7 +245,7 @@
                                     </div>
                                     @endif
                                     <div class="col-md-3">
-                                        <span>{{__('web.transaction_date_time')}}</span>
+                                        <span>{{__('web.date_time')}}</span>
                                         <label>{{date("d M Y h:i A", strtotime($order->created_at))}}</label>
                                     </div>
                                 </div>
@@ -144,12 +259,13 @@
                                         <th>{{__('web.item')}}</th>
                                         <th class="text-right">{{__('web.barcode')}}</th>
                                         <th class="text-right">{{__('web.sku')}}</th>
+                                        <th class="text-right">HS Code</th>
                                         <th class="text-right">{{__('web.price')}}</th>
                                         <th class="text-center">{{__('web.quantity')}}</th>
                                         <th class="text-right">{{__('web.total')}}</th>
                                     </tr>
+                                    <tr>
                                         @foreach ($orderDetail as $record)
-                                        <tr>
                                         <?php
                                         $product = $record->getProductDetail();
                                         $productDetail = $product->getProductDescription($language->id);
@@ -167,14 +283,13 @@
                                         {
                                             $style = $attributePrice->style;
                                         }
-                                        if ($order->currency_rate)
-                                        {
-                                            $record->product_price = $record->product_price * $order->currency_rate;
-                                            $record->total_price = $record->total_price * $order->currency_rate;
-                                            $record->monogram_price = $record->monogram_price * $order->currency_rate;
-                                            $order->gift_wrap = $order->gift_wrap * $order->currency_rate;
-                                            $order->gift_box = $order->gift_box * $order->currency_rate;
-                                        }
+                                        // if ($order->currency_rate)
+                                        // {
+                                        //     $record->product_price = $record->product_price * $order->currency_rate;
+                                        //     $record->total_price = $record->total_price * $order->currency_rate;
+                                        //     $record->monogram_price = $record->monogram_price * $order->currency_rate;
+                                        //     $order->gift_wrap = $order->gift_wrap * $order->currency_rate;
+                                        // }
                                         ?>
                                         <td>
                                             <table>
@@ -195,10 +310,10 @@
                                                             <s>{{Helper::formatNumber($record->total_price)}} {{$currencyCode}} </s>
                                                             @endif</div>
                                                         <div class="h-flex">
-                                                            {{-- <div class="sm-visible form-item">
+                                                            <!-- <div class="sm-visible form-item">
                                                                 <label>{{__('web.quantity')}}</label>
                                                                 <span>{{$record->quantity}}</span>
-                                                            </div> --}}
+                                                            </div> -->
                                                             @if($color)
                                                             <div class="form-item">
                                                                 <label>{{__('web.color')}}</label>
@@ -251,7 +366,7 @@
                                                                         <label>Color</label>
                                                                         <div class="info" id="colorInfo">
                                                                             <span class="color-plate" style="background:  {{$color->color_hash}};"></span>
-                                                                            {{$color->color_name}}
+                                                                            <span class="monogram-color-name">{{$color->color_name}}</span>
                                                                         </div>
                                                                     </div>
                                                                     <div class="monogram-options">
@@ -292,6 +407,9 @@
                                         <td class="text-right font16 sm-hidden">
                                             {{ $product->product_sku }}
                                         </td>
+                                        <td class="text-right font16 sm-hidden">
+                                            {{ $product->getHsCode($sizeId, $color_id) }}
+                                        </td>
                                         <td class="text-right font16 sm-hidden">@if($record->is_active)
                                             {{Helper::formatNumber($record->product_price)}} {{$currencyCode}}
                                             @else
@@ -307,17 +425,24 @@
                                     @endforeach
 
                                     @if($order->is_gift == 1)
+                                    <?php
+                                    $setting = \App\Helpers\Helper::getSetting();
+                                    $giftWrapImageSetting = $setting->firstWhere('setting_key', 'Gift Wrap Image');
+                                    $giftWrapImageUrl = $giftWrapImageSetting && $giftWrapImageSetting->setting_val
+                                        ? asset(Storage::url($giftWrapImageSetting->setting_val))
+                                        : asset('front/img/giftwrap.png');
+                                    ?>
                                     <tr>
                                         <td>
                                             <table>
                                                 <tr>
-                                                    <td><div class="prod-img"><img src="{{ Helper::getGiftImage() }}"></div></td>
+                                                    <td><div class="prod-img"><img src="{{$giftWrapImageUrl}}"></div></td>
                                                     <td class="gift-wrap">
                                                         <div class="prod-name">{{__('web.gift_wrap')}}</div>
                                                         <div class="price mont sm-visible">{{Helper::formatNumber($order->gift_wrap)}} {{$currencyCode}}</div>
                                                         <div class="v-flex">
                                                             <div class="form-item">
-                                                                <label>{{__('web.title')}}</label>
+                                                                 <label>{{__('web.title')}}</label>
                                                                 <span>{{$order->gift_title}}</span>
                                                             </div>
                                                             <div class="form-item">
@@ -331,31 +456,42 @@
                                         </td>
                                         <td class="text-right font16 sm-hidden"></td>
                                         <td class="text-right font16 sm-hidden"></td>
+                                        <td class="text-right font16 sm-hidden"></td>
                                         <td class="text-right font16 sm-hidden">{{Helper::formatNumber($order->gift_wrap)}} {{$currencyCode}}</td>
                                         <td class="text-center font16 sm-hidden">1</td>
                                         <td class="text-right font16 sm-hidden">{{Helper::formatNumber($order->gift_wrap)}} {{$currencyCode}}</td>
-                                        <td class="text-right font16 sm-hidden"></td>
                                     </tr>
                                     @endif
 
-                                    @if($order->is_box == 1)
+                                    @if($order->is_gift_box == 1)
+                                    <?php
+                                    $setting = \App\Helpers\Helper::getSetting();
+                                    $giftBoxImageSetting = $setting->firstWhere('setting_key', 'Gift Box Image');
+                                    $giftBoxImageUrl = $giftBoxImageSetting && $giftBoxImageSetting->setting_val
+                                        ? asset(Storage::url($giftBoxImageSetting->setting_val))
+                                        : asset('front/img/giftwrap.png');
+                                    ?>
                                     <tr>
                                         <td>
                                             <table>
                                                 <tr>
-                                                    <td><div class="prod-img"><img src="{{ Helper::getGiftBoxImage() }}"></div></td>
+                                                    <td><div class="prod-img"><img src="{{ $giftBoxImageUrl }}"></div></td>
                                                     <td class="gift-wrap">
                                                         <div class="prod-name">{{__('web.gift_box')}}</div>
                                                         <div class="price mont sm-visible">{{Helper::formatNumber($order->gift_box)}} {{$currencyCode}}</div>
                                                         <div class="v-flex">
+                                                            @if($order->gift_box_title)
                                                             <div class="form-item">
                                                                 <label>{{__('web.title')}}</label>
                                                                 <span>{{$order->gift_box_title}}</span>
                                                             </div>
+                                                            @endif
+                                                            @if($order->gift_box_message)
                                                             <div class="form-item">
                                                                 <label>{{__('web.message')}}</label>
                                                                 <span>{{$order->gift_box_message}}</span>
                                                             </div>
+                                                            @endif
                                                         </div>
                                                     </td>
                                                 </tr>
@@ -363,11 +499,13 @@
                                         </td>
                                         <td class="text-right font16 sm-hidden"></td>
                                         <td class="text-right font16 sm-hidden"></td>
+                                        <td class="text-right font16 sm-hidden"></td>
                                         <td class="text-right font16 sm-hidden">{{Helper::formatNumber($order->gift_box)}} {{$currencyCode}}</td>
                                         <td class="text-center font16 sm-hidden">1</td>
                                         <td class="text-right font16 sm-hidden">{{Helper::formatNumber($order->gift_box)}} {{$currencyCode}}</td>
                                     </tr>
                                     @endif
+
 
                                 </table>
                             </div>
@@ -463,8 +601,10 @@
         <!--Footer Scripts-->
         @include('web/layout/footer_scripts')
         <script type="text/javascript">
-            window.addEventListener("load", function() {
-                window.print();
+            window.addEventListener("load", function () {
+                setTimeout(function () {
+                    window.print();
+                }, 250);
             });
         </script>
     </body>

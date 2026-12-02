@@ -37,7 +37,11 @@ if (isset($status) && !empty($status) && $status == 'error')
 
 function show_error(message)
 {
-    Swal.fire('', message, "error");
+    // Ensure loader is cleared before and after alert-driven validation flows.
+    $("#preloader").stop(true, true).removeClass("show").fadeOut("slow");
+    Swal.fire('', message, "error").then(() => {
+        $("#preloader").stop(true, true).removeClass("show").fadeOut("slow");
+    });
 }
 function show_success(message)
 {
@@ -65,6 +69,7 @@ function show_message_url(url, title)
 }
 function cart_review_intl_box(title)
 {
+    $("#preloader").stop(true, true).removeClass("show").fadeOut("slow");
     Swal.fire({
         title: '',
         text: title,
@@ -79,9 +84,11 @@ function cart_review_intl_box(title)
 
             if (price > 0)
             {
-                $("#preloader").addClass("show");
+                $("#preloader").stop(true, true).removeAttr("style").addClass("show").show();
                 $("form[name=cart_review_form]").submit();
             }
+        } else {
+            $("#preloader").stop(true, true).removeClass("show").fadeOut("slow");
         }
     })
 }

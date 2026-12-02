@@ -5,9 +5,32 @@
     .swal2-styled.swal2-confirm{
         background-color: #caa42f !important
     }
+
+    .continue-action-button[disabled] {
+        opacity: .6;
+        cursor: not-allowed;
+        pointer-events: none;
+    }
     
 </style>
 <script>
+<?php
+$shouldShowCheckoutError = request()->routeIs('web.cart.index')
+    || request()->routeIs('web.checkout.index')
+    || request()->routeIs('web.checkout.cart_review')
+    || request()->routeIs('web.index');
+?>
+window.checkoutFlowBlocked = window.checkoutFlowBlocked || false;
+<?php if ($shouldShowCheckoutError && session()->has('checkout_error')) { ?>
+window.checkoutFlowBlocked = true;
+<?php } ?>
+
+function setContinueButtonsDisabled(disabled)
+{
+    window.checkoutFlowBlocked = disabled;
+    $('.continue-action-button').prop('disabled', disabled);
+}
+
 <?php
 if (session()->has('success'))
 {
@@ -19,6 +42,16 @@ if (isset($status) && !empty($status) && $status == 'success')
 {
     ?>
     show_success("{{$message_text}}");
+    <?php
+}
+if ($shouldShowCheckoutError && session()->has('checkout_error'))
+{
+    ?>
+    if (window.checkoutErrorRedirectUrl) {
+        show_error_redirect("{{ session()->get('checkout_error') }}", window.checkoutErrorRedirectUrl);
+    } else {
+        show_error("{{ session()->get('checkout_error') }}");
+    }
     <?php
 }
 if (session()->has('error'))
@@ -37,7 +70,29 @@ if (isset($status) && !empty($status) && $status == 'error')
 
 function show_error(message)
 {
-    Swal.fire('', message, "error");
+    setContinueButtonsDisabled(true);
+    // Ensure loader is cleared before and after alert-driven validation flows.
+    $("#preloader").stop(true, true).removeClass("show").fadeOut("slow");
+    Swal.fire('', message, "error").then(() => {
+        $("#preloader").stop(true, true).removeClass("show").fadeOut("slow");
+    });
+}
+function show_error_redirect(message, url)
+{
+    setContinueButtonsDisabled(true);
+    $("#preloader").stop(true, true).removeClass("show").fadeOut("slow");
+    Swal.fire({
+        title: '',
+        text: message,
+        icon: 'error',
+        showCancelButton: false,
+        confirmButtonText: "{{__('web.ok')}}"
+    }).then((result) => {
+        $("#preloader").stop(true, true).removeClass("show").fadeOut("slow");
+        if (result.value && url) {
+            window.location.href = url;
+        }
+    });
 }
 function show_success(message)
 {
@@ -65,6 +120,10 @@ function show_message_url(url, title)
 }
 function cart_review_intl_box(title)
 {
+    if (window.checkoutFlowBlocked) {
+        return;
+    }
+    $("#preloader").stop(true, true).removeClass("show").fadeOut("slow");
     Swal.fire({
         title: '',
         text: title,
@@ -79,10 +138,16 @@ function cart_review_intl_box(title)
 
             if (price > 0)
             {
-                $("#preloader").addClass("show");
+                $("#preloader").stop(true, true).removeAttr("style").addClass("show").show();
                 $("form[name=cart_review_form]").submit();
             }
+        } else {
+            $("#preloader").stop(true, true).removeClass("show").fadeOut("slow");
         }
     })
 }
+
+$(function () {
+    setContinueButtonsDisabled(!!window.checkoutFlowBlocked);
+});
 </script>

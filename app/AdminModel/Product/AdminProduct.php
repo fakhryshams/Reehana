@@ -27,6 +27,21 @@ class AdminProduct extends Model
     protected $table   = 'admin_products';
     protected $guarded = ['created_at,updated_at,deleted_at'];
 
+    public function getHsCode($sizeId = null, $colorId = null)
+    {
+        if ($sizeId || $colorId) {
+            $attribute = \App\AdminModel\Product\AdminProductAttribute::where('products_id', $this->id)
+                ->where('size_id', $sizeId ?: null)
+                ->where('color_id', $colorId ?: null)
+                ->first();
+            if ($attribute && !empty($attribute->hs_code)) {
+                return $attribute->hs_code;
+            }
+        }
+        return $this->hs_code;
+    }
+
+
     /*
      * Boot Functions
      */
@@ -40,43 +55,20 @@ class AdminProduct extends Model
         });
 
         static::updating(function ($data) {
-            $data->updated_by = auth()->user()->id;
+            if(isset(auth()->user()->id)) {
+                $data->updated_by = auth()->user()->id;
+            }
         });
 
         static::deleting(function ($data) {
-            $data->deleted_by = auth()->user()->id;
+            if(isset(auth()->user()->id)) {
+                $data->deleted_by = auth()->user()->id;
+            }
             $data->save();
         });
     }
 
 
-
-    public static function buildStoreUserAwareQuery($user = null)
-    {
-        if (isset($user) && !empty($user->id) && $user->id == '7') {
-            return AdminProduct::where('product_quantity', '>', 0);
-        }
-        return AdminProduct::where('is_active_category', 1);
-    }
-
-    public static function getActiveCondition($user = null)
-    {
-        if (isset($user) && !empty($user->id) && $user->id == '7') {
-            return function ($query) {
-                $query->where('product_quantity', '>', 0);
-            };
-        }
-        return function ($query) {
-            $query->where('is_active', 1);
-        };
-    }
-
-    public static function applyActiveCondition($query, $user = null)
-    {
-        $condition = self::getActiveCondition($user);
-        $condition($query);
-        return $query;
-    }
 
     public function getProductSalePriceAttribute()
     {
@@ -459,13 +451,8 @@ class AdminProduct extends Model
 
     public function getColorSizeImage($color, $size)
     {
-        $image = $this->hasOne(AdminProductImage::class, 'products_id', 'id')->where('color_id', $color)->where('size_id', $size)->withTrashed()->first();
 
-        if (!$image) {
-            $image = $this->hasOne(AdminProductImage::class, 'products_id', 'id')->where('color_id', $color)->withTrashed()->first();
-        }
-
-        return $image;
+        return $this->hasOne(AdminProductImage::class, 'products_id', 'id')->where('color_id', $color)->where('size_id', $size)->withTrashed()->first();
     }
 
     public function getVideo()
@@ -519,15 +506,16 @@ class AdminProduct extends Model
         }
     }
 
-    public static function getNewArrivalsHomePage($count = false, $user = null)
+    public static function getNewArrivalsHomePage($count = false)
     {
         $limit = 8;
-        $query = self::buildStoreUserAwareQuery($user)->where('is_new_arrival', 1)->where('product_quantity', '>', 0);
-        $query = self::applyActiveCondition($query, $user);
+        $query = AdminProduct::where('is_new_arrival', 1)->where('product_quantity', '>', 0)->orderBy('sorting', 'asc');
+        $query = Helper::applyCategoryVisibility($query);
+        $query = Helper::applyProductVisibility($query);
         if ($count) {
-            return $query->orderBy('sorting', 'asc')->get();
+            return $query->get();
         } else {
-            return $query->orderBy('sorting', 'asc')->limit($limit)->get();
+            return $query->limit($limit)->get();
         }
     }
 
@@ -769,16 +757,11 @@ class AdminProduct extends Model
         return null;
     }
 
-    public static function getProductByFilter($language, $appliedFilter, $page = '1', $count = false, $user = null)
+    public static function getProductByFilter($language, $appliedFilter, $page = '30', $count = false, $offset = 0)
     {
-        if (!is_array($appliedFilter)) {
-            $query = self::buildStoreUserAwareQuery($user);
-            $query = self::applyActiveCondition($query, $user);
-            return $count ? $query->get() : $query->limit($page)->get();
-        }
-
-        $query = self::buildStoreUserAwareQuery($user);
-        $query = self::applyActiveCondition($query, $user);
+        $query = AdminProduct::query();
+        $query = Helper::applyCategoryVisibility($query);
+        $query = Helper::applyProductVisibility($query);
 
         /*
          * Search
@@ -790,71 +773,65 @@ class AdminProduct extends Model
         //        }
 
         if (isset($appliedFilter['search']) && $appliedFilter['search']) {
-            $productSearch = AdminProductDescription::orWhere('products_name', 'LIKE', '%' . $appliedFilter['search'] . '%')->where('language_id', $language->id)->pluck('products_id')->toArray();
+            $words = array_filter(explode(' ', $appliedFilter['search']));
 
-            if (count($productSearch) > 0) {
-                $searchQuery = AdminProduct::whereIn('id', $productSearch);
-                $searchQuery = self::applyActiveCondition($searchQuery, $user);
-                $productSearch = $searchQuery->pluck('id')->toArray();
-            }
-
-            $categorySearch = AdminCategoryDescription::orWhere('categories_name', 'LIKE', '%' . $appliedFilter['search'] . '%')->where('language_id', $language->id)->pluck('categories_id');
-
-            $barcodeSearch  = AdminProduct::orWhere('product_barcode', 'LIKE', '%' . $appliedFilter['search'] . '%')->pluck('id')->toArray();
-            $barcodeSearch2 = AdminProductAttribute::orWhere('barcode', 'LIKE', '%' . $appliedFilter['search'] . '%')->pluck('products_id')->toArray();
-
-            $brandData = [];
-            $brandSearch = [];
-            $activeBrand = \App\AdminModel\Brand\AdminBrand::where('is_active', 1)->pluck('id');
-            if (count($activeBrand) > 0) {
-                $brandSearch = \App\AdminModel\Brand\AdminBrandDescription::whereIn('brand_id', $activeBrand)->Where('brand_name', 'LIKE', '%' . $appliedFilter['search'] . '%')->pluck('brand_id')->toArray();
-
-                if (count($brandSearch) > 0) {
-                    $brandData   = AdminProduct::whereIn('brand_id', $brandSearch)->pluck('id')->toArray();
+            if (count($words) > 0) {
+                foreach ($words as $word) {
+                    $query->where(function($q) use ($word, $language) {
+                        $q->where('product_barcode', 'like', '%' . $word . '%')
+                          ->orWhere('product_sku', 'like', '%' . $word . '%')
+                          ->orWhereExists(function($sub) use ($word, $language) {
+                              $sub->select(DB::raw(1))
+                                  ->from('admin_products_description')
+                                  ->whereRaw('admin_products_description.products_id = admin_products.id')
+                                  ->where('language_id', $language->id)
+                                  ->where('products_name', 'like', '%' . $word . '%');
+                          })
+                          ->orWhereExists(function($sub) use ($word, $language) {
+                              $sub->select(DB::raw(1))
+                                  ->from('admin_products_attributes')
+                                  ->leftJoin('admin_size_description', 'admin_size_description.size_id', '=', 'admin_products_attributes.size_id')
+                                  ->leftJoin('admin_color_description', 'admin_color_description.color_id', '=', 'admin_products_attributes.color_id')
+                                  ->whereRaw('admin_products_attributes.products_id = admin_products.id')
+                                  ->whereNull('admin_products_attributes.deleted_at')
+                                  ->where('admin_products_attributes.quantity', '>', 0)
+                                  ->where(function($q2) use ($word, $language) {
+                                      $q2->where(function($q3) use ($word, $language) {
+                                          $q3->where('admin_size_description.language_id', $language->id)
+                                             ->where('admin_size_description.size_title', 'like', '%' . $word . '%');
+                                      })->orWhere(function($q3) use ($word, $language) {
+                                          $q3->where('admin_color_description.language_id', $language->id)
+                                             ->where('admin_color_description.color_title', 'like', '%' . $word . '%');
+                                      });
+                                  });
+                          })
+                          ->orWhereExists(function($sub) use ($word, $language) {
+                              $sub->select(DB::raw(1))
+                                  ->from('admin_products_categories')
+                                  ->join('admin_categories', 'admin_categories.id', '=', 'admin_products_categories.categories_id')
+                                  ->join('admin_categories_description', 'admin_categories_description.categories_id', '=', 'admin_categories.id')
+                                  ->whereRaw('admin_products_categories.products_id = admin_products.id')
+                                  ->where('admin_categories_description.language_id', $language->id)
+                                  ->where('admin_categories_description.categories_name', 'like', '%' . $word . '%');
+                          })
+                          ->orWhereExists(function($sub) use ($word, $language) {
+                              $sub->select(DB::raw(1))
+                                  ->from('admin_categories')
+                                  ->join('admin_categories_description', 'admin_categories_description.categories_id', '=', 'admin_categories.id')
+                                  ->whereRaw('admin_categories.id = admin_products.category_id')
+                                  ->where('admin_categories_description.language_id', $language->id)
+                                  ->where('admin_categories_description.categories_name', 'like', '%' . $word . '%');
+                          })
+                          ->orWhereExists(function($sub) use ($word, $language) {
+                              $sub->select(DB::raw(1))
+                                  ->from('admin_brand')
+                                  ->join('admin_brand_description', 'admin_brand_description.brand_id', '=', 'admin_brand.id')
+                                  ->whereRaw('admin_brand.id = admin_products.brand_id')
+                                  ->where('admin_brand_description.language_id', $language->id)
+                                  ->where('admin_brand_description.brand_name', 'like', '%' . $word . '%');
+                          });
+                    });
                 }
-            }
-
-            // Search by Category and Subcategory
-            $categoryProductIds = [];
-            if (count($categorySearch) > 0) {
-                $productsId = AdminProductCategory::whereIn('categories_id', $categorySearch)->pluck('products_id')->toArray();
-                $cproductsId = AdminProduct::whereIn('category_id', $categorySearch)->pluck('id')->toArray();
-                $categoryProductIds = array_merge($productsId, $cproductsId);
-
-                $subCategorySearch = AdminCategory::whereIn('parent_id', $categorySearch)->pluck('id');
-                if (count($subCategorySearch) > 0) {
-                    $subProductsId = AdminProductCategory::whereIn('categories_id', $subCategorySearch)->pluck('products_id')->toArray();
-                    $categoryProductIds = array_merge($categoryProductIds, $subProductsId);
-                }
-            }
-
-            // Search by Color
-            $colorProductIds = [];
-            $colorSearchIds = AdminColorDescription::where('color_title', 'LIKE', '%' . $appliedFilter['search'] . '%')->pluck('color_id')->toArray();
-            if (count($colorSearchIds) > 0) {
-                $colorProductIds = AdminProductAttribute::whereIn('color_id', $colorSearchIds)->where('quantity', '>', 0)->pluck('products_id')->toArray();
-            }
-
-            // Search by Size
-            $sizeProductIds = [];
-            $sizeSearchIds = \App\AdminModel\Size\AdminSizeDescription::where('size_title', 'LIKE', '%' . $appliedFilter['search'] . '%')->pluck('size_id')->toArray();
-            if (count($sizeSearchIds) > 0) {
-                $sizeProductIds = AdminProductAttribute::whereIn('size_id', $sizeSearchIds)->where('quantity', '>', 0)->pluck('products_id')->toArray();
-            }
-
-            // Combine all product matches
-            $mergedProductIds = array_unique(array_merge(
-                $productSearch,
-                $barcodeSearch,
-                $barcodeSearch2,
-                $brandData,
-                $categoryProductIds,
-                $colorProductIds,
-                $sizeProductIds
-            ));
-
-            if (count($mergedProductIds) > 0) {
-                $query->whereIn('id', $mergedProductIds);
             } else {
                 return [];
             }
@@ -1016,9 +993,9 @@ class AdminProduct extends Model
                 $query->orderByRaw('product_quantity DESC, created_at asc');
                 // $query->orderBy('created_at', 'asc');
             } else if ($appliedFilter['sortBy'] == 'lh') {
-                $query->orderByRaw('product_sale_price asc, product_quantity DESC');
+                $query->orderBy('product_sale_price', 'asc');
             } else if ($appliedFilter['sortBy'] == 'hl') {
-                $query->orderByRaw('product_sale_price desc, product_quantity DESC');
+                $query->orderBy('product_sale_price', 'desc');
             } else if ($appliedFilter['sortBy'] == 'up') {
                 // $query->orderBy('updated_at', 'desc');
                 $query->orderByRaw('product_quantity DESC, updated_at desc');
@@ -1032,10 +1009,7 @@ class AdminProduct extends Model
         if ($count) {
             return $query->get();
         } else {
-            $perPage = config('custom_web.product_limit', 30);
-            $pageNum = max(1, (int)$page);
-            $offset = ($pageNum - 1) * $perPage;
-            return $query->skip($offset)->take($perPage)->get();
+            return $query->limit($page)->offset($offset)->get();
         }
     }
 
@@ -1197,9 +1171,9 @@ class AdminProduct extends Model
     /*
      *  Front side Filter
      */
-    public static function getColorFilter($filterType, $categoryFilter = [], $price = [], $size = [], $search = "", $brand = "", $mainCategoryId = false, $user = null)
-    {
 
+    public static function getColorFilter($filterType, $categoryFilter = [], $price = [], $size = [], $search = "", $brand = "", $mainCategoryId = false)
+    {
 
 
         /*
@@ -1208,8 +1182,9 @@ class AdminProduct extends Model
 
         //            $query = AdminProduct::groupBy('color_id')
         //                    ->selectRaw('count(color_id) as filter_count, color_id');
-        $query = self::buildStoreUserAwareQuery($user)->where('have_color', 1);
-        $query = self::applyActiveCondition($query, $user);
+        $query = AdminProduct::where('have_color', 1);
+        $query = Helper::applyCategoryVisibility($query);
+        $query = Helper::applyProductVisibility($query);
         if ($filterType == 'latest_collection') {
             $query->where('is_latest_collection', 1);
         } else if ($filterType == 'new_arrivals') {
@@ -1222,7 +1197,7 @@ class AdminProduct extends Model
             });
         } else if ($filterType == 'product') {
             if ($search) {
-                $categoryTypeFilter  = AdminCategory::getProductTypeCategory($search, $user);
+                $categoryTypeFilter  = AdminCategory::getProductTypeCategory($search);
                 $categoryProduct     = $productIdByCategory = AdminProductCategory::whereIn('categories_id', $categoryTypeFilter)->pluck('products_id')->toArray();
                 $query->whereIn('id', $categoryProduct);
 
@@ -1305,13 +1280,14 @@ class AdminProduct extends Model
         return [];
     }
 
-    public static function getPriceRangeCount($lowerRange, $upperRange, $filterType, $categoryFilter = [], $color = [], $size = [], $search = "", $brand = [], $mainCategoryId = false, $user = null)
+    public static function getPriceRangeCount($lowerRange, $upperRange, $filterType, $categoryFilter = [], $color = [], $size = [], $search = "", $brand = [], $mainCategoryId = false)
     {
 
 
         //        $query = AdminProduct::where(['is_active' => 1])->where('product_sale_price', '>=', $lowerRange)->where('product_sale_price', '<=', $upperRange);
-        $query = self::buildStoreUserAwareQuery($user);
-        $query = self::applyActiveCondition($query, $user);
+        $query = AdminProduct::query();
+        $query = Helper::applyCategoryVisibility($query);
+        $query = Helper::applyProductVisibility($query);
         if ($filterType == 'latest_collection') {
             $query->where('is_latest_collection', 1);
         } else if ($filterType == 'new_arrivals') {
@@ -1324,7 +1300,7 @@ class AdminProduct extends Model
             });
         } else if ($filterType == 'product') {
             if ($search) {
-                $categoryTypeFilter  = AdminCategory::getProductTypeCategory($search, $user);
+                $categoryTypeFilter  = AdminCategory::getProductTypeCategory($search);
                 $categoryProduct     = $productIdByCategory = AdminProductCategory::whereIn('categories_id', $categoryTypeFilter)->pluck('products_id')->toArray();
                 if ($categoryProduct) {
                     $query->whereIn('id', $categoryProduct);
@@ -1332,9 +1308,7 @@ class AdminProduct extends Model
                 $productSearch = AdminProductDescription::orWhere('products_name', 'LIKE', '%' . $search . '%')->pluck('products_id')->toArray();
                 if (count($productSearch)) {
 
-                    $searchQuery = AdminProduct::whereIn('id', $productSearch);
-                    $searchQuery = self::applyActiveCondition($searchQuery, $user);
-                    $productSearch = $searchQuery->pluck('id')->toArray();
+                    $productSearch = AdminProduct::whereIn('id', $productSearch)->where('is_active', 1)->pluck('id')->toArray();
                     if (count($productSearch) > 0) {
 
                         $query->whereIn('id', $productSearch);
@@ -1435,21 +1409,22 @@ class AdminProduct extends Model
             $query = AdminProductAttribute::whereIn('products_id', $productsIds)->whereIn('size_id', $sizeAttr2)->where('product_sale_price', '>=', $lowerRange)->where('product_sale_price', '<=', $upperRange)->where('is_active', 1)->where('quantity', '>', 0)->count();
         }
 
-        $productTableQuery = AdminProduct::whereIn('id', $productsIds)->where('product_sale_price', '>=', $lowerRange)->where('product_sale_price', '<=', $upperRange)->where('have_price_variant', 0)->where('product_quantity', '>', 0);
-        $productTableQuery = self::applyActiveCondition($productTableQuery, $user);
-        $queryProductTable = $productTableQuery->count();
+        $queryProductTableQuery = AdminProduct::whereIn('id', $productsIds)->where('product_sale_price', '>=', $lowerRange)->where('product_sale_price', '<=', $upperRange)->where('have_price_variant', 0)->where('product_quantity', '>', 0);
+        $queryProductTableQuery = Helper::applyProductVisibility($queryProductTableQuery);
+        $queryProductTable = $queryProductTableQuery->count();
 
 
 
         return $query + $queryProductTable;
     }
 
-    public static function getPriceMinMax($filterType, $categoryFilter = [], $color = [], $size = [], $search = "", $brand = [], $mainCategoryId = false, $user = null)
+    public static function getPriceMinMax($filterType, $categoryFilter = [], $color = [], $size = [], $search = "", $brand = [], $mainCategoryId = false)
     {
         //        $query = AdminProduct::selectRaw('min(product_sale_price) as min_price, max(product_sale_price) as max_price')
         //                ->where(['is_active' => 1]);
-        $query = self::buildStoreUserAwareQuery($user);
-        $query = self::applyActiveCondition($query, $user);
+        $query = AdminProduct::query();
+        $query = Helper::applyCategoryVisibility($query);
+        $query = Helper::applyProductVisibility($query);
         if ($filterType == 'latest_collection') {
             $query->where('is_latest_collection', 1);
         } else if ($filterType == 'new_arrivals') {
@@ -1462,7 +1437,7 @@ class AdminProduct extends Model
             });
         } else if ($filterType == 'product') {
             if ($search) {
-                $categoryTypeFilter  = AdminCategory::getProductTypeCategory($search, $user);
+                $categoryTypeFilter  = AdminCategory::getProductTypeCategory($search);
                 $categoryProduct     = $productIdByCategory = AdminProductCategory::whereIn('categories_id', $categoryTypeFilter)->pluck('products_id')->toArray();
                 if ($categoryProduct) {
                     $query->whereIn('id', $categoryProduct);
@@ -1470,9 +1445,7 @@ class AdminProduct extends Model
                 $productSearch = AdminProductDescription::orWhere('products_name', 'LIKE', '%' . $search . '%')->pluck('products_id')->toArray();
                 if (count($productSearch)) {
 
-                    $searchQuery = AdminProduct::whereIn('id', $productSearch);
-                    $searchQuery = self::applyActiveCondition($searchQuery, $user);
-                    $productSearch = $searchQuery->pluck('id')->toArray();
+                    $productSearch = AdminProduct::whereIn('id', $productSearch)->where('is_active', 1)->pluck('id')->toArray();
                     if (count($productSearch) > 0) {
 
                         $query->whereIn('id', $productSearch);
@@ -1584,10 +1557,8 @@ class AdminProduct extends Model
 
 
 
-        $productTableQuery = AdminProduct::selectRaw('min(product_sale_price) as min_price, max(product_sale_price) as max_price')
-            ->where('product_quantity', '>', 0)->where('have_price_variant', 0)->whereIn('id', $productsIds);
-        $productTableQuery = self::applyActiveCondition($productTableQuery, $user);
-        $queryProductTable = $productTableQuery->first();
+        $queryProductTable = AdminProduct::selectRaw('min(product_sale_price) as min_price, max(product_sale_price) as max_price')
+            ->where(['is_active' => 1])->where('product_quantity', '>', 0)->where('have_price_variant', 0)->whereIn('id', $productsIds)->first();
 
         //    dd($queryProductTable);
 
@@ -1648,7 +1619,7 @@ class AdminProduct extends Model
         return $response = ['status' => $status, 'message' => $message];
     }
 
-    public static function getBrandFilter($filterType, $categoryFilter = [], $price = [], $color = [], $search = "", $size = [], $mainCategoryId = false, $user = null)
+    public static function getBrandFilter($filterType, $categoryFilter = [], $price = [], $color = [], $search = "", $size = [], $mainCategoryId = false)
     {
         /*
          * Get brand sorting sequence
@@ -1656,10 +1627,10 @@ class AdminProduct extends Model
         $orderBy = AdminBrand::orderBy('sorting', 'asc')->where('is_active', 1)->pluck('id')->toArray();
         if ($orderBy) {
             $orderBy = implode(",", $orderBy);
-            $query = self::buildStoreUserAwareQuery($user)
-                ->groupBy('brand_id')
+            $query   = AdminProduct::groupBy('brand_id')
                 ->selectRaw('count(brand_id) as filter_count, brand_id');
-            $query = self::applyActiveCondition($query, $user);
+            $query   = Helper::applyCategoryVisibility($query);
+            $query   = Helper::applyProductVisibility($query);
 
             if ($filterType == 'latest_collection') {
                 $query->where('is_latest_collection', 1);
@@ -1674,19 +1645,19 @@ class AdminProduct extends Model
             } else if ($filterType == 'product') {
 
                 if ($search) {
-                $categoryTypeFilter  = AdminCategory::getProductTypeCategory($search, $user);
-                $categoryProduct     = $productIdByCategory = AdminProductCategory::whereIn('categories_id', $categoryTypeFilter)->pluck('products_id')->toArray();
-                if (count($categoryProduct)) {
-                    $query->whereIn('id', $categoryProduct);
-                }
+                    $categoryTypeFilter  = AdminCategory::getProductTypeCategory($search);
+                    $categoryProduct     = $productIdByCategory = AdminProductCategory::whereIn('categories_id', $categoryTypeFilter)->pluck('products_id')->toArray();
+                    if (count($categoryProduct)) {
+                        $query->whereIn('id', $categoryProduct);
+                    }
 
 
-                $productSearch = AdminProductDescription::orWhere('products_name', 'LIKE', '%' . $search . '%')->pluck('products_id')->toArray();
-                if (count($productSearch)) {
+                    $productSearch = AdminProductDescription::orWhere('products_name', 'LIKE', '%' . $search . '%')->pluck('products_id')->toArray();
+                    if (count($productSearch)) {
 
-                        $searchQuery = AdminProduct::whereIn('id', $productSearch);
-                        $searchQuery = self::applyActiveCondition($searchQuery, $user);
-                        $productSearch = $searchQuery->pluck('id')->toArray();
+                        $productSearchQuery = AdminProduct::whereIn('id', $productSearch);
+                        $productSearchQuery = Helper::applyProductVisibility($productSearchQuery);
+                        $productSearch = $productSearchQuery->pluck('id')->toArray();
                         if (count($productSearch) > 0) {
 
                             $query->whereIn('id', $productSearch);
@@ -1765,9 +1736,9 @@ class AdminProduct extends Model
                     $min              = $price[0];
                     $max              = $price[1];
                     //$query->where('product_sale_price', '>=', $min)->where('product_sale_price', '<', $max);
-                    $priceQuery =   AdminProduct::where('product_sale_price', '>=', $min)->where('product_sale_price', '<=', $max)->where('have_price_variant', 0);
-                    $priceQuery = self::applyActiveCondition($priceQuery, $user);
-                    $pricepIds = $priceQuery->pluck('id');
+                    $pricepIdsQuery = AdminProduct::where('product_sale_price', '>=', $min)->where('product_sale_price', '<=', $max)->where('have_price_variant', 0);
+                    $pricepIdsQuery = Helper::applyProductVisibility($pricepIdsQuery);
+                    $pricepIds = $pricepIdsQuery->pluck('id');
                     $priceProductsIds = AdminProductAttribute::where('product_sale_price', '>=', $min)->where('is_active', 1)->where('product_sale_price', '<', $max)->pluck('products_id');
 
                     $mergedIds = $pricepIds->merge($priceProductsIds)->unique()->values();
@@ -1856,4 +1827,3 @@ class AdminProduct extends Model
         }
     }
 }
-

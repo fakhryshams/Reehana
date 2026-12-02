@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Lang;
 use Redirect;
 use Session;
+use App\AdminModel\Order\PaymentLink;
+use App\Helpers\Helper;
 
 class UserController extends Controller {
 
@@ -88,7 +90,8 @@ class UserController extends Controller {
 			$exclude_staus = config('custom_web.exclude_staus');
 			$orders = Order::where('user_id', $user->id)->whereNotIn('order_status', $exclude_staus)->orderBy('created_at', 'desc')->withTrashed()->get();
 			$cancel = Order::where('user_id', $user->id)->where('order_status', $cancel_status)->orderBy('created_at', 'desc')->withTrashed()->get();
-			return view('web.user.my_order', compact('orders', 'cancel'));
+			$customizedBadgeColor = config('order.customized.type');
+			return view('web.user.my_order', compact('orders', 'cancel', 'customizedBadgeColor'));
 		} else {
 			return redirect()->route('web.index')->with('error', Lang::get($this->langFile . '.error-message'));
 		}
@@ -100,8 +103,42 @@ class UserController extends Controller {
 		if ($id && $user) {
 			$order = Order::where('id', $id)->where('user_id', $user->id)->withTrashed()->first();
 			if ($order) {
+				$paymentLinks = PaymentLink::where('status', 'pending')
+                ->where(function ($query) use ($id, $order) {
+                    $query->where('order_id', $id);
+
+                    if (!empty($order->parent_id)) {
+                        $query->orWhere('order_id', $order->parent_id);
+                    }
+                })
+                ->latest()
+                ->first();
 				$address = UserAddress::where('id', $order->shipping_address_id)->withTrashed()->first();
-				return view('web.user.order_detail', compact('order', 'address'));
+				if ($order->custom_order_type) {
+        			$orderProductDetail = OrderDetail::where('order_id', $id)->get();
+					return view('web.user.order_detail_customized', compact('order', 'address', 'orderProductDetail', 'paymentLinks'));
+				}
+				return view('web.user.order_detail', compact('order', 'address', 'paymentLinks'));
+			} else {
+				return redirect()->route('web.index')->with('error', \Lang::get($this->langFile . '.order-not-found'));
+			}
+		} else {
+			return redirect()->route('web.index')->with('error', \Lang::get($this->langFile . '.error-message'));
+		}
+	}
+
+	/**
+	 * Show the customized-order detail page (clone of order detail).
+	 */
+	public function orderDetailCustomized($id) {
+		$user = Auth::user();
+
+		if ($id && $user) {
+			$order = Order::where('id', $id)->where('user_id', $user->id)->withTrashed()->first();
+			if ($order) {
+				$address = UserAddress::where('id', $order->shipping_address_id)->withTrashed()->first();
+				// Prefer a customized-specific view; controller will still pass same data.
+				return view('web.user.order_detail_customized', compact('order', 'address'));
 			} else {
 				return redirect()->route('web.index')->with('error', \Lang::get($this->langFile . '.order-not-found'));
 			}
@@ -124,6 +161,7 @@ class UserController extends Controller {
 		$user = Auth::user();
 		$country = AdminCountry::getCountry(1);
 		$address = UserAddress::where('user_id', $user->id)->get();
+		Session::forget('checkout_error');
 		return view('web.user.my_address', compact('country', 'address'));
 	}
 
@@ -137,13 +175,14 @@ class UserController extends Controller {
 			'country_id' => 'required',
 			'city_id' => 'required_if:is_city,0',
 			'city' => 'required_if:is_city,1',
-			'street' => 'required',
+			'street' => 'nullable',
 //           'area'                 => 'required',
-			'block' => 'required',
+			'block' => 'nullable',
 			'house_number' => 'required',
 			'apartment' => 'nullable',
 			'phone' => 'required|numeric',
-			// 'pin_code'             => 'required',
+			 'pin_code'             => 'nullable',
+             'state'=> 'nullable'
 		];
 
 		$validationMessage = [
@@ -174,6 +213,16 @@ class UserController extends Controller {
 			'billing_house_number.required_if' => Lang::get($this->langFile . '.error-req-house-number'),
 			'billing_apartment.required_if' => Lang::get($this->langFile . '.error-req-apartment'),
 		];
+        
+        $country = AdminCountry::find($request->country_id);
+        if ($country && (strtoupper($country->country_code) == 'KW' || $request->country_id == 2)) { // Assuming ID 2 is default/Kuwait or checking code
+             $validationRule['block'] = 'required';
+             $validationRule['street'] = 'required';
+        }
+        if ($country && in_array(strtoupper($country->country_code), ['US', 'CA', 'MX', 'BR', 'AU'])) {
+             $validationRule['state'] = 'required';
+        }
+
 		if ($request->is_myaddress == '0') {
 
 			//------- billing address ---------
@@ -182,12 +231,23 @@ class UserController extends Controller {
 			$validationRule['billing_country_id'] = 'required_if:check_billing_address,2';
 			$validationRule['billing_city_id'] = 'required_if:is_billing_city,0';
 			$validationRule['billing_city'] = 'required_if:is_billing_city,1';
-			$validationRule['billing_street'] = 'required_if:check_billing_address,2';
+			$validationRule['billing_street'] = 'nullable';
 //            'billing_area' = 'required_if:check_billing_address,2';
 			$validationRule['billing_house_number'] = 'required_if:check_billing_address,2';
 //            'billing_appartment'   => 'required_if:check_billing_address,2',
 			$validationRule['billing_phone'] = 'required_if:check_billing_address,2';
 			$validationRule['pEmail'] = 'required_if:check_billing_address,2';
+			$validationRule['billing_pin_code'] = 'nullable';
+			$validationRule['billing_state'] = 'nullable';
+            
+             $billingCountry = AdminCountry::find($request->billing_country_id);
+             if ($billingCountry && (strtoupper($billingCountry->country_code) == 'KW' || $request->billing_country_id == 2)) {
+                 $validationRule['billing_street'] = 'required_if:check_billing_address,2';
+                 $validationRule['billing_block'] = 'required_if:check_billing_address,2';
+             }
+             if ($billingCountry && in_array(strtoupper($billingCountry->country_code), ['US', 'CA', 'MX', 'BR', 'AU'])) {
+                 $validationRule['billing_state'] = 'required_if:check_billing_address,2';
+             }
 		}
 		$validatedData = $request->validate($validationRule, $validationMessage);
 
@@ -227,7 +287,14 @@ class UserController extends Controller {
 		$address->appartment = $request->apartment;
 		$address->address_detail = $request->address_detail;
 		$address->address_url = $request->address_url;
-// $address->pin_code = $request->pin_code;
+        $isKuwait = ($country && (strtoupper($country->country_code ?? '') == 'KW' || $request->country_id == 2 || $country->is_default == 1));
+        if ($isKuwait) {
+            $address->pin_code = null;
+            $address->state_or_province_code = null;
+        } else {
+            $address->pin_code = $request->pin_code;
+            $address->state_or_province_code = $request->state; 
+        }
 		$address->phone = $request->phone;
 		/*
 			         * Billing Address
@@ -259,6 +326,15 @@ class UserController extends Controller {
 			$address->billing_address_detail = $request->billing_address_detail;
 			$address->billing_email = $request->pEmail;
 
+			$isBillingKuwait = ($billingCountry && (strtoupper($billingCountry->country_code ?? '') == 'KW' || $request->billing_country_id == 2 || $billingCountry->is_default == 1));
+			if ($isBillingKuwait) {
+				$address->billing_pin_code = null;
+				$address->billing_state_or_province_code = null;
+			} else {
+				$address->billing_pin_code = $request->billing_pin_code;
+				$address->billing_state_or_province_code = $request->billing_state;
+			}
+
 			if ($request->check_billing_address == 2) {
 				$address->is_billing_address = 0;
 			} else if ($request->check_billing_address == 1) {
@@ -272,6 +348,21 @@ class UserController extends Controller {
 		}
 
 		if ($address->save()) {
+			Session::forget('checkout_error');
+			if ($address->is_default) {
+				Session::put('default_address', $address->id);
+
+				$country = AdminCountry::find($address->country_id);
+				if ($country) {
+					Session::put('currency', $country->id);
+				}
+			}
+
+			$cart = \App\UserModel\Cart\ShoppingCartDetail::where('user_id', $user->id)->where('is_active', 1)->get();
+			if ($cart->count() > 0) {
+				Helper::removeShippingCache($address, $cart, $user->id);
+			}
+
 			$message = Lang::get($this->langFile . '.save-address-success');
 			if ($request->address_id) {
 				$message = Lang::get($this->langFile . '.update-address-success');
@@ -338,10 +429,14 @@ class UserController extends Controller {
 	}
 
 	function getAddressDetail(Request $request) {
+		$languageID = Helper::getLanguage();
+		$languageID = $languageID ? $languageID->id : '';
 		$user = Auth::user();
 		if ($request->address_id && $user) {
 			$address = UserAddress::where('id', $request->address_id)->where('user_id', $user->id)->first();
 			if ($address) {
+				$country = $address->getcountry($languageID);
+				$address->country_info = !empty($country) ? $country[0] : null;
 				return $address;
 			} else {
 				return false;

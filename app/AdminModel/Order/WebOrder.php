@@ -11,6 +11,8 @@ use App\UserModel\PaymentMethod;
 use App\UserModel\PaymentMethodDescription;
 use App\UserModel\OrderDetail;
 use App\AdminModel\Coupon\AdminCoupon;
+use App\AdminModel\Master\WarehouseAddress;
+use App\AdminModel\AdminCountry;
 
 class WebOrder extends Model
 {
@@ -25,20 +27,30 @@ class WebOrder extends Model
         parent::boot();
         static::creating(function ($data)
         {
-            $data->created_by = auth()->user()->id;
+            if (auth()->check() && empty($data->created_by)) {
+                $data->created_by = auth()->user()->id;
+            }
         });
         static::updating(function ($data)
         {
-            $data->updated_by = auth()->user()->id;
+            if (auth()->check()) {
+                $data->updated_by = auth()->user()->id;
+            }
+        });
+        static::saved(function ($model)
+        {
+            \App\UserModel\TemporaryOrder::syncStatusFromOrder($model);
         });
         static::deleting(function ($data)
         {
-            $data->deleted_by = auth()->user()->id;
-            $data->save();
+            if (auth()->check()) {
+                $data->deleted_by = auth()->user()->id;
+                $data->save();
+            }
         });
     }
 
-    public function getAllData($searchText, $sortKey, $sortVal, $pageLength, $filter, $status = '', $getPending = false)
+    public function getAllData($searchText, $sortKey, $sortVal, $pageLength, $filter, $status = '', $getPending = false, $isAdvancePayment = false, $includeFailedCanceled = false, $getOnlyQuotationPO = false)
     {
         switch ($sortKey)
         {
@@ -66,13 +78,19 @@ class WebOrder extends Model
                 }
         }
 
-        if ($getPending)
-        {
-            $query->where('order_status', '=', config('custom_web.Pending'));
-        }
-        else
-        {
-            $query->where('order_status', '!=', config('custom_web.Pending'));
+        if(!$getOnlyQuotationPO) {
+            if ($getPending)
+            {
+                if(!$includeFailedCanceled) {
+                    $query->where('order_status', '=', config('custom_web.Pending'));
+                }
+            }
+            else
+            {
+                $query->where('order_status', '!=', config('custom_web.Pending'));
+            }
+        } else {
+            $query->where('is_from_quotation', 1);
         }
 
         if (isset($filter['orderStatus']))
@@ -95,6 +113,77 @@ class WebOrder extends Model
         if (isset($filter['coupon']))
         {
             $query->where('coupon_id', $filter['coupon']);
+        }
+        if (isset($filter['orderType']))
+        {
+            if (!is_array($filter['orderType']))
+            {
+                $filter['orderType'] = [$filter['orderType']];
+            }
+            $query->whereIn('order_type', $filter['orderType']);
+        }
+        if (isset($filter['customOrderType']))
+        {
+            if (!is_array($filter['customOrderType']))
+            {
+                $filter['customOrderType'] = [$filter['customOrderType']];
+            }
+            $query->whereIn('custom_order_type', $filter['customOrderType']);
+        }
+        
+        if (isset($filter['show_customized_only']) && $filter['show_customized_only'] && !$getOnlyQuotationPO) {
+            $query->whereNotNull('custom_order_type');
+            if ($isAdvancePayment) {
+                $query->where(function ($q) {
+                    $q->where('is_advance_payment_done', 1)
+                      ->orWhereIn('id', function ($sub) {
+                          $sub->select('order_id')
+                              ->from('payment_links')
+                              ->where('status', 'paid');
+                      });
+                });
+            } else {
+                if ($includeFailedCanceled) {
+                    $cancelStatus = config('custom_web.cancel');
+                    $query->where(function ($q) use ($cancelStatus) {
+                        $q->where('order_status', $cancelStatus)
+                        ->orWhere(function ($sub) use ($cancelStatus) {
+                            $sub->where('order_status', '!=', $cancelStatus)
+                                ->where('is_advance_payment_done', 0)
+                                ->whereNotIn('id', function ($sub2) {
+                                    $sub2->select('order_id')
+                                        ->from('payment_links')
+                                        ->where('status', 'paid');
+                                });
+                        });
+                    });
+                } else {
+                    $query->where('is_advance_payment_done', 0)
+                          ->whereNotIn('id', function ($sub) {
+                              $sub->select('order_id')
+                                  ->from('payment_links')
+                                  ->where('status', 'paid');
+                          });
+                }
+            }
+        }
+
+        if (!$includeFailedCanceled) {
+            $cancelStatus = config('custom_web.cancel');
+            $query->where(function($q) use ($cancelStatus) {
+                // Allow non-custom orders
+                $q->whereNull('custom_order_type')
+                // OR allow custom orders that are NOT canceled
+                  ->orWhere(function($sub) use ($cancelStatus) {
+                      $sub->whereNotNull('custom_order_type')
+                          ->where('order_status', '!=', $cancelStatus);
+                  });
+            });
+        }
+
+        if (isset($filter['exclude_customized']) && $filter['exclude_customized'])
+        {
+            $query->whereNull('custom_order_type');
         }
 
         if ($searchText)
@@ -153,6 +242,8 @@ class WebOrder extends Model
         {
             $paginate = config('custom.per_page', 10);
         }
+
+        // dd($query->toSql(), $query->getBindings());
         return $query->paginate($paginate);
     }
 
@@ -742,4 +833,188 @@ class WebOrder extends Model
         return $this->hasOne(AdminCoupon::class, 'id', 'coupon_id')->withTrashed()->first();
     }
 
+    /**
+     * Check if this order is handled by FedEx courier.
+     *
+     * @return bool
+     */
+    public function isFedexOrder()
+    {
+        if (!\App\Helpers\Helper::isFedexEnabled()) {
+            return false;
+        }
+
+        if ($this->carrier === 'FedEx') {
+            return true;
+        }
+
+        if (!empty($this->courier_id)) {
+            $courier = \App\AdminModel\CourierCompany\CourierCompany::find($this->courier_id);
+            if ($courier && strtolower($courier->company_name) === 'fedex') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function canRequestPickup()
+    {
+        if (!$this->isFedexOrder()) { return false; }
+        return $this->shipment_status === 'CREATED'
+            && $this->order_type === 'regular'
+            && $this->order_status == 1 && $this->pickup_status == NULL;
+    }
+
+    /**
+     * Get destination country code for FedEx routing/pricing.
+     *
+     * @return string
+     */
+    public function getDestinationCountryCode()
+    {
+        $shippingAddress = $this->getShippingAddress();
+        if ($shippingAddress) {
+            $country = $shippingAddress->getcountry();
+            if ($country && !empty($country->country_code)) {
+                return strtoupper(trim($country->country_code));
+            }
+        }
+        return 'US';
+    }
+
+    /**
+     * Check if the order is picked up / in-transit with FedEx.
+     * Must have a pickup request made or picked up / in-transit tracking status.
+     *
+     * @return bool
+     */
+    public function isFedexInTransit()
+    {
+        if (!$this->isFedexOrder() || empty($this->tracking_number)) {
+            return false;
+        }
+
+        // Must have had a pickup requested / confirmed or picked up
+        if (empty($this->pickup_status) && empty($this->pickup_confirmation_code)) {
+            return false;
+        }
+
+        // If pickup_status is explicitly picked up
+        if ($this->pickup_status === 'PICKED_UP') {
+            return true;
+        }
+
+        // If fedex_tracking_status is in transit/picked up/departed/at facility
+        $inTransitCodes = ['PU', 'DP', 'AF', 'IT', 'OD'];
+        if (in_array($this->fedex_tracking_status, $inTransitCodes)) {
+            return true;
+        }
+
+        // Order status is Shipped (3) AND pickup was requested/done
+        if ($this->order_status == 3 && !empty($this->pickup_status)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Check if admin can request Return to Shipper.
+     *
+     * @return bool
+     */
+    public function canRequestReturnToShipper()
+    {
+        return $this->isFedexOrder()
+            && !empty($this->tracking_number)
+            && $this->isFedexInTransit()
+            && !in_array($this->order_status, [config('custom_web.cancel', 5), config('custom_web.return', 6), config('custom_web.delivered', 4)])
+            && $this->pickup_status !== 'RETURN_REQUESTED'
+            && $this->pickup_status !== 'RETURNED';
+    }
+
+    public function canUploadTradeDocuments()
+    {
+        if (!$this->isFedexOrder()) { return false; }
+        $shippingAddress = $this->getShippingAddress();
+
+        $shippingCountry = $shippingAddress->country_id ?? null;
+
+        $warehouse = WarehouseAddress::where('is_active', 1)->first();
+        $warehouseCountry = $warehouse->country_id ?? null;
+
+        $isInternational = $shippingCountry && $warehouseCountry 
+                            && $shippingCountry != $warehouseCountry;
+
+        // Allow upload or re-upload before FedEx has picked up the package
+        return $this->shipment_status === 'CREATED'
+            && $this->order_type === 'regular'
+            && in_array($this->order_status, [1, 2]) // Process (1) or Ready to Ship (2)
+            && !$this->isFedexInTransit()
+            && $this->pickup_status !== 'PICKED_UP'
+            && $isInternational;
+    }
+
+    public function getCustomeShippingAddress()
+    {
+        $order = $this->find($this->id);
+        $countryName = '';
+        if (isset($order['custom_billing_country_id']) && $order['custom_billing_country_id']) {
+            $cn = \App\AdminModel\AdminCountryDescription::where('country_id', $order['custom_billing_country_id'])->first();
+            if ($cn) $countryName = $cn->country_name;
+        }
+
+        $shippingAddr = $order->getShippingAddress();
+        $customDetails = json_decode($order->custom_order_details, true);
+        $cust = $customDetails['customer'] ?? [];
+
+        return [
+            'block' => $order['custom_billing_block'] ?: ($cust['block'] ?? ($shippingAddr->block ?? null)),
+            'street' => $order['custom_billing_street'] ?: ($cust['street'] ?? ($shippingAddr->street ?? null)),
+            'floor' => $order['custom_billing_floor'] ?: ($cust['floor'] ?? ($shippingAddr->floor ?? null)),
+            'house_number' => $order['custom_billing_house_number'] ?: ($cust['house_number'] ?? ($shippingAddr->house_number ?? null)),
+            'city' => $order['custom_billing_city'] ?: ($cust['city'] ?? ($shippingAddr->city ?? null)),
+            'state' => !empty($cust['state']) ? $cust['state'] : (!empty($cust['state_or_province_code']) ? $cust['state_or_province_code'] : (!empty($shippingAddr->state_or_province_code) ? $shippingAddr->state_or_province_code : (!empty($shippingAddr->state) ? $shippingAddr->state : null))),
+            'pin_code' => !empty($cust['pin_code']) ? $cust['pin_code'] : ($shippingAddr->pin_code ?? null),
+            'country' => $countryName,
+            'address_detail' => $order['custom_billing_address_detail'] ?: ($cust['address_detail'] ?? ($shippingAddr->address_detail ?? null)),
+            'address_url' => $order['custom_billing_address_url'] ?: ($cust['address_url'] ?? ($shippingAddr->address_url ?? null)),
+        ];
+    }
+
+    /**
+     * Get linked TemporaryOrder model if available
+     *
+     * @return \App\UserModel\TemporaryOrder|null
+     */
+    public function temporaryOrder()
+    {
+        $tempId = $this->getTemporaryOrderId();
+        if ($tempId) {
+            return \App\UserModel\TemporaryOrder::where('id', $tempId)
+                ->where('user_id', $this->user_id)
+                ->first();
+        }
+        return null;
+    }
+
+    /**
+     * Extract temporary_order_id from custom_order_details JSON
+     *
+     * @return int|string|null
+     */
+    public function getTemporaryOrderId()
+    {
+        if (!empty($this->custom_order_details)) {
+            $details = is_array($this->custom_order_details)
+                ? $this->custom_order_details
+                : json_decode($this->custom_order_details, true);
+
+            if (isset($details['temporary_order_id']) && !empty($details['temporary_order_id'])) {
+                return $details['temporary_order_id'];
+            }
+        }
+        return null;
+    }
 }

@@ -20,7 +20,9 @@ class OrderNotCompleteExport implements FromView, ShouldAutoSize
         $pendingData = AdminOrderStatus::where('order_status', 'LIKE', '%' . 'Pending' . '%')->pluck('id')->first();
 
         return view('admin.order.order.order_detail_export', [
-            'data' => WebOrder::where('order_status', $pendingData)->get()
+            'data' => WebOrder::where('order_status', $pendingData)
+                        ->whereNull('custom_order_type')
+                        ->get()
         ]);
     }
 

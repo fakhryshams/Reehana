@@ -158,12 +158,13 @@
             $("body").removeClass("no-scroll");
         });
         $("select[name=filter]").change(function() {
-            $(".show_more").attr('data-page', 1);
-            applyFilter();
+            applyFilter(true);
         });
         showMore('{{$pageLimit}}');
         setImageInlineCSS();
-        //applyFilter();
+        @if(request()->routeIs('web.product.new_arrivals'))
+        history.replaceState(null, null, '/whats-new');
+        @endif
     });
 
     $(window).scroll(function() {
@@ -182,7 +183,7 @@
                 applyscroll = false;
                 $("#preloader").fadeIn();
                 $(".show_more").attr('data-page', parseInt(value) + 1);
-                applyFilter();
+                applyFilter(false);
             }
 
         }
@@ -233,8 +234,10 @@
         });
     }
 
-    function applyFilter() {
-        //alert("Appy Filter Called");
+    function applyFilter(resetPage) {
+        if (resetPage) {
+            $(".show_more").attr('data-page', 1);
+        }
         $.ajax({
             type: 'POST',
             url: "{{route('web.product.apply-filter')}}",
@@ -249,7 +252,6 @@
                 '_token': '{{ csrf_token()}}',
                 'page': $(".show_more").attr('data-page'),
                 'sortby': $("select[name=filter]").val(),
-                'redirectUrl': '{{$redirectUrl}}',
                 'filterType': '{{$filterType}}',
                 'slug': '{{$slug}}',
                 'showIn': '{{isset($showIn)?$showIn:""}}',
@@ -282,11 +284,24 @@
                 }
 
                 $(".filter-body").html(data.filterPage);
-                var currentPage = parseInt($(".show_more").attr('data-page'));
-                if (currentPage <= 1) {
+                if (resetPage) {
                     $(".products-list .row").html(data.productPage);
                 } else {
-                    $(".products-list .row").append(data.productPage);
+                    var tempContainer = $('<div>').html(data.productPage);
+                    tempContainer.find('.col-md-4').each(function() {
+                        var productId;
+                        var hiddenInput = $(this).find('input[type="hidden"]');
+                        if (hiddenInput.length) {
+                            var cls = hiddenInput.attr('class') || '';
+                            var match = cls.match(/image_(\d+)/);
+                            if (match) {
+                                productId = match[1];
+                            }
+                        }
+                        if (!productId || $(".products-list .row").find('.image_' + productId).length === 0) {
+                            $(".products-list .row").append(this);
+                        }
+                    });
                 }
                 $(".results").text(data.productCountText);
                 binding();
@@ -294,9 +309,7 @@
                 showMore(data.pageLimit);
                 bindFilterUIClick();
                 changeCategory('{{$filterType}}');
-                /*
-                 * To change Browser url
-                 */
+
                 /*
                  * For responsive view - active tab
                  */
@@ -419,9 +432,9 @@
          */
         $(".clear-all").unbind('click');
         $(".clear-all").click(function() {
-			$(".show_more").attr('data-page', 1);
+			
 			var filtertype = '{{$filterType}}';
-            //            $("input[name='category[]']").prop('checked', false);
+            $("input[name='category[]']").prop('checked', false);
             $("input[name='color[]']").prop('checked', false);
             $("input[name='price']").prop('checked', false);
             $("input[name='size[]']").prop('checked', false);
@@ -429,7 +442,7 @@
 			{
             $("input[name='brand[]']").prop('checked', false);
             }
-			applyFilter();
+			applyFilter(true);
             $(".products-and-filters").removeClass("showFilters").addClass("hideFilters");
             $("body").removeClass("no-scroll");
 
@@ -443,22 +456,22 @@
         $(".clear-category").unbind('click');
         $(".clear-category").click(function() {
             $("input[name='category[]']").prop('checked', false);
-            applyFilter();
+            applyFilter(true);
         });
         $(".clear-color").unbind('click');
         $(".clear-color").click(function() {
             $("input[name='color[]']").prop('checked', false);
-            applyFilter();
+            applyFilter(true);
         });
         $(".clear-price").unbind('click');
         $(".clear-price").click(function() {
             $("input[name='price']").prop('checked', false);
-            applyFilter();
+            applyFilter(true);
         });
         $(".clear-size").unbind('click');
         $(".clear-size").click(function() {
             $("input[name='size[]']").prop('checked', false);
-            applyFilter();
+            applyFilter(true);
         });
         /*
          * /.Filter Clear button
@@ -478,7 +491,7 @@
                     $(this).prop('checked', false);
                 });
             }
-            applyFilter();
+            applyFilter(true);
         });
 
         $(".check-group .checkbox").unbind('change');
@@ -495,13 +508,13 @@
             } else {
                 $(this).parent().prev(".check-group-header-filter").find("input").prop("checked", false);
             }
-            applyFilter();
+            applyFilter(true);
         });
 
         $(".input-filter").unbind('change');
         $(".input-filter").change(function() {
             //lastClick = $(this).attr('data-filter-type');
-            applyFilter();
+            applyFilter(true);
         });
 
         $(".filters .acc-content .more").unbind('click');
@@ -526,8 +539,7 @@
             $("input[name='color[]']").prop('checked', false);
             $("input[name='size[]']").prop('checked', false);
             $("input[name='price[]']").prop('checked', false);
-            $(".show_more").attr('data-page', 1);
-            applyFilter();
+            applyFilter(true);
         });
 
     }

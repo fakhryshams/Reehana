@@ -116,6 +116,9 @@
         /*
          * OnLoad
          */
+        $(document).on('show.bs.collapse', '.collapse', function () {
+            $('.collapse').not(this).collapse('hide');
+        });
         var colorId = $(".select-color").select2("val")
         var sizeId = $(".select-size").select2("val")
         if (colorId || sizeId)
@@ -138,7 +141,7 @@
         });
     });
 
-    function getColorSizeHTML(colorId, sizeId, onlyColorId, onlySizeId, keepOpenColorId)
+    function getColorSizeHTML(colorId, sizeId, onlyColorId, onlySizeId, keepOpenColorId, keepOpenSizeId)
     {
         $.ajax({
             type: 'POST',
@@ -176,6 +179,14 @@
                     }
                 } else if (onlySizeId) {
                     $('#size-section-' + onlySizeId).replaceWith(data);
+                    // Restore the accordion open state after replaceWith has injected new DOM
+                    if (keepOpenSizeId) {
+                        var $collapseEl = $('#size-section-' + keepOpenSizeId + ' .collapse');
+                        $collapseEl.addClass('show');
+                        $('#size-section-' + keepOpenSizeId + ' [data-toggle="collapse"]')
+                            .removeClass('collapsed')
+                            .attr('aria-expanded', 'true');
+                    }
                 } else {
                     $(".bind-html").html(data);
                 }
@@ -503,20 +514,37 @@
             data: formData,
             processData: false,
             contentType: false,
-            success: function (response) {
-                btn.prop('disabled', false).text('Save');
-                if (response.status === 'success') {
-                    show_success(response.message);
-                    getColorSizeHTML(allColors, allSizes, null, sizeId);
-                } else {
-                    show_error('{{__("admin.swal_error")}}', response.message);
-                }
-            },
+                success: function (response) {
+                    btn.prop('disabled', false).text('Save');
+                    if (response.status === 'success') {
+                        show_success(response.message);
+                        getColorSizeHTML(allColors, allSizes, null, sizeId, null, sizeId);
+                    } else {
+                        show_error('{{__("admin.swal_error")}}', response.message);
+                    }
+                },
             error: function (xhr) {
                 btn.prop('disabled', false).text('Save');
                 show_error('{{__("admin.swal_error")}}', '{{__("admin.swal_error_message")}}');
             }
         });
+    });
+
+    // Unsaved changes detection – show red Save button in accordion header when fields change
+    $(document).on('change input', '.color-section-wrapper .card-body :input, .size-section-wrapper .card-body :input', function () {
+        var $section = $(this).closest('.color-section-wrapper, .size-section-wrapper');
+        $section.find('.btn-save-color-header, .btn-save-size-header').show();
+    });
+
+    // Header Save button click – trigger the same logic as the bottom Save button
+    $(document).on('click', '.btn-save-color-header', function () {
+        var colorId = $(this).data('color-id');
+        $('#color-section-' + colorId).find('.btn-save-color').trigger('click');
+    });
+
+    $(document).on('click', '.btn-save-size-header', function () {
+        var sizeId = $(this).data('size-id');
+        $('#size-section-' + sizeId).find('.btn-save-size').trigger('click');
     });
 
 </script>

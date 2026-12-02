@@ -57,7 +57,7 @@ return [
         0 => 2, //2=Visa
         1 => 1, //1=Knet
         2 => 2, //2=Visa
-        4 => 4, //4=Shop From Store
+        4 => 4, //4=Pay At Shop
 		5 => 5,
     ],
     /*
@@ -65,7 +65,7 @@ return [
      */
     'phone_min_length_payment'   => 11,
     'reamin_min_quantity'        => 3,
-    'apply_discount'             => false,
+    'apply_discount'             => true,
     'discount'                   => 0, //Discount in Perccentage
     /*
      * Coupon Card
@@ -73,6 +73,19 @@ return [
     'show_coupon_card'           => true, //true=Show,false=Hide
     'initials'                   => [1 => 'one', 2 => 'two', 3 => 'three', 4 => 'four'],
     'initials_front'             => ['one' => 1, 'two' => 2, 'three' => 3, 'four' => 4],
-    'payment_type'               => ['1' => 'knet', '2' => 'cc', '4' => 'Shop From Store','5' => 'Digital Payment'],
+    'payment_type'               => ['1' => 'knet', '2' => 'cc', '4' => 'Pay At Shop', '5' => 'cc', '6' => 'Pay At Shop'],
+    /* Fedex Status */
+    'fedex_status'               => [
+        'HL' => 'Hold at Location',
+        'OC' => 'Ready to Ship',
+        'PU' => 'Picked Up',
+        'DP' => 'Departed',
+        'AF' => 'At facility',
+        'IT' => 'In Transit',
+        'DL' => 'Delivered',
+        'CA' => 'Cancelled',
+        'RE' => 'Return',
+        'RS' => 'Return',
+    ],
 ];
 

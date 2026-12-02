@@ -184,7 +184,7 @@
                                 </div>
                             </div>
                         </div>
-						                        <div class="row">
+                        <div class="row">
                             <div class="col-xs-12 col-md-2">
                                 <div class="form-group">
                                     <label>Length</label>
@@ -333,12 +333,12 @@
                                                         ?>
 
                                                         <div class="form-group">
-                                                             <select class="form-control select2 {{config('custom.select2-css')}} mono-{{$data->id}} m-{{$k}}" data-dropdown-css-class="{{config('custom.select2-css')}}" name="placement[{{$data->id}}][]" multiple="" required>
-                                                                 <option value="select_all">{{__('admin.select_all')}}</option>
-                                                                 @foreach($placement as $record)
-                                                                 <option value="{{$record->id}}" selected>{{$record->placement_name}} {{$record->placement_desc}} {{$record->placement_size}}"</option>
-                                                                 @endforeach
-                                                             </select>
+                                                            <select class="form-control select2 {{config('custom.select2-css')}} mono-{{$data->id}} m-{{$k}}" data-dropdown-css-class="{{config('custom.select2-css')}}" name="placement[{{$data->id}}][]" multiple="" required>
+                                                                <option value="select_all">{{__('admin.select_all')}}</option>
+                                                                @foreach($placement as $record)
+                                                                <option value="{{$record->id}}" selected>{{$record->placement_name}} {{$record->placement_desc}} {{$record->placement_size}}"</option>
+                                                                @endforeach
+                                                            </select>
                                                         </div>
 
                                                     </td>
@@ -782,7 +782,6 @@ $('.newarr').select2();
         $("#have_price_variant").change(function() {
             //sizePriceVarient($("#have_price_variant"));
         });
-
         $(document).on('change', 'select[name^="placement"]', function() {
             var $select = $(this);
 

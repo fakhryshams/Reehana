@@ -192,7 +192,7 @@
                                             ?>
                                             @endforeach
                                         </td>
-                                        <td class="text-center reorder-exclude"><img class="logo-table text-center" src="{{asset(Storage::url($defaultImage->image_thumb_url))}}" onclick="showDetails(this.src)" onerror="this.onerror=null;this.src='{{ asset(Storage::url('default.png'))}}'"/>
+                                        <td class="text-center reorder-exclude"><img class="logo-table text-center" src="{{asset(Storage::url($defaultImage ? $defaultImage->image_thumb_url : 'default.png'))}}" onclick="showDetails(this.src)" onerror="this.onerror=null;this.src='{{ asset(Storage::url('default.png'))}}'"/>
                                         <td class="text-center">
                                             @if($record->is_active)
                                             <span class="{{config('custom.badge-success','badge bg-success')}}">{{__('admin.active')}}</span>

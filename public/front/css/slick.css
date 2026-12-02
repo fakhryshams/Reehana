@@ -529,11 +529,25 @@
         text-align: right;
     }
     html, body {
-        height: 99%;    
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
     }
     .header {
         position: static;
         height: auto;
+    }
+    .wrapper,
+    .confirmation,
+    .container,
+    .order,
+    .prod-summary,
+    .order-details,
+    .billing-summary,
+    .order-summary,
+    .cart-details {
+        height: auto !important;
+        min-height: 0 !important;
     }
     .instruction .col-md-3 {
         width: 24%;

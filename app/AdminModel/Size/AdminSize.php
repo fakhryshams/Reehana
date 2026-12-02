@@ -28,7 +28,9 @@ class AdminSize extends Model
         });
 
         static::updating(function ($data) {
-            $data->updated_by = auth()->user()->id;
+            if(isset(auth()->user()->id)) {
+                $data->updated_by = auth()->user()->id;
+            }
         });
 
         static::deleting(function ($data) {
@@ -148,7 +150,9 @@ class AdminSize extends Model
          * Get Product Id
          */
 
-        $query = AdminProduct::where(['is_active' => 1])->where('have_size', 1)->where('is_active_category', 1);
+        $query = AdminProduct::where('have_size', 1);
+        $query = \App\Helpers\Helper::applyCategoryVisibility($query);
+        $query = \App\Helpers\Helper::applyProductVisibility($query);
         if ($filterType == 'latest_collection') {
             $query->where('is_latest_collection', 1);
         } else if ($filterType == 'new_arrivals') {

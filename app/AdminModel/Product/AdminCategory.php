@@ -29,7 +29,9 @@ class AdminCategory extends Model
         });
 
         static::updating(function ($data) {
-            $data->updated_by = auth()->user()->id;
+            if(isset(auth()->user()->id)) {
+                $data->updated_by = auth()->user()->id;
+            }
         });
 
         static::deleting(function ($data) {
@@ -210,7 +212,7 @@ class AdminCategory extends Model
         return $query->get();
     }
 
-    public static function getCategoriesFront($categoryId = "", $categoryIdByType = [], $showIn = "", $filterType = "", $price = "", $color = "", $search = "", $size = "", $brand = "", $mainCategoryId = false, $searchedProductCategoryIds = false, $user = null)
+    public static function getCategoriesFront($categoryId = "", $categoryIdByType = [], $showIn = "", $filterType = "", $price = "", $color = "", $search = "", $size = "", $brand = "", $mainCategoryId = false, $searchedProductCategoryIds = false)
     {
         /*
          * Get Products Id and then get category id of those products
@@ -218,7 +220,9 @@ class AdminCategory extends Model
         $productCategories = [];
 
         if ($price || $size || $color || $filterType) {
-            $query = AdminProduct::where('is_active', 1)->where('is_active_category', 1);
+            $query = AdminProduct::query();
+            $query = \App\Helpers\Helper::applyCategoryVisibility($query);
+            $query = \App\Helpers\Helper::applyProductVisibility($query);
 
             if ($filterType == 'latest_collection') {
                 $query->where('is_latest_collection', 1);
@@ -295,11 +299,12 @@ class AdminCategory extends Model
              */
         }
 
-        if (isset($user) && !empty($user->id) && $user->id == '7') {
-            $query = AdminCategory::where('parent_id', 0)->orderBy('sorting', 'asc');
+        if (\App\Helpers\Helper::isPhysicalStoreUser()) {
+            $query = AdminCategory::where('parent_id', 0);
         } else {
-            $query = AdminCategory::where(['is_active' => 1, 'parent_id' => 0])->orderBy('sorting', 'asc');
+            $query = AdminCategory::where(['is_active' => 1, 'parent_id' => 0]);
         }
+        $query->orderBy('sorting', 'asc');
         if ($searchedProductCategoryIds) {
             
             $query->orWhereIn('id', $searchedProductCategoryIds);
@@ -373,10 +378,21 @@ class AdminCategory extends Model
             $categoryIdByType = AdminCategory::getShopByBrandCategory($search, $filteredBrand, $filteredBrandIds);
         }
 
-        if (is_array($parentId) && $parentId) {
-            $query = $this->where(['is_active' => 1])->whereIn('parent_id', $parentId);
+        if (\App\Helpers\Helper::isPhysicalStoreUser()) {
+            if (is_array($parentId) && $parentId) {
+                $query = $this->whereIn('parent_id', $parentId);
+            } else {
+                $query = $this->where('parent_id', $parentId);
+            }
+            if (!$filterType) {
+                $query->where('is_active', 1);
+            }
         } else {
-            $query = $this->where(['is_active' => 1, 'parent_id' => $parentId]);
+            if (is_array($parentId) && $parentId) {
+                $query = $this->where(['is_active' => 1])->whereIn('parent_id', $parentId);
+            } else {
+                $query = $this->where(['is_active' => 1, 'parent_id' => $parentId]);
+            }
         }
         if ($filterType) {
             $query->whereIn('id', $categoryIdByType);
@@ -396,7 +412,7 @@ class AdminCategory extends Model
         return $getIds ? $query->pluck('id') : $query->get();
     }
 
-    public function getChildFront2($parentId, $getIds = false, $filterType = "", $search = "", $appliedFilter = [], $searchedProductIds = false, $user = null)
+    public function getChildFront2($parentId, $getIds = false, $filterType = "", $search = "", $appliedFilter = [], $searchedProductIds = false)
     {
         $categoryIdByType = [];
 
@@ -407,7 +423,7 @@ class AdminCategory extends Model
         } else if ($filterType == 'sale') {
             $categoryIdByType = AdminCategory::getSaleCategory();
         } else if ($filterType == 'product') {
-            $categoryIdByType = AdminCategory::getProductTypeCategory($search, $user);
+            $categoryIdByType = AdminCategory::getProductTypeCategory($search);
         } else if ($filterType == 'shop_by_brand') {
             $filteredBrand    = isset($_GET['b']) ? $_GET['b'] : false;
             $filteredBrandIds = (isset($appliedFilter['brand']) && $appliedFilter['brand']) ? $appliedFilter['brand'] : false;
@@ -416,10 +432,15 @@ class AdminCategory extends Model
         $query = DB::table('admin_categories');
         $query = $query->select('admin_categories.*');
         $query = $query->leftJoin('admin_categories_description', 'admin_categories_description.categories_id', '=', 'admin_categories.id');
-        if (isset($user) && !empty($user->id) && $user->id == '7') {
-            $query = $query->where('admin_categories.parent_id', $parentId);
+        $query = $query->where('admin_categories.parent_id', $parentId);
+        if (\App\Helpers\Helper::isPhysicalStoreUser()) {
+            if ($filterType) {
+                // For store users with filter type, category validation is handled by $categoryIdByType
+            } else {
+                $query->where('admin_categories.is_active', 1);
+            }
         } else {
-            $query = $query->where(['admin_categories.is_active' => 1, 'admin_categories.parent_id' => $parentId]);
+            $query->where('admin_categories.is_active', 1);
         }
 
         if ($filterType) {
@@ -454,7 +475,10 @@ class AdminCategory extends Model
     public static function getLatestCollectionCategory()
     {
         $result     = [];
-        $productsId = AdminProduct::where(['is_latest_collection' => 1, 'is_active' => 1])->pluck('id')->toArray();
+        $query = AdminProduct::where('is_latest_collection', 1);
+        $query = \App\Helpers\Helper::applyCategoryVisibility($query);
+        $query = \App\Helpers\Helper::applyProductVisibility($query);
+        $productsId = $query->pluck('id')->toArray();
         if ($productsId) {
             $result = AdminProductCategory::whereIn('products_id', $productsId)->pluck('categories_id')->toArray();
         }
@@ -464,7 +488,10 @@ class AdminCategory extends Model
     public static function getNewArrivalCategory()
     {
         $result     = [];
-        $productsId = AdminProduct::where(['is_new_arrival' => 1, 'is_active' => 1])->pluck('id')->toArray();
+        $query = AdminProduct::where('is_new_arrival', 1);
+        $query = \App\Helpers\Helper::applyCategoryVisibility($query);
+        $query = \App\Helpers\Helper::applyProductVisibility($query);
+        $productsId = $query->pluck('id')->toArray();
         if ($productsId) {
             $result = AdminProductCategory::whereIn('products_id', $productsId)->pluck('categories_id')->toArray();
         }
@@ -482,7 +509,10 @@ class AdminCategory extends Model
             $brand = $filteredBrandIds;
         }
         $result     = [];
-        $productsId = AdminProduct::where(['is_active' => 1])->where('is_active_category', 1)->whereNotNull('brand_id');
+        $query = AdminProduct::whereNotNull('brand_id');
+        $query = \App\Helpers\Helper::applyCategoryVisibility($query);
+        $query = \App\Helpers\Helper::applyProductVisibility($query);
+        $productsId = $query;
         if ($brand) {
             $productsId->whereIn('brand_id', $brand);
             //dd($productsId->pluck('id'));
@@ -497,35 +527,34 @@ class AdminCategory extends Model
     public static function getSaleCategory()
     {
         $result     = [];
-        $productsId = AdminProduct::where(['is_product_sale_price_null' => 0, 'is_active' => 1])->where('is_active_category', 1)->pluck('id')->toArray();
+        $query = AdminProduct::where('is_product_sale_price_null', 0);
+        $query = \App\Helpers\Helper::applyCategoryVisibility($query);
+        $query = \App\Helpers\Helper::applyProductVisibility($query);
+        $productsId = $query->pluck('id')->toArray();
         if ($productsId) {
             $result = AdminProductCategory::whereIn('products_id', $productsId)->pluck('categories_id')->toArray();
         }
         return $result;
     }
 
-    public static function getProductTypeCategory($search = "", $user = null)
+    public static function getProductTypeCategory($search = "")
     {
-        if (!isset($user)) {
-            $user = auth()->user();
-        }
         $result     = [];
-        if (isset($user) && !empty($user->id) && $user->id == '7') {
-            $productsId = AdminProduct::where('product_quantity', '>', 0)->pluck('id')->toArray();
-        } else {
-            $productsId = AdminProduct::where(['is_active' => 1])->where('is_active_category', 1)->pluck('id')->toArray();
-        }
+        $query = AdminProduct::query();
+        $query = \App\Helpers\Helper::applyCategoryVisibility($query);
+        $query = \App\Helpers\Helper::applyProductVisibility($query);
+        $productsId = $query->pluck('id')->toArray();
         if ($productsId) {
             $result = AdminProductCategory::whereIn('products_id', $productsId);
             if ($search) {
                 $productSearch  = AdminProductDescription::orWhere('products_name', 'LIKE', '%' . $search . '%')->pluck('products_id')->toArray();
                 $categorySearch = AdminCategoryDescription::orWhere('categories_name', 'LIKE', '%' . $search . '%')->pluck('categories_id');
                 if (count($productSearch)) {
-                    if (isset($user) && !empty($user->id) && $user->id == '7') {
-                        $productSearch = AdminProduct::whereIn('id', $productSearch)->where('product_quantity', '>', 0)->pluck('id')->toArray();
-                    } else {
-                        $productSearch = AdminProduct::whereIn('id', $productSearch)->where('is_active', 1)->pluck('id')->toArray();
-                    }
+
+                    $productSearchQuery = AdminProduct::whereIn('id', $productSearch);
+                    $productSearchQuery = \App\Helpers\Helper::applyCategoryVisibility($productSearchQuery);
+                    $productSearchQuery = \App\Helpers\Helper::applyProductVisibility($productSearchQuery);
+                    $productSearch = $productSearchQuery->pluck('id')->toArray();
                     if (count($productSearch) > 0) {
 
                         $result->whereIn('products_id', $productSearch);
@@ -553,7 +582,9 @@ class AdminCategory extends Model
     public static function getProductByCategory($slug = '', $search = '')
     {
         $language = \App\Helpers\Helper::getLanguage();
-        $query    = AdminProduct::where(['is_active' => 1])->where('is_active_category', 1)->orderBy('sorting', 'asc');
+        $query    = AdminProduct::orderBy('sorting', 'asc');
+        $query    = \App\Helpers\Helper::applyCategoryVisibility($query);
+        $query    = \App\Helpers\Helper::applyProductVisibility($query);
         if ($slug) {
             $categoryId = AdminCategory::where('categories_slug', $slug)->pluck('id');
             if ($categoryId) {

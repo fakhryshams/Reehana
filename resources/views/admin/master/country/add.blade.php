@@ -55,8 +55,7 @@
                             @endforeach
                         </div>
                         <div class="row">
-                            @if(false)
-                            <div class="col-md-4 col-sm-12">
+                            <div class="col-md-3 col-sm-12">
                                 <div class="form-group">
                                     <label>{{__('admin.country_code')}}</label><span class="required"></span>
                                     <input name="country_code" type="text" class="text-uppercase form-control length-4 {{ $errors->has('shipping_charge') ?'is-invalid':'' }}" placeholder="{{__('admin.country_code')}}" value="{{old('country_code')}}">
@@ -65,8 +64,16 @@
                                     @endif
                                 </div>
                             </div>
-                            @endif
-                            <div class="col-md-6 col-sm-12">
+                            <div class="col-md-3 col-sm-12">
+                                <div class="form-group">
+                                    <label>FedEx Account Number</label>
+                                    <input name="fedex_account_number" type="text" class="form-control" placeholder="e.g. 740980114" value="{{old('fedex_account_number')}}">
+                                    @error('fedex_account_number')
+                                    <div class="text-red">{{ $message }}</div>
+                                    @endif
+                                </div>
+                            </div>
+                            <div class="col-md-3 col-sm-12">
                                 <div class="form-group">
                                     <label>{{__('admin.currency_code')}}</label><span class="required"></span>
                                     <input name="currency_code" type="text" class="text-uppercase form-control length-4 {{ $errors->has('shipping_charge') ?'is-invalid':'' }}" placeholder="{{__('admin.currency_code')}}" value="{{old('currency_code')}}">
@@ -75,7 +82,7 @@
                                     @endif
                                 </div>
                             </div>
-                            <div class="col-md-6 col-sm-12">
+                            <div class="col-md-3 col-sm-12">
                                 <div class="form-group">
                                     <label>{{__('admin.currency_rate')}}</label><span class="required"></span>
                                     <input name="currency_rate" type="text" class="form-control number-input length-100 {{ $errors->has('currency_rate') ?'is-invalid':'' }}" placeholder="{{__('admin.currency_rate')}}" value="{{old('currency_rate')}}">

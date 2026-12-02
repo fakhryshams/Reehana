@@ -31,7 +31,7 @@
                             <th style="font-weight: normal; padding: 10px; text-align: left; background: #efefef;">Description &amp; Status</th>
                         </tr>
                         <?php
-                        $conversionRate = $orderDetail->currency_rate ? $orderDetail->currency_rate : 1;
+                        $conversionRate = 1;
                         ?>
                         @forelse($orderProductDetail as $record)
                         <?php

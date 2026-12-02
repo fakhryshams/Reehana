@@ -26,7 +26,9 @@ class MonogramFontStyle extends Model
         });
 
         static::updating(function ($data) {
-            $data->updated_by = auth()->user()->id;
+            if(isset(auth()->user()->id)) {
+                $data->updated_by = auth()->user()->id;
+            }
         });
 
         static::deleting(function ($data) {

@@ -79,11 +79,12 @@
                                         ?>
                                         <td>{{$user?ucfirst($user->first_name):''}} {{$user?ucfirst($user->last_name):''}}</td>
                                         <td>{{$user?$user->email:''}}</td>
-                                        <td class="text-center">{{Helper::formatNumber($record->order_total)}} <small> {{$currency?$currency->code:config('custom.currency')}}</small></td>
-                                        <td class="text-center"><span class="badge {{$badgeColor[$record->order_status]}}">{{$orderStatus}}</span></td>
+                                        <td class="text-center">{{Helper::formatNumber($record->order_total)}} <small> {{ $record->currency_code 
+    ?? ($currency ? $currency->code : config('custom.currency')) }}</small></td>
+                                        <td class="text-center"><span class="badge {{ $badgeColor[$record->order_status] ?? 'badge-secondary' }}">{{$orderStatus}}</span></td>
                                         <td class="text-center">{{$userAddressCountry?$userAddressCountry->country_name:""}}</td>
                                         <td class="text-center">{{\Carbon\Carbon::parse($record->created_at)->format(config('custom.php_datetime_format'))}}</td>
-                                        <td class="text-center">{{$paymentMethod?$paymentMethod->payment_method_name:''}}</td>
+                                        <td class="text-center">{{ Helper::getPaymentMethodByID($record->payment_method) ?: ($paymentMethod?$paymentMethod->payment_method_name:'') }}</td>
                                         <td class="text-center">{{$record->user_agent_name ? $record->user_agent_name : '-'}}</td>
                                         @canany([config('custom_middleware.edit_order')])
                                         <td class="text-center">

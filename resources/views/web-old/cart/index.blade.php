@@ -490,14 +490,6 @@ if ($user)
                         {
                             $gift_wrap = session('gift_wrap');
                         }
-                        $giftBoxSetting = $setting->firstWhere('setting_key', 'Gift Box');
-                        $giftBoxAmount = $setting->firstWhere('setting_key', 'Gift Box Amount')->setting_val;
-                        $giftBoxMinPriceVal = $setting->firstWhere('setting_key', 'Gift Box Min Amount')->setting_val;
-                        $gift_box = ['is_gift' => 0, 'title' => '', 'message' => ''];
-                        if (session('gift_box'))
-                        {
-                            $gift_box = session('gift_box');
-                        }
                         ?>
                         @if($setting['31']->setting_val ==1 && count($cart) > 0)
 
@@ -543,7 +535,7 @@ if ($user)
                                                 <i class="fa fa-info-circle" id="tt"></i>
                                                 <span class="tt-text" title="{!! $setting['34']->setting_val !!}" >{!! $setting['34']->setting_val !!}</span>
                                             </span>
-                                            @endif
+                                             @endif
                                         </div>
                                         <div class="prod-price gift-amount">{{$giftAmount > 0 ? Helper::formatNumber(($giftAmount * $currency->value) )  : '0.000'  }}  {{$currencyCode}}</div>
 
@@ -564,60 +556,6 @@ if ($user)
                             </div>
                         </div>
 
-                        @endif
-                        @if($giftBoxSetting->setting_val == 1 && count($cart) > 0)
-                        <?php
-                        $giftBoxMinPrice = $giftBoxMinPriceVal * $currency->value;
-                        if ($total >= $giftBoxMinPrice)
-                        {
-                            $giftBoxAmount = 0;
-                        }
-                        ?>
-                        <div class="cart-item main-info gift-wrap-item">
-                            <div class="v-flex">
-                                <div class="gift-wrap-item-container">
-                                    <div class="prod-image">
-                                        @php
-                                            $giftBoxImageSetting = $setting->firstWhere('setting_key', 'Gift Box Image');
-                                            $giftBoxImageUrl = $giftBoxImageSetting && $giftBoxImageSetting->setting_val
-                                                ? asset(Storage::url($giftBoxImageSetting->setting_val))
-                                                : asset('front/img/giftwrap.png');
-                                        @endphp
-                                        <a href="#"><img src="{{ $giftBoxImageUrl }}"></a>
-                                    </div>
-                                    <div class="options v-flex">
-                                        <div class="h-flex">
-                                            <div class="checkbox">
-                                                <input type="checkbox" name="add-gift-box" id="gift_box"  {{$gift_box['is_gift'] == 1? 'checked': ''}} value="1">
-                                                <label>{{__('web.add_gift_box')}}</label>
-                                            </div>
-                                            @php
-                                                $giftBoxDesc = trim(str_replace("\xc2\xa0", '', html_entity_decode(strip_tags($setting->firstWhere('setting_key', 'Gift Box Message')->setting_val ?? ''))));
-                                            @endphp
-                                            @if ($giftBoxDesc !== '')
-                                            <span class="tt">
-                                                <i class="fa fa-info-circle"></i>
-                                                <span class="tt-text">{!! $setting->firstWhere('setting_key', 'Gift Box Message')->setting_val !!}</span>
-                                            </span>
-                                            @endif
-                                        </div>
-                                        <div class="prod-price gift-box-amount">{{$giftBoxAmount > 0 ? Helper::formatNumber(($giftBoxAmount * $currency->value) )  : '0.000'  }}  {{$currencyCode}}</div>
-                                    </div>
-                                </div>
-                                <div class="prod-details">
-                                    <div class="gift-wrap-information">
-                                        <div class="form-item">
-                                            <label>{{__('web.title')}}</label>
-                                            <input type="text" name="gift_box_title" maxlength="20" class="gift_box_title" value="{{$gift_box['title']}}">
-                                        </div>
-                                        <div class="form-item">
-                                            <label>{{__('web.message')}}</label>
-                                            <textarea name="gift_box_message" class="gift_box_message" maxlength="40">{{$gift_box['message']}}</textarea>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
                         @endif
                     </div>
                 </div>
@@ -720,12 +658,6 @@ if ($user)
                             <div class="item-price gift_wrap_price">{{$giftAmount > 0 ? Helper::formatNumber(($giftAmount * $currency->value)) : '0.000' }} {{$currencyCode}}</div>
                         </div>
                         @endif
-                        @if($giftBoxSetting->setting_val == 1)
-                        <div class="total gift_box_item {{$gift_box['is_gift'] == 1? 'show': 'hide'}}" >
-                            <div class="item">{{__('web.gift_box')}}</div>
-                            <div class="item-price gift_box_price">{{$giftBoxAmount > 0 ? Helper::formatNumber(($giftBoxAmount * $currency->value)) : '0.000' }} {{$currencyCode}}</div>
-                        </div>
-                        @endif
                         @if(config('custom_web.apply_discount') )
                         <?php
                         $coup = 'hide';
@@ -747,13 +679,6 @@ if ($user)
                             if ($gift_wrap['is_gift'] == 1)
                             {
                                 $finalTotal = $finalTotal + ($giftAmount * $currency->value);
-                            }
-                        }
-                        if ($giftBoxSetting->setting_val == 1)
-                        {
-                            if ($gift_box['is_gift'] == 1)
-                            {
-                                $finalTotal = $finalTotal + ($giftBoxAmount * $currency->value);
                             }
                         }
                         ?>

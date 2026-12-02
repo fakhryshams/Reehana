@@ -100,11 +100,14 @@ if ($user) {
 
             </ul>
         </div>
-        @if(count($cart)>0)
         <div class="actions h-flex">
+            @if(isset(auth()->user()->user_type) && auth()->user()->user_type == "physical_store_user")
+            <button class="btn btn-secondary view_cart">{{__('web.customized_order')}}</button>
+            @endif
             <button class="btn btn-secondary view_cart">{{__('web.view_cart')}}</button>
-            <button class="btn btn-primary place_order">{{__('web.place_order')}}</button>
+            @if(count($cart)>0)
+                <button class="btn btn-primary place_order">{{__('web.place_order')}}</button>
+            @endif
         </div>
-        @endif
     </div>
 </div>

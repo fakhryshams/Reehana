@@ -410,6 +410,7 @@ $countryDescription = $record->getCountryDescription($language->id)
         });
         $(".show_intl_box").click(function ()
         {
+            $("#preloader").stop(true, true).removeClass("show").fadeOut("slow");
             var finalTotalValue = $("input[name=sub_total_price_detail]").val();
             var modalText = "{{__('web.intl_ship_message_empty_cart')}}";
             if (parseFloat(finalTotalValue) > 0)
@@ -779,7 +780,11 @@ if ($errors->any()) {
                  var formData = $('form').serializeArray();
                 
           var phone = $('#changeMobile').val().replace(/ /g,'');   
-          var billing_phone = $('#bchangeMobile').val().replace(/ /g,'');      
+          var billing_phone = '';
+
+if ($('#bchangeMobile').length > 0) {
+    billing_phone = $('#bchangeMobile').val().replace(/ /g, '');
+}
 	formData.find(function(input) { 
 	    return input.name == 'phone';
 	}).value = phone;

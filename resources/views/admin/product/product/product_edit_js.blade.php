@@ -196,6 +196,7 @@
                 $select.prop('required', hasSelection);
             }
         });
+
     });
 
     function removeElement() {

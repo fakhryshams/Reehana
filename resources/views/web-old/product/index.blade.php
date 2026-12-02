@@ -158,7 +158,6 @@
             $("body").removeClass("no-scroll");
         });
         $("select[name=filter]").change(function() {
-            $(".show_more").attr('data-page', 1);
             applyFilter();
         });
         showMore('{{$pageLimit}}');
@@ -282,12 +281,7 @@
                 }
 
                 $(".filter-body").html(data.filterPage);
-                var currentPage = parseInt($(".show_more").attr('data-page'));
-                if (currentPage <= 1) {
-                    $(".products-list .row").html(data.productPage);
-                } else {
-                    $(".products-list .row").append(data.productPage);
-                }
+                $(".products-list .row").html(data.productPage);
                 $(".results").text(data.productCountText);
                 binding();
                 manageFilter();
@@ -297,6 +291,8 @@
                 /*
                  * To change Browser url
                  */
+                history.pushState(null, null, data.url);
+
                 /*
                  * For responsive view - active tab
                  */
@@ -419,7 +415,7 @@
          */
         $(".clear-all").unbind('click');
         $(".clear-all").click(function() {
-			$(".show_more").attr('data-page', 1);
+			
 			var filtertype = '{{$filterType}}';
             //            $("input[name='category[]']").prop('checked', false);
             $("input[name='color[]']").prop('checked', false);
@@ -526,7 +522,8 @@
             $("input[name='color[]']").prop('checked', false);
             $("input[name='size[]']").prop('checked', false);
             $("input[name='price[]']").prop('checked', false);
-            $(".show_more").attr('data-page', 1);
+            //$(".show_more").attr('data-page', 1);
+            //showMore(1);
             applyFilter();
         });
 

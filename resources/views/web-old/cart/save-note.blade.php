@@ -162,10 +162,17 @@ $giftMinPrice = \App\Helpers\Helper::getGiftMinPrice();
         $.ajax({
             type: 'POST',
             url: "{{route('web.product.update_quantity')}}",
+            beforeSend: function ()
+            {
+                $("#preloader").stop(true, true).removeAttr("style").addClass("show").show();
+            },
+            complete: function ()
+            {
+                $("#preloader").stop(true, true).removeClass("show").fadeOut("slow");
+            },
             data: {
                 'id': product_id,
                 'is_gift': $("#gift_wrap").is(":checked") ? 1 : 0,
-                'is_gift_box': $("#gift_box").is(":checked") ? 1 : 0,
                 'quantity': qty,
                 '_token': '{{ csrf_token()}}'
             },
@@ -287,10 +294,6 @@ $giftMinPrice = \App\Helpers\Helper::getGiftMinPrice();
     $("#gift_wrap").change(function ()
     {
         giftwrap(0);
-    });
-    $("#gift_box").change(function ()
-    {
-        giftbox(0);
     });
     $(".place_order2").click(function ()
     {
@@ -521,6 +524,14 @@ $giftMinPrice = \App\Helpers\Helper::getGiftMinPrice();
         $.ajax({
             type: 'POST',
             url: "{{route('web.product.update_gift_warp')}}",
+            beforeSend: function ()
+            {
+                $("#preloader").stop(true, true).removeAttr("style").addClass("show").show();
+            },
+            complete: function ()
+            {
+                $("#preloader").stop(true, true).removeClass("show").fadeOut("slow");
+            },
             data: {
                 'is_gift': is_gift,
                 'title': $('.gift_title').val(),
@@ -589,114 +600,6 @@ $giftMinPrice = \App\Helpers\Helper::getGiftMinPrice();
                     is_gift = 0;
                     $('.gift_title').val('');
                     $('.gift_message').val('');
-
-                }
-
-                if (place_order == 1)
-                {
-                    window.location.href = "{{route('web.checkout.index')}}";
-                }
-                if (place_order == 2)
-                {
-
-                    $('#cart_review_form').submit();
-                }
-
-
-
-            },
-            error: function (xhr)
-            {
-            }
-        });
-    }
-
-    function giftbox(place_order)
-    {
-        var gift_price = "{{$gift_price}}";
-        var giftMinPrice = "{{$giftMinPrice *  $currency->value}}";
-        var currencyCode = "{{$currencyCode}}";
-        var is_gift = 0;
-
-        if ($("#gift_box").prop("checked"))
-        {
-            is_gift = 1;
-        } else
-        {
-            is_gift = 0;
-        }
-
-        $.ajax({
-            type: 'POST',
-            url: "{{route('web.product.update_gift_box')}}",
-            data: {
-                'is_gift': is_gift,
-                'title': $('.gift_box_title').val(),
-                'message': $('.gift_box_message').val(),
-                '_token': '{{ csrf_token()}}'
-            },
-            success: (data) => {
-
-                if ($("#gift_box").prop("checked"))
-                {
-
-                    var product_grand_total = $('.grand-total').attr('data-grand-total');
-                    var product_total = $('.sub_total').attr('data-subtotal');
-
-
-
-                    if (parseFloat(product_total) >= parseFloat(giftMinPrice))
-                    {
-                        gift_price = 0;
-                    }
-                    // alert(gift_price);
-                    var total = parseFloat(product_grand_total) + parseFloat(gift_price);
-
-                    $('.grand-total').html(total.toFixed(3) + ' ' + currencyCode);
-                    is_gift = 1;
-                    $('.gift_box_item').removeClass('hide');
-                    $('.gift_box_item').addClass('show');
-
-
-                } else
-                {
-                    $('.gift_box_item').removeClass('show');
-                    $('.gift_box_item').addClass('hide');
-                    for (var i = 0; i < data.data.length; i++)
-                    {
-
-
-
-                        if (parseFloat(data.data[i].total) < parseFloat(giftMinPrice))
-                        {
-
-
-                            $('.gift_box_price').html('');
-                            $('.gift_box_price').html(parseFloat(gift_price).toFixed(3) + ' ' + currency);
-                            $('.gift-box-amount').html('');
-                            $('.gift-box-amount').html(parseFloat(gift_price).toFixed(3) + ' ' + currency);
-
-                        } else
-                        {
-                            $('.gift_box_price').html('');
-                            $('.gift-box-amount').html('');
-                            $('.gift_box_price').html(parseFloat(0.000).toFixed(3) + ' ' + currency);
-                            $('.gift-box-amount').html(parseFloat(0.000).toFixed(3) + ' ' + currency);
-                        }
-
-
-                        $('.sub_total').html(data.data[i].id).html(data.data[i].total + ' ' + currency);
-                        $('.sub_total').attr('data-subtotal', data.data[i].total);
-                        $('.grand-total').html(data.data[i].final_total + ' ' + currency);
-                        $('.grand-total').attr('data-grand-total', data.data[i].final_total);
-                        $('.coupon-final-discount').html(data.data[i].couponDiscountFinal + ' ' + currency);
-                        $('.shipping-price').html(data.shipping + ' ' + currency);
-
-                        $('.tax').html(data.data[i].tax + ' ' + currency);
-                    }
-                    is_gift = 0;
-                    $('.gift_box_title').val('');
-                    $('.gift_box_message').val('');
 
                 }
 

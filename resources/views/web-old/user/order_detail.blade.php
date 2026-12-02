@@ -59,7 +59,7 @@ if ($country)
                     {
                         $paymentResponse = json_decode($paymentResponse);
 
-                        $paymentId = isset($paymentResponse->PaymentID) ? $paymentResponse->PaymentID : '';
+                        $paymentId = isset($paymentResponse->PaymentID) ? $paymentResponse->PaymentID : (isset($paymentResponse->payment_id) ? $paymentResponse->payment_id : '');
                     }
                     ?>
                     <div class="row">
@@ -79,7 +79,7 @@ if ($country)
                         </div>
                         @endif
                         <div class="col-md-3">
-                            <span>{{__('web.transaction_date_time')}}</span>
+                            <span>{{__('web.date_time')}}</span>
                             <label>{{date("d M Y h:i A", strtotime($order->created_at))}}</label>
                         </div>
                     </div>

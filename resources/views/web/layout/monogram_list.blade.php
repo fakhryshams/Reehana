@@ -29,14 +29,15 @@ $productId = $cartProduct['product_id'];
     $placement = \App\Helpers\Helper::getPlacement($monogramVal['placement']);
 
     $user = Auth::user();
+    $displayMonogramPrice = $monogramPrice;
     ?>                                
     <div class="monogram-information  monogram-information-{{$id}}   " id="monogramSummary-{{$id}}">
         <div class="h-flex">
             <div class="h-flex">
                 <label>Selected Monogram</label>
-                <span class="monogram-price nowrap"> {{$monogramPrice >0  ? '(+'.Helper::formatNumber($monogramPrice * $currency->value).' '.$currencyCode.')' : ''}}</span>
+                <span class="monogram-price nowrap"> {{$displayMonogramPrice > 0  ? '(+'.Helper::formatNumber($displayMonogramPrice * $currency->value).' '.$currencyCode.')' : ''}}</span>
             </div>
-            <span class="link-button edit_monogram2" data-productId="{{$productId}}" data-id="{{$id}}" data-edit-id="{{$user ? $monogramVal['id'] : '' }}"   data-colorexist="{{ $color_id ? 1 : 0}}" data-sizeexist="{{$sizeId ? 1 : 0}}" data-color="{{$color_id ? $color_id : 'c'}}"  data-size="{{$sizeId ? $sizeId : 's'}}" data-monogram="{{$key}}">Edit</span>
+            <span class="link-button edit_monogram2" data-productId="{{$productId}}" data-id="{{$id}}" data-cart-monogram-id="{{$monogramVal['id']}}" data-edit-id="{{$monogramVal['id']}}"   data-colorexist="{{ $color_id ? 1 : 0}}" data-sizeexist="{{$sizeId ? 1 : 0}}" data-color="{{$color_id ? $color_id : 'c'}}"  data-size="{{$sizeId ? $sizeId : 's'}}" data-monogram="{{$key}}">Edit</span>
             <span class="link-button removeMonogram2" data-productid="{{$productId}}" data-id="{{$id}}"  data-colorexist="{{ $color_id ? 1 : 0}}" data-sizeexist="{{$sizeId ? 1 : 0}}" data-colorId="{{$color_id ? $color_id : 'c'}}"  data-sizeId="{{$sizeId ? $sizeId : 's'}}" data-monogram="{{$monogramVal['id']}}">Remove</span>
         </div>
         <div class="border-panel">

@@ -49,6 +49,9 @@ if (isset($appliedFilter['isAll']) && $appliedFilter['isAll'])
 ?>
 @if(count($categories)>0)
 @foreach($categories as $category)
+@if(isset($appliedFilter['sidebarSelectedCategoryId']) && $appliedFilter['sidebarSelectedCategoryId'] && $category->id != $appliedFilter['sidebarSelectedCategoryId'])
+@continue
+@endif
 <div class="filter-group acc-block my_cat   {{$cuurent_category ?   $cuurent_category == $category->id ? 'expanded' : 'collapsed' : '' }}     {{$category->categories_slug}}">
     <?php
     $categoryName  = $category->getCategoryDescription($language->id);

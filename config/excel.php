@@ -21,5 +21,8 @@ return [
     'SalesReportCustomerWiseExport' => 'Sales-Report-customerwise-' . date("Y-m-d-H-i-s") . '.xlsx',
     'TopSellingProductsExport'      => 'Top-Selling-Product-Report-' . date("Y-m-d-H-i-s") . '.xlsx',
     'CouponReportExport'            => 'Coupon-Report-' . date("Y-m-d-H-i-s") . '.xlsx',
+    'customized_orders'             => 'Customized-Orders-' . date("Y-m-d-H-i-s") . '.xlsx',
+    'customized_incomplete_orders'  => 'Customized-Incomplete-Orders-' . date("Y-m-d-H-i-s") . '.xlsx',
+    'customized_quotation_to_order' => 'Customized-Quotation-To-Order-' . date("Y-m-d-H-i-s") . '.xlsx',
 ];
 

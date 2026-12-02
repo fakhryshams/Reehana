@@ -28,9 +28,90 @@ use Session;
 use App\AdminModel\AdminDiscount;
 use App\AdminModel\CategoryDiscount;
 use App\AdminModel\Product\AdminProductCategory;
+use App\AdminModel\Log\UserLoginLog;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Config;
 
 class Helper
 {
+    /**
+     * Check if FedEx shipping integration is enabled.
+     *
+     * @return bool
+     */
+    public static function isFedexEnabled(): bool
+    {
+        return (bool) config('services.fedex.enabled', false);
+    }
+
+
+    public static function formatCustomizedTitle($title)
+    {
+        if ($title === null || $title === '') {
+            return '';
+        }
+        return mb_strtoupper((string)$title, 'UTF-8');
+    }
+
+    /**
+     * Parse full name into first_name and last_name.
+     * If an existing record (user or address) is provided, verify whether the submitted full name
+     * matches the combined existing first and last name. If so, preserve the existing breakdown.
+     * Otherwise:
+     * - Empty input => [defaultFirstName, '']
+     * - Single word => [word, '']
+     * - Multiple words => [first N-1 words, last word]
+     *
+     * @param string|null $fullName
+     * @param object|array|null $existingRecord
+     * @param string $defaultFirstName
+     * @return array [first_name, last_name]
+     */
+    public static function splitFullName($fullName, $existingRecord = null, $defaultFirstName = 'Customer')
+    {
+        $trimmed = trim(preg_replace('/\s+/', ' ', (string)$fullName));
+
+        $existingFirst = '';
+        $existingLast = '';
+        if (is_object($existingRecord)) {
+            $existingFirst = trim((string)($existingRecord->first_name ?? ''));
+            $existingLast = trim((string)($existingRecord->last_name ?? ''));
+        } elseif (is_array($existingRecord)) {
+            $existingFirst = trim((string)($existingRecord['first_name'] ?? ''));
+            $existingLast = trim((string)($existingRecord['last_name'] ?? ''));
+        }
+
+        // If existing record exists and combining its names matches trimmed full name, preserve existing breakdown
+        if ($existingFirst !== '' || $existingLast !== '') {
+            $combinedExisting = trim(preg_replace('/\s+/', ' ', $existingFirst . ' ' . $existingLast));
+            if ($trimmed !== '' && strcasecmp($trimmed, $combinedExisting) === 0) {
+                return [$existingFirst, $existingLast];
+            }
+        }
+
+        if ($trimmed === '') {
+            return [$defaultFirstName, ''];
+        }
+
+        $parts = explode(' ', $trimmed);
+        if (count($parts) === 1) {
+            return [$parts[0], ''];
+        }
+
+        $lastName = array_pop($parts);
+        $firstName = implode(' ', $parts);
+
+        return [$firstName, $lastName];
+    }
+
+    public static function formatCustomizedDescription($description)
+    {
+        if ($description === null || $description === '') {
+            return '';
+        }
+        return mb_strtoupper((string)$description, 'UTF-8');
+    }
 
     public static function getMailLogo()
     {
@@ -98,21 +179,36 @@ class Helper
         ];
     }
 
+    public static function getOrderSortingColumnById($request)
+    {
+        $sortKey      = "id";
+        $sortVal      = "asc";
+        $requestParam = $request->except('q');
+        foreach ($requestParam as $key => $val) {
+            if ($val == 'asc' || $val == 'desc') {
+                $sortKey = $key;
+                $sortVal = $val;
+                break;
+            }
+        }
+
+        return [
+            'sortKey' => $sortKey,
+            'sortVal' => $sortVal,
+        ];
+    }
+
     public static function getSetting()
     {
         return AdminSettings::all();
     }
 
-    public static function getBrand($user = null)
+    public static function getBrand()
     {
-        if (!isset($user)) {
-            $user = auth()->user();
-        }
-        if (isset($user) && !empty($user->id) && $user->id == '7') {
-            $brandIds = AdminProduct::where('product_quantity', '>', 0)->whereNotNull('brand_id')->pluck('brand_id');
-        } else {
-            $brandIds = AdminProduct::where('is_active', 1)->where('is_active_category', 1)->whereNotNull('brand_id')->pluck('brand_id');
-        }
+        $query = AdminProduct::whereNotNull('brand_id');
+        $query = self::applyCategoryVisibility($query);
+        $query = self::applyProductVisibility($query);
+        $brandIds = $query->pluck('brand_id');
 
 
         if (count($brandIds) > 0) {
@@ -290,7 +386,7 @@ class Helper
         return config('custom_web.company_name');
     }
 
-    public static function getFrontHeader($filteredCategory = "", $showIn = "", $filterType = "", $price = "", $color = "", $search = "", $size = "", $brand = "", $mainCategoryId = false, $searchedProductCategoryIds = false, $user = null)
+    public static function getFrontHeader($filteredCategory = "", $showIn = "", $filterType = "", $price = "", $color = "", $search = "", $size = "", $brand = "", $mainCategoryId = false, $searchedProductCategoryIds = false)
     {
 
         $categoryId = "";
@@ -305,7 +401,7 @@ class Helper
         }
 
 
-        $category = AdminCategory::getCategoriesFront($categoryId, [], $showIn, $filterType, $price, $color, $search, $size, $brand, $mainCategoryId, $searchedProductCategoryIds, $user);
+        $category = AdminCategory::getCategoriesFront($categoryId, [], $showIn, $filterType, $price, $color, $search, $size, $brand, $mainCategoryId, $searchedProductCategoryIds);
         return $category;
     }
 
@@ -318,16 +414,16 @@ class Helper
      * Front Side Filter
      */
 
-    public static function getColorFilter($filterType, $categoryFilter, $price, $size, $search = "", $brand = "", $mainCategoryId = false, $user = null)
+    public static function getColorFilter($filterType, $categoryFilter, $price, $size, $search = "", $brand = "", $mainCategoryId = false)
     {
 
 
-        return $filter = AdminProduct::getColorFilter($filterType, $categoryFilter, $price, $size, $search, $brand, $mainCategoryId, $user);
+        return $filter = AdminProduct::getColorFilter($filterType, $categoryFilter, $price, $size, $search, $brand, $mainCategoryId);
     }
 
-    public static function getPriceFilter($currencyCode, $filterType, $categoryFilter, $color, $size, $search = "", $brand = "", $mainCategoryId = false, $user = null)
+    public static function getPriceFilter($currencyCode, $filterType, $categoryFilter, $color, $size, $search = "", $brand = "", $mainCategoryId = false)
     {
-        $minMax = AdminProduct::getPriceMinMax($filterType, $categoryFilter, $color, $size, $search, $brand, $mainCategoryId, $user);
+        $minMax = AdminProduct::getPriceMinMax($filterType, $categoryFilter, $color, $size, $search, $brand, $mainCategoryId);
 
         if ($minMax && isset($minMax->min_price) && isset($minMax->max_price)) {
             $currency       = Helper::getDefaultCurrency();
@@ -349,7 +445,7 @@ class Helper
                 $upperRange = $i + $interval;
 
                 if ($lowerRange <= $max) {
-                    $minMaxcount = AdminProduct::getPriceRangeCount($lowerRange, (Helper::formatNumber($upperRange - 0.001)), $filterType, $categoryFilter, $color, $size, $search, $brand, $mainCategoryId, $user);
+                    $minMaxcount = AdminProduct::getPriceRangeCount($lowerRange, (Helper::formatNumber($upperRange - 0.001)), $filterType, $categoryFilter, $color, $size, $search, $brand, $mainCategoryId);
 
                     if ($minMaxcount) {
                         if ($currencyCode != 'KWD') {
@@ -375,9 +471,9 @@ class Helper
         return AdminSize::getSize($filterType, $categoryFilter, $price, $color, $search, $brand, $mainCategoryId);
     }
 
-    public static function getBrandFilter($filterType, $categoryFilter, $price, $color, $search = "", $size, $mainCategoryId = false, $user = null)
+    public static function getBrandFilter($filterType, $categoryFilter, $price, $color, $search = "", $size, $mainCategoryId = false)
     {
-        return $filter = AdminProduct::getBrandFilter($filterType, $categoryFilter, $price, $color, $search, $size, $mainCategoryId, $user);
+        return $filter = AdminProduct::getBrandFilter($filterType, $categoryFilter, $price, $color, $search, $size, $mainCategoryId);
     }
 
     /*
@@ -419,9 +515,9 @@ class Helper
 
     public static function getProductDetail($productID)
     {
-        $user = auth()->user();
-        $query = AdminProduct::buildStoreUserAwareQuery($user)->where('id', $productID);
-        $query = AdminProduct::applyActiveCondition($query, $user);
+        $query = AdminProduct::where('id', $productID);
+        $query = self::applyCategoryVisibility($query);
+        $query = self::applyProductVisibility($query);
         return $query->first();
     }
 
@@ -602,7 +698,7 @@ class Helper
          */
         Helper::updateCurrencyByCountry();
 
-        $currency = AdminCurrency::where(['is_default' => 1, 'is_current' => 1])->first();
+        $currency = AdminCountry::where(['is_default' => 1])->first();
         if ($currency) {
             $selectedCurrency = Helper::getCurrency();
             if ($selectedCurrency) {
@@ -610,15 +706,17 @@ class Helper
                  * Set Currency Code
                  */
                 if ($selectedCurrency->currency_code) {
-                    $currency->code = $selectedCurrency->currency_code;
+                    // $currency->code = $selectedCurrency->currency_code;
+                    $currency->setAttribute('code', $selectedCurrency->currency_code ?? null);
                 }
                 /*
                  * Set Conversion Rate
                  */
                 if ($selectedCurrency->currency_rate) {
-                    $currency->value = $selectedCurrency->currency_rate;
+                    // $currency->value = $selectedCurrency->currency_rate;
+                    $currency->setAttribute('value', $selectedCurrency->currency_rate ?? 1);
                 } else {
-                    $currency->value = 1;
+                    $currency->setAttribute('value', 1);
                 }
             }
             return $currency;
@@ -637,11 +735,18 @@ class Helper
 
     public static function getPaymentMethodByID($id, $languageId = 1)
     {
+        if ((int) $id === 6 || (int) $id === 4) {
+            return 'Pay At Shop';
+        }
+
         $language      = Helper::getLanguage();
         $paymentMethod = PaymentMethod::find($id);
         if ($paymentMethod) {
             $paymentMethod = $paymentMethod->getDescription($languageId);
-            return $paymentMethod ? $paymentMethod->payment_method_name : '';
+            if ($paymentMethod) {
+                return $paymentMethod->payment_method_name;
+            }
+            return '';
         }
         return false;
     }
@@ -687,18 +792,18 @@ class Helper
             } elseif ($sizeExist) {
                 if ($size) {
                     $shoppingCartDetail->where('size_id', $size);
-                    $shoppingCartDetail = $shoppingCartDetail->first();
-                    if ($shoppingCartDetail) {
-                        $status = false;
-                    }
+                }
+                $shoppingCartDetail = $shoppingCartDetail->first();
+                if ($shoppingCartDetail) {
+                    $status = false;
                 }
             } elseif ($colorExist) {
                 if ($color) {
                     $shoppingCartDetail->where('color_id', $color);
-                    $shoppingCartDetail = $shoppingCartDetail->first();
-                    if ($shoppingCartDetail) {
-                        $status = false;
-                    }
+                }
+                $shoppingCartDetail = $shoppingCartDetail->first();
+                if ($shoppingCartDetail) {
+                    $status = false;
                 }
             } else {
                 $shoppingCartDetail = $shoppingCartDetail->first();
@@ -726,18 +831,18 @@ class Helper
             } elseif ($sizeExist) {
                 if ($size) {
                     $shoppingCartDetail->where('size_id', $size);
-                    $shoppingCartDetail = $shoppingCartDetail->first();
-                    if ($shoppingCartDetail) {
-                        $status = false;
-                    }
+                }
+                $shoppingCartDetail = $shoppingCartDetail->first();
+                if ($shoppingCartDetail) {
+                    $status = false;
                 }
             } elseif ($colorExist) {
                 if ($color) {
                     $shoppingCartDetail->where('color_id', $color);
-                    $shoppingCartDetail = $shoppingCartDetail->first();
-                    if ($shoppingCartDetail) {
-                        $status = false;
-                    }
+                }
+                $shoppingCartDetail = $shoppingCartDetail->first();
+                if ($shoppingCartDetail) {
+                    $status = false;
                 }
             } else {
                 $shoppingCartDetail = $shoppingCartDetail->first();
@@ -875,7 +980,7 @@ class Helper
 
     public static function getBrowserName()
     {
-        $u_agent  = $_SERVER['HTTP_USER_AGENT'];
+        $u_agent  = $_SERVER['HTTP_USER_AGENT'] ?? '';
         $bname    = 'Unknown';
         $platform = 'Unknown';
         $version  = "";
@@ -925,7 +1030,7 @@ class Helper
 
     public static function systemInfo()
     {
-        $user_agent  = $_SERVER['HTTP_USER_AGENT'];
+        $user_agent  = $_SERVER['HTTP_USER_AGENT'] ?? '';
         $os_platform = "Unknown OS Platform";
         $os_array    = array(
             '/windows phone 8/i'    => 'Windows Phone 8',
@@ -970,8 +1075,10 @@ class Helper
 
     public static function isExistSaleProduct()
     {
-        return AdminProduct::where('is_active', 1)
-            ->where(function ($query) {
+        $query = AdminProduct::query();
+        $query = self::applyCategoryVisibility($query);
+        $query = self::applyProductVisibility($query);
+        return $query->where(function ($query) {
                 $query->where('is_product_sale_price_null', 0)
                     ->orWhere('is_category_discount', 1);
             })
@@ -980,7 +1087,10 @@ class Helper
 
     public static function isExistNewArrivalProduct()
     {
-        return AdminProduct::where(['is_new_arrival' => 1, 'is_active' => 1])->count();
+        $query = AdminProduct::where('is_new_arrival', 1);
+        $query = self::applyCategoryVisibility($query);
+        $query = self::applyProductVisibility($query);
+        return $query->count();
     }
 
     public static function printPageRecord($record)
@@ -1019,19 +1129,32 @@ class Helper
 
     public static function getCountryList()
     {
-        return AdminCountry::orderBy('currency_code', 'asc')->get();
+        return self::getActiveCurrencyList();
+    }
+
+    public static function getActiveCurrencyList()
+    {
+        return AdminCountry::where('is_active', 1)
+            ->whereNotNull('currency_code')
+            ->where('currency_code', '!=', '')
+            ->orderBy('is_default', 'desc')
+            ->orderBy('sorting', 'asc')
+            ->orderBy('currency_code', 'asc')
+            ->get()
+            ->unique('currency_code')
+            ->values();
     }
 
     public static function getCurrency()
     {
         if (Session::get('currency')) {
             $currencyId = Session::get('currency');
-            $currency   = AdminCountry::find($currencyId);
+            $currency   = AdminCountry::where('is_active', 1)->find($currencyId);
             if (!$currency) {
-                $currency = AdminCountry::where('is_default', 1)->first();
+                $currency = AdminCountry::where('is_default', 1)->where('is_active', 1)->first();
             }
         } else {
-            $currency = AdminCountry::where('is_default', 1)->first();
+            $currency = AdminCountry::where('is_default', 1)->where('is_active', 1)->first();
         }
         return $currency;
     }
@@ -1040,7 +1163,7 @@ class Helper
     {
         $existingSession = Session::get('currency');
         if (!$existingSession) {
-            $ipAddress = $_SERVER['REMOTE_ADDR'];
+            $ipAddress = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
             //$ipAddress != '::1' || $ipAddress != '127.0.0.1'
             if (false) {
                 $records = IP2LocationLaravel::get($ipAddress, 'bin');
@@ -1132,13 +1255,19 @@ class Helper
                 return $cartproduct;
             } else {
 
-                if ($size) {
+                if ($sizeExist && $colorExist) {
                     $cartKey = $productId . '_' . $size . '_' . $color;
+                } elseif ($sizeExist) {
+                    $cartKey = $productId . '_' . $size . '_c';
+                } elseif ($colorExist) {
+                    $cartKey = $productId . '_s_' . $color;
+                } else {
+                    $cartKey = $productId . '_s_c';
                 }
 
                 if (isset($_COOKIE['temp_monogram'])) {
                     $temp_monogram = json_decode($_COOKIE['temp_monogram'], true);
-                    if ($temp_monogram && isset($temp_monogram[$cartKey][$monogramNo])) {
+                    if ($temp_monogram && isset($temp_monogram[$cartKey])) {
                         return array('monogram' => $temp_monogram[$cartKey], 'is_monogram' => 1);
                     }
                 }
@@ -1202,13 +1331,19 @@ class Helper
                 return $cartproduct;
             } else {
 
-                if ($size) {
+                if ($sizeExist && $colorExist) {
                     $cartKey = $productId . '_' . $size . '_' . $color;
+                } elseif ($sizeExist) {
+                    $cartKey = $productId . '_' . $size . '_c';
+                } elseif ($colorExist) {
+                    $cartKey = $productId . '_s_' . $color;
+                } else {
+                    $cartKey = $productId . '_s_c';
                 }
 
                 if (isset($_COOKIE['temp_monogram'])) {
                     $temp_monogram = json_decode($_COOKIE['temp_monogram'], true);
-                    if ($temp_monogram && isset($temp_monogram[$cartKey][$monogramNo])) {
+                    if ($temp_monogram && isset($temp_monogram[$cartKey])) {
                         return array('monogram' => $temp_monogram[$cartKey], 'is_monogram' => 1);
                     }
                 }
@@ -1262,19 +1397,37 @@ class Helper
     public static function getInitials($count, $left_text, $center_text, $right_text, $long_text)
     {
         $initials     = config('custom_web.initials_front');
-        $count        = $initials[$count];
+        $count        = $initials[$count] ?? (is_numeric($count) ? (int)$count : 3);
         $mongram_text = 'A-B-C';
         if ($count == 1) {
-            $mongram_text = strtoupper($center_text);
+            $val = trim($center_text ?: $left_text);
+            $mongram_text = $val !== '' ? strtoupper($val) : 'A-B-C';
         }
         if ($count == 2) {
-            $mongram_text = strtoupper($left_text) . '-' . strtoupper($right_text);
+            $l = trim($left_text);
+            $r = trim($right_text);
+            if ($l !== '' || $r !== '') {
+                $mongram_text = strtoupper($l) . '-' . strtoupper($r);
+            } else {
+                $mongram_text = 'A-B-C';
+            }
         }
         if ($count == 3) {
-            $mongram_text = strtoupper($left_text) . '-' . strtoupper($center_text) . '-' . strtoupper($right_text);
+            $l = trim($left_text);
+            $c = trim($center_text);
+            $r = trim($right_text);
+            if ($l !== '' || $c !== '' || $r !== '') {
+                $mongram_text = strtoupper($l) . '-' . strtoupper($c) . '-' . strtoupper($r);
+            } else {
+                $mongram_text = 'A-B-C';
+            }
         }
         if ($count == 4) {
-            $mongram_text = strtoupper($long_text);
+            $val = trim($long_text);
+            $mongram_text = $val !== '' ? strtoupper($val) : 'A-B-C';
+        }
+        if ($mongram_text === '--' || $mongram_text === '-' || empty(trim($mongram_text, '-'))) {
+            $mongram_text = 'A-B-C';
         }
         return $mongram_text;
     }
@@ -1302,11 +1455,21 @@ class Helper
 
     public static function getGiftMinPrice()
     {
-        $record = AdminSettings::find(36);
-        if ($record) {
-            return $record = $record->setting_val;
+        $record = AdminSettings::where('setting_key', 'Gift Wrap Min Amount')->first() ?: AdminSettings::find(36);
+        if ($record && is_numeric($record->setting_val)) {
+            return (float) $record->setting_val;
         } else {
-            return 0;
+            return 0.0;
+        }
+    }
+
+    public static function getGiftBoxMinPrice()
+    {
+        $record = AdminSettings::where('setting_key', 'Gift Box Min Amount')->first() ?: AdminSettings::find(47);
+        if ($record && is_numeric($record->setting_val)) {
+            return (float) $record->setting_val;
+        } else {
+            return 0.0;
         }
     }
 
@@ -1323,40 +1486,44 @@ class Helper
         }
     }
 
-    public static function getShippingAmount($total, $shipping_charge)
+    public static function getShippingAmount($total, $shipping_charge, $address = null)
     {
+        $total = (float) str_replace(',', '', (string) $total);
+        $shipping_charge = (float) str_replace(',', '', (string) $shipping_charge);
 
-        $user          = Auth::user();
-        $countryName = 'kuwait';
-
-        if ($user) {
-
-            $address = UserAddress::where('is_default', 1)->where('user_id', $user->id)->first();
-            if (isset($address)) {
-                $countryName = \App\AdminModel\AdminCountryDescription::where('country_id', $address->country_id)->first();
-                $countryName = $countryName ? $countryName->country_name : 'kuwait';
+        $user = Auth::user();
+        if (!$address && $user) {
+            $selectedAddressId = session('default_address');
+            if ($selectedAddressId) {
+                $address = UserAddress::where('id', $selectedAddressId)
+                    ->where('is_active', 1)
+                    ->where(function ($query) use ($user) {
+                        $query->where('user_id', $user->id)
+                            ->orWhere('pickupstore', 1);
+                    })
+                    ->first();
+            }
+            if (!$address) {
+                $address = UserAddress::where('is_default', 1)->where('user_id', $user->id)->first();
             }
         }
-        if (isset($address)) {
 
-            $freeShippingAmout = \App\AdminModel\AdminCountry::where('id', $address->country_id)->first();
-            $freeShippingAmout = $freeShippingAmout ? $freeShippingAmout->free_shipping_amount : 0;
-        } else {
-            $freeShippingAmout = \App\AdminModel\AdminCountry::where('id', 2)->first();
-            $freeShippingAmout = $freeShippingAmout ? $freeShippingAmout->free_shipping_amount : 0;
+        if ($address && isset($address->pickupstore) && $address->pickupstore == 1) {
+            return 0;
         }
 
-        if (strtolower($countryName) == 'kuwait') {
-
-
-            if ($total >= $freeShippingAmout && $freeShippingAmout != 0) {
-                $shipping_charge = 0;
-            }
-        } else {
-            if ($total >= $freeShippingAmout && $freeShippingAmout != 0) {
-                $shipping_charge = 0;
-            }
+        $countryId = 2; // Default Kuwait ID
+        if ($address && !empty($address->country_id)) {
+            $countryId = $address->country_id;
         }
+
+        $country = \App\AdminModel\AdminCountry::where('id', $countryId)->first();
+        $freeShippingAmount = $country ? (float) $country->free_shipping_amount : 0.0;
+
+        if ($freeShippingAmount > 0 && $total >= $freeShippingAmount) {
+            return 0;
+        }
+
         return $shipping_charge;
     }
 
@@ -1373,7 +1540,7 @@ class Helper
     }
 
 
-   public static function getCategoryDiscount($productID)
+    public static function getCategoryDiscount($productID)
     {
         // Fetch all active discounts within the valid date range
         $activeDiscounts = AdminDiscount::where('is_active', 1)
@@ -1434,8 +1601,8 @@ class Helper
         // Return the maximum discount found, or null if none apply
         return $maxDiscount;
     }
-    
-    
+
+
     public static function isCategoryDiscount()
     {
         // Fetch all active discounts within the valid date range
@@ -1450,8 +1617,8 @@ class Helper
             return null;
         }
 
-       
-       
+
+
         foreach ($activeDiscounts as $discount) {
             // Get the associated type, brand, and category IDs from the CategoryDiscount table for this discount
             $discountType = $discount->type; // Type 1: Brand, Type 2: Category, Type 3: Brand and Category
@@ -1465,13 +1632,11 @@ class Helper
             // Handle the discount logic based on type
             if ($discountType == 1) {
                 // Check with Brand only
-                
-                return $discountBrands;
 
+                return $discountBrands;
             } elseif ($discountType == 2) {
                 // Check with Category only
                 return $discountCategories;
-
             } elseif ($discountType == 3) {
                 // Check with both Brand and Category (Brand is non-mandatory)
                 // $isBrandEligible = empty($discountBrands) || in_array($product->brand_id, $discountBrands);
@@ -1482,37 +1647,163 @@ class Helper
                 // }
             }
         }
-
-       
     }
 
-    public static function getGiftImage()
+    public static function logUserLogin($data = [])
     {
-        $record = AdminSettings::find(41);
-        if ($record) {
-            return asset(Storage::url($record->setting_val));
-        } else {
-            return asset('front/img/giftwrap.png');
+        try {
+            UserLoginLog::create([
+                'user_id'    => $data['user_id'] ?? null,
+                'email'      => $data['email'] ?? null,
+                'login_type' => $data['login_type'] ?? 'website',
+                'user_type' => $data['user_type'] ?? 'user',
+                'physical_store_id' => $data['physical_store_id'] ?? null,
+                'status'     => $data['status'] ?? 0,
+                'ip_address' => request()->ip(),
+                'user_agent' => request()->userAgent(),
+                'message'    => $data['message'] ?? null,
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('User login log failed', [
+                'error' => $e->getMessage(),
+                'data'  => $data,
+            ]);
         }
     }
 
-    public static function getGiftBoxImage()
+    public static function getErrorFromUpayments($errors)
     {
-        $record = AdminSettings::find(44);
-        if ($record) {
-            return asset(Storage::url($record->setting_val));
-        } else {
-            return asset('front/img/giftwrap.png');
+        $errorMessages = [
+            'paymentGateway.src' => 'Please select a valid payment method.',
+            'amount' => 'Invalid payment amount.',
+            'currency' => 'Unsupported currency selected.',
+        ];
+
+        // First error field get karo
+        foreach ($errors->errors as $field => $messages) {
+            return $errorMessages[$field]
+                ?? $messages[0]
+                ?? 'An error occurred during payment processing.';
         }
+
+        return 'An error occurred during payment processing.';
     }
 
-    public static function getGiftBoxMinPrice()
+        /**
+     * Generate a unique hash for shipping cache key based on address and cart.
+     *
+     * @param array|object $address  Address model or array
+     * @param \Illuminate\Support\Collection|array $cart  Cart items (array or collection)
+     * @param int|null $userId  User ID (optional)
+     * @return string
+     */
+    public static function getShippingCacheKey($address, $cart, $userId = null)
     {
-        $record = AdminSettings::find(46);
-        if ($record) {
-            return $record = $record->setting_val;
-        } else {
-            return 0;
+        $selectedCurrency = self::getDefaultCurrency();
+        $currencyArr = [
+            'code' => strtoupper($selectedCurrency->code ?? $selectedCurrency->currency_code ?? 'KWD'),
+            'rate' => (float)($selectedCurrency->value ?? 1),
+        ];
+        $currencyHash = md5(json_encode($currencyArr));
+
+        // Address normalization
+        $addressArr = [
+            'id' => $address->id ?? '',
+            'country_id' => $address->country_id ?? '',
+            'city_id' => $address->city_id ?? '',
+            'pickupstore' => $address->pickupstore ?? 0,
+            'postal_code' => $address->pin_code ?? '',
+        ];
+
+        $addressHash = md5(json_encode($addressArr));
+
+        // Cart normalization
+        $cartArr = [];
+
+        foreach ($cart as $item) {
+            $cartArr[] = [
+                'product_id' => $item->product_id ?? null,
+                'quantity'   => $item->quantity ?? null,
+                'size_id'    => $item->size_id ?? null,
+                'color_id'   => $item->color_id ?? null,
+            ];
         }
+
+        usort($cartArr, function ($a, $b) {
+            return $a['product_id'] <=> $b['product_id'];
+        });
+
+        $cartHash = md5(json_encode($cartArr));
+
+        $userPart = $userId ? $userId : 'guest';
+
+        return "fedex_shipping_{$userPart}_{$addressHash}_{$cartHash}_{$currencyHash}";
+    }
+
+    public static function removeShippingCache($address, $cart, $userId = null)
+    {
+        $cacheKey = self::getShippingCacheKey($address, $cart, $userId);
+
+        // if (Cache::has($cacheKey)) {
+            Cache::forget($cacheKey);
+        // }
+
+        return true;
+    }
+
+    public static function isPhysicalStoreUser($user = null)
+    {
+        if (!$user) {
+            $user = auth()->user() ?? null;
+        }
+        if (!$user) {
+            return false;
+        }
+        return $user->id == config('config.store_admin_id')
+            || (isset($user->user_type) && $user->user_type == "physical_store_user");
+    }
+
+    public static function isProductVisibleForCurrentUser($product)
+    {
+        if (!$product) {
+            return false;
+        }
+        if ($product->is_active == 1 && $product->is_active_category == 1) {
+            return true;
+        }
+        if (self::isPhysicalStoreUser() && $product->product_quantity > 0) {
+            return true;
+        }
+        return false;
+    }
+
+    public static function applyCategoryVisibility($query, $tableAlias = 'admin_products')
+    {
+        $tablePrefix = $tableAlias ? $tableAlias . '.' : '';
+        if (self::isPhysicalStoreUser()) {
+            return $query->where(function ($q) use ($tablePrefix) {
+                $q->where($tablePrefix . 'is_active_category', 1)
+                  ->orWhere(function ($sq) use ($tablePrefix) {
+                      $sq->where($tablePrefix . 'is_active_category', 0)
+                        ->where($tablePrefix . 'product_quantity', '>', 0);
+                  });
+            });
+        }
+        return $query->where($tablePrefix . 'is_active_category', 1);
+    }
+
+    public static function applyProductVisibility($query, $tableAlias = 'admin_products')
+    {
+        $tablePrefix = $tableAlias ? $tableAlias . '.' : '';
+        if (self::isPhysicalStoreUser()) {
+            return $query->where(function ($q) use ($tablePrefix) {
+                $q->where($tablePrefix . 'is_active', 1)
+                  ->orWhere(function ($sq) use ($tablePrefix) {
+                      $sq->where($tablePrefix . 'is_active', 0)
+                        ->where($tablePrefix . 'product_quantity', '>', 0);
+                  });
+            });
+        }
+        return $query->where($tablePrefix . 'is_active', 1);
     }
 }

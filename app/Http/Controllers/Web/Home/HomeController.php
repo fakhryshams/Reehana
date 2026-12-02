@@ -98,7 +98,7 @@ class HomeController extends Controller
 
     public function changeCurrency($id, Request $request)
     {
-        $country = AdminCountry::find($id);
+        $country = AdminCountry::where('is_active', 1)->find($id);
         if ($country)
         {
             $request->session()->put('currency', $country->id);
@@ -121,7 +121,9 @@ class HomeController extends Controller
             $languageId = $request->language_id;
         }
 
-        $activeProductId = AdminProduct::where('is_active', 1)->pluck('id')->toArray();
+        $activeProductIdQuery = AdminProduct::query();
+        $activeProductIdQuery = Helper::applyProductVisibility($activeProductIdQuery);
+        $activeProductId = $activeProductIdQuery->pluck('id')->toArray();
         $orderDetail = OrderDetail::inRandomOrder()->whereIn('product_id', $activeProductId)->first();
 
         if ($orderDetail)

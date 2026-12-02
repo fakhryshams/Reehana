@@ -22,16 +22,44 @@ class OrderDetail extends Model
         parent::boot();
         static::creating(function ($data)
         {
-            $data->created_by = auth()->user()->id;
+            if (auth()->check()) {
+                $data->created_by = auth()->user()->id;
+            }
+
+            // CRITICAL DATA INTEGRITY GUARD:
+            // Customized order details (product_id is null/empty or custom_attributes is not empty)
+            // MUST NEVER be attached to a Regular Order.
+            $isCustomItem = (empty($data->product_id) || !empty($data->custom_attributes));
+            if ($isCustomItem && !empty($data->order_id)) {
+                $parentOrder = \App\UserModel\Order::find($data->order_id);
+                if ($parentOrder && $parentOrder->order_type !== 'custom') {
+                    \Illuminate\Support\Facades\Log::error("[CRITICAL_DATA_INTEGRITY] Blocked attempt to insert customized OrderDetail into regular Order #{$data->order_id}");
+                    return false;
+                }
+            }
         });
         static::updating(function ($data)
         {
-            $data->updated_by = auth()->user()->id;
+            if (auth()->check()) {
+                $data->updated_by = auth()->user()->id;
+            }
+
+            // CRITICAL DATA INTEGRITY GUARD:
+            $isCustomItem = (empty($data->product_id) || !empty($data->custom_attributes));
+            if ($isCustomItem && !empty($data->order_id)) {
+                $parentOrder = \App\UserModel\Order::find($data->order_id);
+                if ($parentOrder && $parentOrder->order_type !== 'custom') {
+                    \Illuminate\Support\Facades\Log::error("[CRITICAL_DATA_INTEGRITY] Blocked attempt to update customized OrderDetail on regular Order #{$data->order_id}");
+                    return false;
+                }
+            }
         });
         static::deleting(function ($data)
         {
-            $data->deleted_by = auth()->user()->id;
-            $data->save();
+            if (auth()->check()) {
+                $data->deleted_by = auth()->user()->id;
+                $data->save();
+            }
         });
     }
 

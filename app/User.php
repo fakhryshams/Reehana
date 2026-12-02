@@ -88,6 +88,7 @@ class User extends Authenticatable
             $query->orWhere('email', 'LIKE', '%' . $searchText . '%');
             $query->orWhere('mobile', 'LIKE', '%' . $searchText . '%');
             $query->orWhere('login_type', 'LIKE', '%' . $searchText . '%');
+            $query->orWhere('user_type', 'LIKE', '%' . $searchText . '%');
             $query->orWhereDate('last_login', '=', date('Y-m-d', strtotime($searchText)));
             $query->orWhereDate('created_at', '=', date('Y-m-d', strtotime($searchText)));
 
@@ -102,6 +103,17 @@ class User extends Authenticatable
             {
                 $query->orWhere('is_active', 0);
             }
+            if (strtolower($searchText) == 'website user')
+            {
+                $query->orWhere(function ($subQuery) {
+                    $subQuery->whereNull('user_type')
+                        ->orWhere('user_type', '!=', 'physical_store_user');
+                });
+            }
+            if (in_array(strtolower($searchText), ['physical store user', 'physical_store_user']))
+            {
+                $query->orWhere('user_type', 'physical_store_user');
+            }
         }
         if ($pageLength)
         {
@@ -112,11 +124,6 @@ class User extends Authenticatable
             $paginate = config('custom.per_page', 10);
         }
         return $query->paginate($paginate);
-    }
-
-    public function isStoreUser()
-    {
-        return $this->hasRole('store-user');
     }
 
     public static function getUserList()

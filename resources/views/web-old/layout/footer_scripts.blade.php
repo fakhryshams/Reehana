@@ -56,6 +56,35 @@ $(document).ready(function ()
 
     $(document).ready(function ()
     {
+        var isCheckoutFlowPage = $(".cart, .cart-checkout, .cart-review, .checkout-address").length > 0;
+
+        function hideInstantLoader() {
+            $("#preloader").stop(true, true).removeClass("show").fadeOut("slow");
+        }
+
+        // Ensure preloader is always cleared after remove-from-cart and qty-update API completes.
+        $(document).ajaxComplete(function (event, xhr, settings) {
+            var requestUrl = settings && settings.url ? settings.url : "";
+            if (requestUrl.indexOf("/remove-cart/") !== -1 || requestUrl.indexOf("update-quantity") !== -1) {
+                hideInstantLoader();
+            }
+        });
+        $(document).ajaxError(function (event, xhr, settings) {
+            var requestUrl = settings && settings.url ? settings.url : "";
+            if (requestUrl.indexOf("/remove-cart/") !== -1 || requestUrl.indexOf("update-quantity") !== -1) {
+                hideInstantLoader();
+            }
+        });
+
+        // Fallback for all cart/shipping/review AJAX flows: hide loader when all requests settle.
+        if (isCheckoutFlowPage) {
+            $(document).ajaxStop(function () {
+                hideInstantLoader();
+            });
+            $(document).ajaxError(function () {
+                hideInstantLoader();
+            });
+        }
 		
 		
 
@@ -384,8 +413,10 @@ if (session()->has('login_error'))
             window.location.href = "{{route('web.checkout.index')}}";
         });
 // ---------- go to checkout page ----------
-        $(".cart-checkout .page-actions button").click(function ()
+        $(".cart-checkout .page-actions button").click(function (e)
         {
+            e.preventDefault();
+            e.stopPropagation();
 			
 			 let isPickupAddress = $('input[name=is_default]:checked').attr("data-is-pickup");
             if (isPickupAddress == 1) {
@@ -394,15 +425,19 @@ if (session()->has('login_error'))
                 let cPhone = $('.c_phone_' + addressId).val();
                 if (!cPhone) {
                     show_error("{{__('web.enter_customer_phone')}}");
+                    $("#preloader").stop(true, true).removeClass("show").fadeOut("slow");
                 } else if (cPhone.length < 8) {
                     show_error("{{__('web.cphone_validate',['digit'=>8])}}");
+                    $("#preloader").stop(true, true).removeClass("show").fadeOut("slow");
                 } else {
+                    $("#preloader").stop(true, true).removeAttr("style").addClass("show").show();
                     window.location.href = "{{route('web.checkout.cart_review')}}" + "?cphone=" + cPhone;
                 }
             } else {
+                $("#preloader").stop(true, true).removeAttr("style").addClass("show").show();
                 window.location.href = "{{route('web.checkout.cart_review')}}";
             }
-            
+             
         });
         $(".order_summary").click(function (e)
         {
@@ -882,18 +917,14 @@ if (session()->has('login_error'))
       return (typeof window.orientation !== "undefined") || (navigator.userAgent.indexOf('IEMobile') !== -1);
     }
 
-    // Function to set the default selected radio option based on the device type
+    // Keep checkout default aligned with the first rendered payment method.
     function setDefaultRadioOption() {
       var paymentMethodRadios = document.getElementsByClassName('paymentMethod');
-
-      if (isMobileDevice()) {
-		  
-        // Select the 3rd radio option for mobile
-        paymentMethodRadios[2].checked = true;
-      } else {
-        // Select the 1st radio option for desktop
-        paymentMethodRadios[0].checked = true;
+      if (!paymentMethodRadios.length) {
+        return;
       }
+
+      paymentMethodRadios[0].checked = true;
     }
 
     // Set the default selected radio option when the page loads

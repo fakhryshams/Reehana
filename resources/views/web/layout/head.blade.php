@@ -54,6 +54,142 @@
 		font-size: 14px;
 		height: 45px;
 	}
+
+        .order-details {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: stretch !important;
+            gap: 30px !important;
+            margin-top: 24px !important;
+            margin-bottom: 24px !important;
+        }
+        .order-details > .w-33,
+        .order-details > div {
+            flex: 1 1 calc(50% - 15px) !important;
+            max-width: calc(50% - 15px) !important;
+            min-width: 280px !important;
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: stretch !important;
+            align-self: stretch !important;
+            min-height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            box-sizing: border-box !important;
+        }
+        .order-details .billing-summary,
+        .order-details .shipping-summary,
+        .order-details .summary-details {
+            display: flex !important;
+            flex-direction: column !important;
+            flex: 1 1 auto !important;
+            min-height: 0 !important;
+            height: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            box-sizing: border-box !important;
+            width: 100% !important;
+        }
+        .order-details .billing-summary > h4,
+        .order-details .billing-summary h4,
+        .order-details .shipping-summary > h4,
+        .order-details .shipping-summary h4,
+        .order-details .summary-details > h4,
+        .order-details .summary-details h4,
+        .order-details > .w-33 > h4,
+        .order-details > div > h4 {
+            margin-top: 0 !important;
+            margin-bottom: 14px !important;
+            flex: 0 0 auto !important;
+            line-height: 1.2 !important;
+            font-size: 20px !important;
+        }
+        .order-details .billing-summary .address-item,
+        .order-details .shipping-summary .address-item {
+            flex: 1 1 auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+            min-height: 0 !important;
+            height: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: 1px solid #d7d7d7 !important;
+            /* background: #f0f0f0 !important; */
+            box-sizing: border-box !important;
+            width: 100% !important;
+            max-width: 100% !important;
+        }
+        .order-details .billing-summary .address-item .contact,
+        .order-details .shipping-summary .address-item .contact {
+            flex: 1 1 auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+            min-height: 0 !important;
+            height: 100% !important;
+            margin: 0 !important;
+            padding: 15px 20px !important;
+            box-sizing: border-box !important;
+            cursor: default !important;
+        }
+        .order-details .billing-summary .address-item .contact .contact-name,
+        .order-details .shipping-summary .address-item .contact .contact-name {
+            flex: 0 0 auto !important;
+            margin-bottom: 8px !important;
+            padding: 0 !important;
+        }
+        .order-details .billing-summary .address-item .contact .contact-address,
+        .order-details .shipping-summary .address-item .contact .contact-address {
+            flex: 1 1 auto !important;
+            min-height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            box-sizing: border-box !important;
+        }
+        .order-details .order-summary {
+            flex: 1 1 auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+            min-height: 0 !important;
+            height: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: 1px solid #d7d7d7 !important;
+            background: #ffffff !important;
+            box-sizing: border-box !important;
+            width: 100% !important;
+            max-width: 100% !important;
+        }
+        .order-details .order-summary .cart-details {
+            flex: 1 1 auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+            min-height: 0 !important;
+            height: 100% !important;
+            margin: 0 !important;
+            padding: 15px 20px !important;
+            border: none !important;
+            box-sizing: border-box !important;
+            width: 100% !important;
+            max-width: 100% !important;
+        }
+        .order-details .order-summary .cart-details .v-flex {
+            flex: 1 1 auto !important;
+            display: flex !important;
+            flex-direction: column !important;
+            min-height: 0 !important;
+            width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            box-sizing: border-box !important;
+        }
+        @media screen and (max-width: 767px) {
+            .order-details > .w-33,
+            .order-details > div {
+                flex: 1 1 100% !important;
+                max-width: 100% !important;
+                min-width: 100% !important;
+            }
+        }
 	
 		@media screen and (max-width: 767px) {
     section.login .h-flex.grey-background {
@@ -88,8 +224,15 @@
   gtag('config', '{{$setting[10]->setting_val}}');
 </script>
 </head>
-<?php $monogramPrice = \App\Helpers\Helper::getMonogramPrice();
- ?>
+<?php 
+$monogramPrice = \App\Helpers\Helper::getMonogramPrice();
+$headCurrency = \App\Helpers\Helper::getDefaultCurrency();
+$headCurrencyRate = (float)($headCurrency->value ?? 1);
+if ($headCurrencyRate <= 0) {
+    $headCurrencyRate = 1.0;
+}
+$convertedMonogramPrice = $monogramPrice * $headCurrencyRate;
+?>
 <input type="hidden" name="murl" id="murl" value="{{route('web.product.get-monogram')}}">
 <input type="hidden" name="base_url" id="base_url" value="{{asset('storage/')}}">
 <input type="hidden" name="initials" id="initials_url" value="{{route('web.product.get_initials')}}">
@@ -97,5 +240,5 @@
 <input type="hidden" name="initials" id="update_monogram_url" value="{{route('web.product.update-monogram')}}">
 <input type="hidden"  id="placement_url" value="{{route('web.product.get-placement')}}">
 <input type="hidden"  id="apply_same_url" value="{{route('web.product.apply_same')}}">
-<input type="hidden"  id="monoPriceData" value="{{Helper::formatNumber($monogramPrice)}}">
+<input type="hidden"  id="monoPriceData" value="{{Helper::formatNumber($convertedMonogramPrice)}}">
 <input type="hidden" name="token" id="token" value="{{ csrf_token()}}">

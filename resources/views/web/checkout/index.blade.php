@@ -9,6 +9,8 @@ $user         = Auth::user();
 $currency     = Helper::getDefaultCurrency();
 $currencyCode = $currency ? $currency->code : config('custom.currency');
 $def_address ='';
+$selectedPickupAddress = '';
+$hasCheckoutError = session()->has('checkout_error');
 
 ?>
 <section class="breadcrumbs">
@@ -102,11 +104,15 @@ $def_address ='';
         </div>
         @if(count($address) > 0)
         <div class="page-actions">
-            <button class="btn btn-primary">Proceed to Payment</button>
+            <button
+                class="btn btn-primary continue-action-button"
+                data-initial-disabled="{{ $hasCheckoutError ? '1' : '0' }}"
+                {{ $hasCheckoutError ? 'disabled' : '' }}
+            >Proceed to Payment</button>
         </div>
         @else
         <div class="page-actions">
-            <button disabled="" class="disabled btn btn-primary">{{__('web.precess_to_payment')}}</button>
+            <button disabled="" class="disabled btn btn-primary continue-action-button">{{__('web.precess_to_payment')}}</button>
         </div>
         @endif
     </div>

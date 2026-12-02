@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Storage;
 use Session;
-use App\AdminModel\Product\ProductPlacement;
+use App\AdminModel\Product\ProductPlacement;;
 
 class ProductController extends Controller
 {
@@ -36,7 +36,6 @@ class ProductController extends Controller
 
     public function index(Request $request, $slug = '')
     {
-        $user = Auth::user();
         /*
          * Filter Page
          */
@@ -115,31 +114,28 @@ class ProductController extends Controller
              $prId = $barcodeSearch->id;
               $barcode = $barcodeSearch->product_barcode;
           }
-          if(isset($barcodeSearch) && !empty($barcodeSearch))
+          if($barcodeSearch)
           {
-            $barcodeproduct = AdminProduct::where('id',$prId)->first();
-            if(isset($barcodeproduct) && !empty($barcodeproduct)) {
-                return redirect()->route('web.product.product_detail',['slug' => $barcodeproduct->products_slug,'barcode'=> $barcode]);
-            }		
+              $barcodeproduct = AdminProduct::where('id',$prId)->first();
+            return redirect()->route('web.product.product_detail',['slug' => $barcodeproduct->products_slug,'barcode'=> $barcode]);
+		
           }
         
         }
         /*
          * Access get request and make filter as per URL
          */
-        if (isset($request->c) && $request->c) {
-            if ($request->c != "clear" && !$isAll) {
+        if ($isAll) {
+            $categoryFilter = $slugClearFilter;
+        } else if (isset($request->c) && $request->c) {
+            if ($request->c != "clear") {
                 $categoryFilter  = AdminCategory::whereIn('categories_slug', $request->c)->pluck('id')->toArray();
                 $slugClearFilter = [];
             } else {
                 $categoryFilter = $slugClearFilter;
             }
         } else {
-            if ($isAll) {
-                $categoryFilter = $slugClearFilter;
-            } else {
-                $slugClearFilter = [];
-            }
+            $slugClearFilter = [];
         }
         if (isset($request->s) && $request->s) {
             $size = \App\AdminModel\Size\AdminSizeDescription::whereIn('size_title', $request->s)->pluck('size_id')->toArray();
@@ -161,12 +157,12 @@ class ProductController extends Controller
         $currencyCode = $currency ? $currency->code : config('custom.currency');
 
         //        $mainCategoryId == false
-        $categories  = Helper::getFrontHeader($filteredCategoryId, $showIn, $filterType, $price, $color, $search, $size, $brand, $slug ? $mainCategoryId : false);
+        $categories  = Helper::getFrontHeader($filteredCategoryId, $showIn, $filterType, $price, $color, $search, $size, $brand, false);
    
-        $filterColor = Helper::getColorFilter($filterType, $categoryFilter, $price, $size, $search, $brand, $mainCategoryId, $user);
+        $filterColor = Helper::getColorFilter($filterType, $categoryFilter, $price, $size, $search, $brand, $mainCategoryId);
+       
         
-         
-        $filterPrice = Helper::getPriceFilter($currencyCode, $filterType, $categoryFilter, $color, $size, $search, $brand, $mainCategoryId, $user);
+        $filterPrice = Helper::getPriceFilter($currencyCode, $filterType, $categoryFilter, $color, $size, $search, $brand, $mainCategoryId);
          
         
          
@@ -175,10 +171,14 @@ class ProductController extends Controller
         //        echo "</pre>";
         //        die;
         $filterSize  = Helper::getSizeFilter($filterType, $categoryFilter, $price, $color, $search, $brand, $mainCategoryId);
-        $filterBrand = Helper::getBrandFilter($filterType, $categoryFilter, $price, $color, $search, $size, $mainCategoryId, $user);
+        $filterBrand = Helper::getBrandFilter($filterType, $categoryFilter, $price, $color, $search, $size, $mainCategoryId);
         $redirectUrl = route('web.product.index', ['slug' => $slug]);
-        $perPage = config('custom_web.product_limit', 30);
-        $page    = $request->page ?? 1;
+
+        $limit = config('custom_web.product_limit', 30);
+
+        if ($request->page) {
+            $limit = $limit * $request->page;
+        }
 
         $appliedFilter = [
             'c'             => $request->c,
@@ -192,33 +192,35 @@ class ProductController extends Controller
             'isAll'         => $isAll,
             'subCategoryId' => $mainCategoryId,
             'brand'         => $brand,
+            'sidebarSelectedCategoryId' => ($slug && isset($category) && $category) ? $mainCategoryId : null,
         ];
 
         /*
          * Product Listing
          */
 
-        $products = AdminProduct::getProductByFilter($language, $appliedFilter, $page, false, $user);
-    
+      
+ 
+        $products = AdminProduct::getProductByFilter($language, $appliedFilter, $limit);
+     
         if (count($products) == 0 && $search) {
             return view('web.product.blank-search-result');
         }
-        $productDatawithoutlimit    = AdminProduct::getProductByFilter($language, $appliedFilter, $page, true, $user);
+        $productDatawithoutlimit    = AdminProduct::getProductByFilter($language, $appliedFilter, $limit, true);
         $searchedProductCategoryIds = $productDatawithoutlimit->pluck('category_id');
         $searchedProductIds         = $productDatawithoutlimit->pluck('id');
         if ($searchedProductIds && $search) {
-            $categories = Helper::getFrontHeader($filteredCategoryId, $showIn, $filterType, $price, $color, $search, $size, $brand, $slug ? $mainCategoryId : false, $searchedProductCategoryIds);
+            $categories = Helper::getFrontHeader($filteredCategoryId, $showIn, $filterType, $price, $color, $search, $size, $brand, false, $searchedProductCategoryIds);
         } else {
             $searchedProductIds         = false;
             $searchedProductCategoryIds = false;
         }
 
         $productCount = count($productDatawithoutlimit);
-        $loadedCount  = $page * $perPage;
         $pageLimit    = 0;
 
-        if ($productCount > $loadedCount) {
-            $pageLimit = $productCount - $loadedCount;
+        if ($productCount >= $limit) {
+            $pageLimit = (int) floor($productCount / $limit) + ($productCount % $limit);
         }
         
           $pageProductCount = count($products);
@@ -238,8 +240,6 @@ class ProductController extends Controller
 
     public function applyFilter(Request $request)
     {
-        $user = Auth::user();
-        
         $filterType      = isset($request->filterType) ? $request->filterType : '';
         $sortBy          = isset($request->sortby) ? (($filterType == 'sale' && $request->sortby == 'd') ? 'up' : $request->sortby) : ($filterType == 'sale' ? 'up' : 'd');
         $slug            = isset($request->slug) ? $request->slug : '';
@@ -329,69 +329,20 @@ class ProductController extends Controller
             'subCategoryId' => $request->mainCategoryId,
             'isAll'         => $isAll,
             'brand'         => $brand,
+            'sidebarSelectedCategoryId' => ($slug && isset($categoryBySlug) && $categoryBySlug) ? $mainCategoryId : null,
         ];
 
           //     dd($appliedFilter);
 
-        $redirectUrl = $request->redirectUrl;
-        $redirectUrl .= "?";
-        if ($search) {
-            $redirectUrl .= 'search=' . $search . '&';
-        }
-
-        /*
-         * Sorting
-         */
-        if ($sortBy) {
-            $redirectUrl .= "sortby=" . $sortBy . "&";
-        }
-
-        /*
-         * Filter
-         */
-        if ($category) {
-            if (isset($category[0]) && $category[0] != 'all') {
-                $slugs       = AdminCategory::find($category)->pluck('categories_slug')->toArray();
-                $redirectUrl .= "c[]=" . implode("&c[]=", $slugs) . "&";
-            } else {
-                $slugs       = AdminCategory::where("parent_id", $request->subCategoryId)->pluck('categories_slug')->toArray();
-                $redirectUrl .= "c[]=" . implode("&c[]=", $slugs) . "&";
-                $redirectUrl .= "isAll=" . true . "&";
-            }
-        } else {
-            $redirectUrl .= "c=clear&";
-        }
-        if ($color) {
-            $slugs       = \App\AdminModel\Color\AdminColorDescription::whereIn('color_id', $color)->where('language_id', 1)->pluck('color_title')->toArray();
-            $redirectUrl .= "cl[]=" . implode("&cl[]=", $slugs) . "&";
-        }
-        if ($brand) {
-            $slugs       = \App\AdminModel\Brand\AdminBrandDescription::whereIn('brand_id', $brand)->where('language_id', 1)->pluck('brand_name')->toArray();
-            $redirectUrl .= "b[]=" . implode("&b[]=", $slugs) . "&";
-        }
-        if ($size) {
-            $slugs       = \App\AdminModel\Size\AdminSizeDescription::whereIn('size_id', $size)->where('language_id', 1)->pluck('size_title')->toArray();
-            $redirectUrl .= "s[]=" . implode("&s[]=", $slugs) . "&";
-        }
-        if ($price) {
-            $redirectUrl .= "p=" . $price . "&";
-        }
-        if ($appliedFilter['subCategoryId']) {
-            $redirectUrl .= "sCId=" . $appliedFilter['subCategoryId'] . "&";
-        }
-
         /*
          * Pagination
          */
-        $perPage = config('custom_web.product_limit', 30);
-        $page    = $request->page ?? 1;
-        if ($request->page) {
-            $redirectUrl .= "page=" . $request->page . "&";
-        }
+        $limit = config('custom_web.product_limit', 30);
+        $page = $request->page ?: 1;
+        $offset = ($page - 1) * $limit;
         /*
          * /.Pagination
          */
-        $redirectUrl = rtrim($redirectUrl, "&");
 
         if ($slugClearFilter) {
             if (!$category) {
@@ -406,25 +357,25 @@ class ProductController extends Controller
         //$mainCategoryId
 		
 	
-        $categories = Helper::getFrontHeader($categoryId, $showIn, $filterType, $price, $color, $search, $size, $brand, $slug ? $mainCategoryId : false);
+        $categories = Helper::getFrontHeader($categoryId, $showIn, $filterType, $price, $color, $search, $size, $brand, false);
 
-        $filterColor = Helper::getColorFilter($filterType, $category, $price, $size, $search, $brand, $request->mainCategoryId, $user);
+        $filterColor = Helper::getColorFilter($filterType, $category, $price, $size, $search, $brand, $request->mainCategoryId);
         
        	
 		
-        $filterPrice = Helper::getPriceFilter($currencyCode, $filterType, $category, $color, $size, $search, $brand, $request->mainCategoryId, $user);
+        $filterPrice = Helper::getPriceFilter($currencyCode, $filterType, $category, $color, $size, $search, $brand, $request->mainCategoryId);
 	
         $filterSize  = Helper::getSizeFilter($filterType, $category, $price, $color, $search, $brand, $request->mainCategoryId);
 		
-        $filterBrand = Helper::getBrandFilter($filterType, $category, $price, $color, $search, $size, $request->mainCategoryId, $user);
+        $filterBrand = Helper::getBrandFilter($filterType, $category, $price, $color, $search, $size, $request->mainCategoryId);
 
         /*
          * Product Listing
          */
         $appliedFilter['category'] = $request->category ? $request->category : $category;
 
-        $products                = AdminProduct::getProductByFilter($language, $appliedFilter, $page, false, $user ?? Auth::user());
-        $productDatawithoutlimit = AdminProduct::getProductByFilter($language, $appliedFilter, $page, true, $user ?? Auth::user());
+        $products                = AdminProduct::getProductByFilter($language, $appliedFilter, $limit, false, $offset);
+        $productDatawithoutlimit = AdminProduct::getProductByFilter($language, $appliedFilter, $limit, true);
         /*
          * Filter Page HTML
          */
@@ -432,20 +383,19 @@ class ProductController extends Controller
         $searchedProductCategoryIds = $productDatawithoutlimit->pluck('category_id');
         $searchedProductIds         = $productDatawithoutlimit->pluck('id');
         if ($searchedProductIds && $search) {
-            $categories = Helper::getFrontHeader($categoryId, $showIn, $filterType, $price, $color, $search, $size, $brand, $slug ? $mainCategoryId : false, $searchedProductCategoryIds);
+            $categories = Helper::getFrontHeader($categoryId, $showIn, $filterType, $price, $color, $search, $size, $brand, false, $searchedProductCategoryIds);
         } else {
             $searchedProductIds         = false;
             $searchedProductCategoryIds = false;
         }
 
-        $filterPage   = \View::make('web.product.filter', compact('language', 'currencyCode', 'categories', 'filterColor', 'filterPrice', 'filterSize', 'appliedFilter', 'redirectUrl', 'currency', 'filterBrand', 'searchedProductIds'))->render();
+        $filterPage   = \View::make('web.product.filter', compact('language', 'currencyCode', 'categories', 'filterColor', 'filterPrice', 'filterSize', 'appliedFilter', 'currency', 'filterBrand', 'searchedProductIds'))->render();
         //echo $filterPage;die;
         $productCount = count($productDatawithoutlimit);
-        $loadedCount  = $page * $perPage;
         $pageLimit    = 0;
 
-        if ($productCount > $loadedCount) {
-            $pageLimit = $productCount - $loadedCount;
+        if ($productCount >= $limit) {
+            $pageLimit = (int) ceil($productCount / $limit);
         }
 
  $pageProductCount = count($products);
@@ -487,7 +437,6 @@ class ProductController extends Controller
 
         return [
             'filterPage' => $filterPage,
-            'url' => $redirectUrl,
             'productPage' => $productPage,
             'pageLimit' => $pageLimit,
             'productCountText' => $productCountText,
@@ -538,8 +487,7 @@ class ProductController extends Controller
         $validatedData = $request->validate($validationRule, $validationMessage);
         DB::beginTransaction();
 
-        $productQuery = AdminProduct::where('id', $request->id);
-        $product = AdminProduct::applyActiveCondition($productQuery, Auth::user())->first();
+        $product = AdminProduct::find($request->id);
         if ($product) {
             /*
              * Quantity Check
@@ -558,10 +506,7 @@ class ProductController extends Controller
                     $shoppingCartDetail = $shoppingCartDetail->first();
                     if ($shoppingCartDetail) {
                         $shoppingCartDetail = ShoppingCartDetail::find($shoppingCartDetail->id);
-                        $shoppingCartDetail->quantity = $request->quantity;
-                        if ($request->quantity == 1) {
-                            $shoppingCartDetail->is_same = 0;
-                        }
+                        $shoppingCartDetail->quantity = $shoppingCartDetail->quantity + $request->quantity;
                         if ($shoppingCartDetail->save()) {
                             DB::commit();
                             $cartView = Helper::renderCartView();
@@ -573,6 +518,7 @@ class ProductController extends Controller
                     } else {
                         $shoppingCart          = new ShoppingCart();
                         $shoppingCart->user_id = $user->id;
+                        $shoppingCart->physical_store_id = $user->physical_store_id ?? '';
                         if ($shoppingCart->save()) {
                             $shoppingCartDetail                   = new ShoppingCartDetail();
                             $shoppingCartDetail->user_id          = $user->id;
@@ -660,21 +606,17 @@ class ProductController extends Controller
                         $shoppingCart->save();
                     }
                     if ($shoppingCart) {
-                        $existingCartDetail = ShoppingCartDetail::where('shopping_cart_id', $shoppingCart->id)->where('product_id', $product->id);
+                        $existingDetail = ShoppingCartDetail::where('shopping_cart_id', $shoppingCart->id)->where('product_id', $product->id);
                         if ($request->sizeExist) {
-                            $existingCartDetail->where('size_id', $request->size);
+                            $existingDetail->where('size_id', $request->size);
                         }
                         if ($request->colorExist) {
-                            $existingCartDetail->where('color_id', $request->color);
+                            $existingDetail->where('color_id', $request->color);
                         }
-                        $existingCartDetail = $existingCartDetail->first();
-                        if ($existingCartDetail) {
-                            $existingCartDetail = ShoppingCartDetail::find($existingCartDetail->id);
-                            $existingCartDetail->quantity = $request->quantity;
-                            if ($request->quantity == 1) {
-                                $existingCartDetail->is_same = 0;
-                            }
-                            if ($existingCartDetail->save()) {
+                        $existingDetail = $existingDetail->first();
+                        if ($existingDetail) {
+                            $existingDetail->quantity = $request->quantity;
+                            if ($existingDetail->save()) {
                                 DB::commit();
                                 session()->put('cart', $shoppingCart->id);
                                 $cartView = Helper::renderCartView();
@@ -789,11 +731,7 @@ class ProductController extends Controller
         $productQuantity    = Helper::getProductQuantity($request->product_id, $request->sizeExist, $request->size, $request->colorExist, $request->color);
         $quantityOptionView = \View::make('web.product.product-quantity', ['productQuantity' => $productQuantity, 'cartQuantity' => false])->render();
         $size               = \App\AdminModel\Product\AdminProductAttribute::where('color_id', $request->color)->where('size_id', '!=', null)->where('products_id', $request->product_id)->pluck('size_id');
-        $productDetailQuery = AdminProduct::where('id', $request->product_id);
-        $productDetail      = AdminProduct::applyActiveCondition($productDetailQuery, $user)->first();
-        if (!$productDetail) {
-            return response()->json(['error' => 'Product not found.'], 404);
-        }
+        $productDetail      = AdminProduct::where('id', $request->product_id)->first();
         $productsize        = '';
 
         if (count($size) > 0 && $productDetail->have_size) {
@@ -823,8 +761,8 @@ class ProductController extends Controller
             $is_size        = false;
             $sizeOptionView = '';
         } else {
-            $productQuery = \App\AdminModel\Product\AdminProduct::where('id', $request->product_id);
-            $product = \App\AdminModel\Product\AdminProduct::applyActiveCondition($productQuery, $user)->first();
+            $product = \App\AdminModel\Product\AdminProduct::where('id', $request->product_id);
+            $product        = $product->first();
             $is_size        = false;
             $sizeOptionView = '';
         }
@@ -882,7 +820,6 @@ class ProductController extends Controller
      */
     public function newArrivals(Request $request)
     {
-        $user = Auth::user();
         $isExistNewArrivalProduct = Helper::isExistNewArrivalProduct();
         if (!$isExistNewArrivalProduct) {
             return redirect()->route('web.index');
@@ -899,30 +836,58 @@ class ProductController extends Controller
         $search         = '';
         $mainCategoryId = false;
         $isAll          = false;
-        $sortBy         = 'no';
+        if (isset($request->isAll) && $request->isAll == 1) {
+            $isAll          = true;
+            $mainCategoryId = $request->sCId;
+        }
+
+        if (isset($request->sCId) && !$mainCategoryId) {
+            $mainCategoryId = $request->sCId;
+        }
 
         /*
-         * Filter Page
+         * Access get request and make filter as per URL
          */
+
+        if (isset($request->c) && $request->c) {
+            if ($request->c != "clear") {
+                $categoryFilter = AdminCategory::whereIn('categories_slug', $request->c)->pluck('id')->toArray();
+            }
+        }
+        if (isset($request->s) && $request->s) {
+            $size = \App\AdminModel\Size\AdminSizeDescription::whereIn('size_title', $request->s)->pluck('size_id')->toArray();
+        }
+        if (isset($request->b) && $request->b) {
+            $brand = \App\AdminModel\Brand\AdminBrandDescription::whereIn('brand_name', $request->b)->pluck('brand_id')->toArray();
+        }
+        if (isset($request->cl) && $request->cl) {
+            $color = \App\AdminModel\Color\AdminColorDescription::whereIn('color_title', $request->cl)->pluck('color_id')->toArray();
+        }
+        if (isset($request->p) && $request->p) {
+            $price = $request->p;
+        }
+
+        $sortBy = isset($request->sortby) ? $request->sortby : 'no';
 
         $language     = Helper::getLanguage();
         $currency     = Helper::getDefaultCurrency();
         $currencyCode = $currency ? $currency->code : config('custom.currency');
         $categories   = Helper::getFrontHeader("", "", $filterType, $price, $color, $search, $size, $brand, $mainCategoryId);
-        $filterColor  = Helper::getColorFilter($filterType, $categoryFilter, $price, $size, $search, $brand, $mainCategoryId, $user);
-        $filterPrice  = Helper::getPriceFilter($currencyCode, $filterType, $categoryFilter, $color, $size, $search, $brand, $mainCategoryId, $user);
+        $filterColor  = Helper::getColorFilter($filterType, $categoryFilter, $price, $size, $brand, $mainCategoryId);
+        $filterPrice  = Helper::getPriceFilter($currencyCode, $filterType, $categoryFilter, $color, $size, $search, $brand, $mainCategoryId);
         $filterSize   = Helper::getSizeFilter($filterType, $categoryFilter, $price, $color, $search, $brand, $mainCategoryId);
-        $filterBrand  = Helper::getBrandFilter($filterType, $categoryFilter, $price, $color, $search, $size, $mainCategoryId, $user);
+        $filterBrand  = Helper::getBrandFilter($filterType, $categoryFilter, $price, $color, $search, $size, $mainCategoryId);
 
         $filteredCategoryId = '';
         $slug               = '';
         $redirectUrl        = route('web.product.new_arrivals');
 
-        $perPage = config('custom_web.product_limit', 30);
-        $page    = 1;
+        $limit = config('custom_web.product_limit', 30);
+        $page = $request->page ?: 1;
+        $offset = ($page - 1) * $limit;
 
         $appliedFilter = [
-            'c'             => null,
+            'c'             => $request->c,
             'category'      => $categoryFilter,
             'color'         => $color,
             'size'          => $size,
@@ -938,15 +903,16 @@ class ProductController extends Controller
         /*
          * Product Listing
          */
+         
+        
 
-        $products                = AdminProduct::getProductByFilter($language, $appliedFilter, $page, false, $user ?? Auth::user());
-        $productDatawithoutlimit = AdminProduct::getProductByFilter($language, $appliedFilter, $page, true, $user ?? Auth::user());
+        $products                = AdminProduct::getProductByFilter($language, $appliedFilter, $limit, false, $offset);
+        $productDatawithoutlimit = AdminProduct::getProductByFilter($language, $appliedFilter, $limit, true);
         $productCount            = count($productDatawithoutlimit);
-        $loadedCount             = $page * $perPage;
         $pageLimit               = 0;
 
-        if ($productCount > $loadedCount) {
-            $pageLimit = $productCount - $loadedCount;
+        if ($productCount >= $limit) {
+            $pageLimit = (int) ceil($productCount / $limit);
         }
 
         $pageProductCount = count($products);
@@ -956,7 +922,6 @@ class ProductController extends Controller
 
     public function shopByBrand(Request $request)
     {
-        $user = Auth::user();
         /*
          * Filter Page
          */
@@ -1010,20 +975,23 @@ class ProductController extends Controller
         
         $categories   = Helper::getFrontHeader("", "", $filterType, $price, $color, $search, $size, $brand, $mainCategoryId);
         
-        
-        $filterColor  = Helper::getColorFilter($filterType, $categoryFilter, $price, $size, $search , $brand , $mainCategoryId, $user);
+       
+        $filterColor  = Helper::getColorFilter($filterType, $categoryFilter, $price, $size, $search , $brand , $mainCategoryId);
         
          
-        $filterPrice  = Helper::getPriceFilter($currencyCode, $filterType, $categoryFilter, $color, $size, $search, $brand, $mainCategoryId, $user);
+        $filterPrice  = Helper::getPriceFilter($currencyCode, $filterType, $categoryFilter, $color, $size, $search, $brand, $mainCategoryId);
         $filterSize   = Helper::getSizeFilter($filterType, $categoryFilter, $price, $color, $search, $brand, $mainCategoryId);
-        $filterBrand  = Helper::getBrandFilter($filterType, $categoryFilter, $price, $color, $search, $size, $mainCategoryId, $user);
+        $filterBrand  = Helper::getBrandFilter($filterType, $categoryFilter, $price, $color, $search, $size, $mainCategoryId);
 
         $filteredCategoryId = '';
         $slug               = '';
         $redirectUrl        = route('web.product.shop_by_brand');
 
-        $perPage = config('custom_web.product_limit', 30);
-        $page    = $request->page ?? 1;
+        $limit = config('custom_web.product_limit', 30);
+
+        if ($request->page) {
+            $limit = $limit * $request->page;
+        }
 
         $appliedFilter = [
             'c'             => $request->c,
@@ -1043,14 +1011,13 @@ class ProductController extends Controller
          * Product Listing
          */
 
-        $products                = AdminProduct::getProductByFilter($language, $appliedFilter, $page, false, $user ?? Auth::user());
-        $productDatawithoutlimit = AdminProduct::getProductByFilter($language, $appliedFilter, $page, true, $user ?? Auth::user());
+        $products                = AdminProduct::getProductByFilter($language, $appliedFilter, $limit);
+        $productDatawithoutlimit = AdminProduct::getProductByFilter($language, $appliedFilter, $limit, true);
         $productCount            = count($productDatawithoutlimit);
-        $loadedCount             = $page * $perPage;
         $pageLimit               = 0;
 
-        if ($productCount > $loadedCount) {
-            $pageLimit = $productCount - $loadedCount;
+        if ($productCount >= $limit) {
+            $pageLimit = (int) floor($productCount / $limit) + ($productCount % $limit);
         }
         $pageProductCount = count($products);
 
@@ -1060,7 +1027,6 @@ class ProductController extends Controller
 
     public function sale(Request $request)
     {
-        $user = Auth::user();
         $isExistSaleProduct = Helper::isExistSaleProduct();
         if (!$isExistSaleProduct) {
             return redirect()->route('web.index');
@@ -1113,17 +1079,20 @@ class ProductController extends Controller
         $currency     = Helper::getDefaultCurrency();
         $currencyCode = $currency ? $currency->code : config('custom.currency');
         $categories   = Helper::getFrontHeader("", "", $filterType, $price, $color, $search, $size, $brand, $mainCategoryId);
-        $filterColor  = Helper::getColorFilter($filterType, $categoryFilter, $price, $size, $search, $brand, $mainCategoryId, $user);
-        $filterPrice  = Helper::getPriceFilter($currencyCode, $filterType, $categoryFilter, $color, $size, $search, $brand, $mainCategoryId, $user);
+        $filterColor  = Helper::getColorFilter($filterType, $categoryFilter, $price, $size, $search, $brand, $mainCategoryId);
+        $filterPrice  = Helper::getPriceFilter($currencyCode, $filterType, $categoryFilter, $color, $size, $search, $brand, $mainCategoryId);
         $filterSize   = Helper::getSizeFilter($filterType, $categoryFilter, $price, $color, $search, $brand, $mainCategoryId);
-        $filterBrand  = Helper::getBrandFilter($filterType, $categoryFilter, $price, $color, $search, $size, $mainCategoryId, $user);
+        $filterBrand  = Helper::getBrandFilter($filterType, $categoryFilter, $price, $color, $search, $size, $mainCategoryId);
 
         $filteredCategoryId = '';
         $slug               = '';
         $redirectUrl        = route('web.product.sale');
 
-        $perPage = config('custom_web.product_limit', 30);
-        $page    = $request->page ?? 1;
+        $limit = config('custom_web.product_limit', 30);
+
+        if ($request->page) {
+            $limit = $limit * $request->page;
+        }
 
         $appliedFilter = [
             'c'             => $request->c,
@@ -1142,14 +1111,13 @@ class ProductController extends Controller
          * Product Listing
          */
 
-        $products = AdminProduct::getProductByFilter($language, $appliedFilter, $page, false, $user ?? Auth::user());
-        $productDatawithoutlimit = AdminProduct::getProductByFilter($language, $appliedFilter, $page, true, $user ?? Auth::user());
+        $products = AdminProduct::getProductByFilter($language, $appliedFilter, $limit);
+        $productDatawithoutlimit = AdminProduct::getProductByFilter($language, $appliedFilter, $limit, true);
         $productCount            = count($productDatawithoutlimit);
-        $loadedCount             = $page * $perPage;
         $pageLimit               = 0;
 
-        if ($productCount > $loadedCount) {
-            $pageLimit = $productCount - $loadedCount;
+        if ($productCount >= $limit) {
+            $pageLimit = (int) floor($productCount / $limit) + ($productCount % $limit);
         }
         $pageProductCount = count($products);
 
@@ -1162,7 +1130,6 @@ class ProductController extends Controller
     
     public function sale_old(Request $request)
     {
-        $user = Auth::user();
         $isExistSaleProduct = Helper::isExistSaleProduct();
         if (!$isExistSaleProduct) {
             return redirect()->route('web.index');
@@ -1215,17 +1182,20 @@ class ProductController extends Controller
         $currency     = Helper::getDefaultCurrency();
         $currencyCode = $currency ? $currency->code : config('custom.currency');
         $categories   = Helper::getFrontHeader("", "", $filterType, $price, $color, $search, $size, $brand, $mainCategoryId);
-        $filterColor  = Helper::getColorFilter($filterType, $categoryFilter, $price, $size, $search, $brand, $mainCategoryId, $user);
-        $filterPrice  = Helper::getPriceFilter($currencyCode, $filterType, $categoryFilter, $color, $size, $search, $brand, $mainCategoryId, $user);
+        $filterColor  = Helper::getColorFilter($filterType, $categoryFilter, $price, $size, $search, $brand, $mainCategoryId);
+        $filterPrice  = Helper::getPriceFilter($currencyCode, $filterType, $categoryFilter, $color, $size, $search, $brand, $mainCategoryId);
         $filterSize   = Helper::getSizeFilter($filterType, $categoryFilter, $price, $color, $search, $brand, $mainCategoryId);
-        $filterBrand  = Helper::getBrandFilter($filterType, $categoryFilter, $price, $color, $search, $size, $mainCategoryId, $user);
+        $filterBrand  = Helper::getBrandFilter($filterType, $categoryFilter, $price, $color, $search, $size, $mainCategoryId);
 
         $filteredCategoryId = '';
         $slug               = '';
         $redirectUrl        = route('web.product.sale');
 
-        $perPage = config('custom_web.product_limit', 30);
-        $page    = $request->page ?? 1;
+        $limit = config('custom_web.product_limit', 30);
+
+        if ($request->page) {
+            $limit = $limit * $request->page;
+        }
 
         $appliedFilter = [
             'c'             => $request->c,
@@ -1244,14 +1214,13 @@ class ProductController extends Controller
          * Product Listing
          */
 
-        $products = AdminProduct::getProductByFilter($language, $appliedFilter, $page, false, $user ?? Auth::user());
-        $productDatawithoutlimit = AdminProduct::getProductByFilter($language, $appliedFilter, $page, true, $user ?? Auth::user());
+        $products = AdminProduct::getProductByFilter($language, $appliedFilter, $limit);
+        $productDatawithoutlimit = AdminProduct::getProductByFilter($language, $appliedFilter, $limit, true);
         $productCount            = count($productDatawithoutlimit);
-        $loadedCount             = $page * $perPage;
         $pageLimit               = 0;
 
-        if ($productCount > $loadedCount) {
-            $pageLimit = $productCount - $loadedCount;
+        if ($productCount >= $limit) {
+            $pageLimit = (int) floor($productCount / $limit) + ($productCount % $limit);
         }
         $pageProductCount = count($products);
 
@@ -1264,9 +1233,10 @@ class ProductController extends Controller
      */
     public function productDetail($slug, $barcode='')
     {
-        $user = Auth::user();
         $productQuery = AdminProduct::where('products_slug', $slug);
-        $product = AdminProduct::applyActiveCondition($productQuery, $user)->first();
+        $productQuery = Helper::applyCategoryVisibility($productQuery);
+        $productQuery = Helper::applyProductVisibility($productQuery);
+        $product = $productQuery->first();
         if ($product) {
           
             if (isset($_COOKIE['temp_monogram'])) {
@@ -1522,6 +1492,8 @@ class ProductController extends Controller
                 }
             }
 
+            $quantity = max(1, (int)$request->quantity);
+
             $product = AdminProduct::find($productId);
             if ($product) {
                 $user = Auth::user();
@@ -1537,22 +1509,24 @@ class ProductController extends Controller
                     $shoppingCartDetail = $shoppingCartDetail->first();
                     if ($shoppingCartDetail) {
                         $shoppingCartDetail = ShoppingCartDetail::find($shoppingCartDetail->id);
-                        if ($request->quantity == 1) {
+                        if ($quantity == 1) {
                             $shoppingCartDetail->is_same = 0;
                         }
 
-                        $shoppingCartDetail->quantity = $request->quantity;
+                        $shoppingCartDetail->quantity = $quantity;
                         if ($shoppingCartDetail->save()) {
                             DB::commit();
-                             $data = $this->getUpdatedProduct();
-                            $shippingCharge = $this->getUpdatedShipping();
-                          $count = count($data);
-                                 $count = $count -1;
+                            $data = $this->getUpdatedProduct();
+                            $shippingDataFull = $this->getShippingData();
+                            $shippingUnavailable = !empty($shippingDataFull['unavailable']);
+                            // Source shipping from data[last].shipping which is now correctly
+                            // computed by getUpdatedProduct() with the free-shipping threshold applied.
+                            $count = count($data);
+                            $shippingCharge = ($count > 0 && isset($data[$count - 1]['shipping']))
+                                ? (float) str_replace(',', '', (string) $data[$count - 1]['shipping'])
+                                : 0;
 
-                            $shippingCharge =  Helper::getShippingAmount($data[$count]['total'],$shippingCharge);
-                           
-                          
-                            return array('status' => true, 'data' => $data, 'page' => Helper::renderCartView(), 'shipping' =>  Helper::formatNumber($shippingCharge));
+                            return array('status' => true, 'data' => $data, 'page' => Helper::renderCartView(), 'shipping' => Helper::formatNumber($shippingCharge), 'productShipping' => $shippingDataFull['productShipping'], 'shippingUnavailable' => $shippingUnavailable);
                         } else {
                             DB::rollback();
                             return false;
@@ -1573,7 +1547,7 @@ class ProductController extends Controller
                         $shoppingCartDetail = $shoppingCartDetail->first();
                         if ($shoppingCartDetail) {
                             $shoppingCartDetail = ShoppingCartDetail::find($shoppingCartDetail->id);
-                            if ($request->quantity == 1) {
+                            if ($quantity == 1) {
                                 $shoppingCartDetail->is_same = 0;
                             }
 
@@ -1582,16 +1556,18 @@ class ProductController extends Controller
                                 $shoppingCartDetail->is_same     = 0;
                                 $shoppingCartDetail->is_monogram = 0;
                             }
-                            $shoppingCartDetail->quantity = $request->quantity;
+                            $shoppingCartDetail->quantity = $quantity;
                             if ($shoppingCartDetail->save()) {
                                 DB::commit();
                                 $data = $this->getUpdatedProduct();
-                            $shippingCharge = $this->getUpdatedShipping();
-                                 
-                                 $count = count($data);
-                                 $count = $count -1;
-                            $shippingCharge =  Helper::getShippingAmount($data[$count]['total'],$shippingCharge);
-                                return array('status' => true, 'data' => $data, 'page' => Helper::renderCartView(), 'shipping' => Helper::formatNumber($shippingCharge));
+                                $shippingDataFull = $this->getShippingData();
+                                $shippingUnavailable = !empty($shippingDataFull['unavailable']);
+                                $count = count($data);
+                                $shippingCharge = ($count > 0 && isset($data[$count - 1]['shipping']))
+                                    ? (float) str_replace(',', '', (string) $data[$count - 1]['shipping'])
+                                    : 0;
+
+                                return array('status' => true, 'data' => $data, 'page' => Helper::renderCartView(), 'shipping' => Helper::formatNumber($shippingCharge), 'productShipping' => $shippingDataFull['productShipping'], 'shippingUnavailable' => $shippingUnavailable);
                             } else {
                                 DB::rollback();
                                 return false;
@@ -1611,191 +1587,227 @@ class ProductController extends Controller
 
     public function updateGiftWarp(Request $request)
     {
- 	if ($request->is_gift == 1) {
-            $data = array('is_gift' => $request->is_gift, 'title' => $request->title, 'message' => $request->message);
-        } else {
-            $data = null;
-        }
-        session()->put('gift_wrap', $data);
+  	    if ($request->is_gift == 1) {
+             $data = array('is_gift' => $request->is_gift, 'title' => $request->title, 'message' => $request->message);
+         } else {
+             $data = null;
+         }
+         session()->put('gift_wrap', $data);
 
-        $datas = $this->getUpdatedProduct();
-        $shippingCharge = $this->getUpdatedShipping();
-        $count = count($datas);
-        $count = $count -1;
+         if ($request->has('is_gift_box')) {
+             if ($request->is_gift_box == 1) {
+                 session()->put('gift_box', array('is_gift' => $request->is_gift_box, 'title' => $request->gift_box_title, 'message' => $request->gift_box_message));
+             } else {
+                 session()->put('gift_box', null);
+             }
+         }
 
-        $shippingCharge =  Helper::getShippingAmount($datas[$count]['total'],$shippingCharge);
-      
-    
-        return array('data' => $datas, 'shipping' => $shippingCharge);
+         $shippingDataFull = $this->getShippingData();
+         $datas = $this->getUpdatedProduct();
+         $count = count($datas);
+         $count = $count - 1;
+         $shippingCharge = ($count >= 0 && isset($datas[$count]['shipping'])) ? (float)str_replace(',', '', (string)$datas[$count]['shipping']) : 0;
+
+         return array('data' => $datas, 'shipping' => Helper::formatNumber($shippingCharge), 'productShipping' => $shippingDataFull['productShipping'] ?? []);
     }
 
     public function updateGiftBox(Request $request)
     {
-        if ($request->is_gift == 1) {
-            $data = array('is_gift' => $request->is_gift, 'title' => $request->title, 'message' => $request->message);
-        } else {
-            $data = null;
-        }
-        session()->put('gift_box', $data);
+  	    if ($request->is_gift_box == 1) {
+             $data = array('is_gift' => $request->is_gift_box, 'title' => $request->gift_box_title, 'message' => $request->gift_box_message);
+         } else {
+             $data = null;
+         }
+         session()->put('gift_box', $data);
 
-        $datas = $this->getUpdatedProduct();
-        $shippingCharge = $this->getUpdatedShipping();
-        $count = count($datas);
-        $count = $count -1;
+         if ($request->has('is_gift')) {
+             if ($request->is_gift == 1) {
+                 session()->put('gift_wrap', array('is_gift' => $request->is_gift, 'title' => $request->title, 'message' => $request->message));
+             } else {
+                 session()->put('gift_wrap', null);
+             }
+         }
 
-        $shippingCharge = Helper::getShippingAmount($datas[$count]['total'],$shippingCharge);
+         $shippingDataFull = $this->getShippingData();
+         $datas = $this->getUpdatedProduct();
+         $count = count($datas);
+         $count = $count - 1;
+         $shippingCharge = ($count >= 0 && isset($datas[$count]['shipping'])) ? (float)str_replace(',', '', (string)$datas[$count]['shipping']) : 0;
 
-        return array('data' => $datas, 'shipping' => $shippingCharge);
+         return array('data' => $datas, 'shipping' => Helper::formatNumber($shippingCharge), 'productShipping' => $shippingDataFull['productShipping'] ?? []);
     }
 
     public function getUpdatedProduct()
     {
         $cart          = [];
         $priceUpdate   = [];
-        $total         = 0;
         $user          = Auth::user();
         $tax           = Helper::getTax();
         $monogramPrice = \App\Helpers\Helper::getMonogramPrice();
-        $ismonogram    = false;
+        $currency      = Helper::getDefaultCurrency();
 
         if ($user) {
             $cart = ShoppingCartDetail::where('user_id', $user->id)->get();
         } elseif (session('cart')) {
-
             $cart = ShoppingCartDetail::where('shopping_cart_id', session('cart'))->get();
         }
 
-        $appliedCoupon = [];
-
-        $appliedCoupon = session('couponCode');
-        if ($user) {
-            if ($appliedCoupon && isset($appliedCoupon['user_id'])) {
-                if ($user && $appliedCoupon['user_id'] != $user->id) {
-                    $appliedCoupon = [];
+        // 1. Calculate regular cart subtotal across all items
+        $regularCartTotal = 0;
+        foreach ($cart as $record) {
+            if (isset($record->is_active) && $record->is_active == 0) {
+                continue;
+            }
+            $product = AdminProduct::find($record->product_id);
+            if (!$product) continue;
+            $pReg = $product->product_regular_price;
+            $pSale = $product->product_sale_price;
+            if ($record->size_id || $record->color_id) {
+                $attr = $product->getProductAttributeProductPage($product->id, $record->size_id, $record->color_id);
+                if ($attr) {
+                    $pReg = $attr->product_regular_price;
+                    $pSale = $attr->product_sale_price;
+                }
+            }
+            $price = ($product->is_product_sale_price_null == 0 && $pSale) ? $pSale : $pReg;
+            $regularCartTotal += ($price * $record->quantity);
+            if ($record->is_monogram == 1) {
+                $currencyRate = (float)($currency->value ?? 1);
+                $convertedMonogramPrice = $monogramPrice * ($currencyRate > 0 ? $currencyRate : 1);
+                if ($record->is_same == 1) {
+                    $regularCartTotal += ($convertedMonogramPrice * $record->quantity);
+                } else {
+                    $monogramCount = \App\UserModel\Cart\MonogramShoppingCartDetail::where('shopping_cart_detail_id', $record->id)->count();
+                    $regularCartTotal += ($convertedMonogramPrice * $monogramCount);
                 }
             }
         }
 
-        $shippingcharge = 0;
+        // 2. Authoritative regular shipping calculation using configured threshold
+        // Get the raw shipping total from FedEx/fallback, then apply the free-shipping
+        // threshold via getShippingAmount so KWD + Kuwait orders above the threshold
+        // correctly receive free shipping (same logic as CartController::index()).
+        $shippingDataForTotal = $this->getShippingData();
+        if (!empty($shippingDataForTotal['unavailable'])) {
+            $baseShipping = 0;
+            $shippingcharge = 0;
+        } else {
+            $baseShipping = (float)($shippingDataForTotal['totalShipping'] ?? 0);
+            // Resolve the shipping address (same logic as getShippingData / getUpdatedShipping)
+            $shippingAddress = null;
+            if ($user) {
+                $selectedAddrId = session('default_address');
+                if ($selectedAddrId) {
+                    $shippingAddress = \App\UserModel\UserAddress::where('id', $selectedAddrId)
+                        ->where('is_active', 1)->first();
+                }
+                if (!$shippingAddress) {
+                    $shippingAddress = \App\UserModel\UserAddress::where('user_id', $user->id)
+                        ->where('is_default', 1)->first();
+                }
+            }
+            // Apply free-shipping threshold using the actual address (not null default to Kuwait).
+            $shippingcharge = Helper::getShippingAmount($regularCartTotal, $baseShipping, $shippingAddress);
+        }
+
+        // dd($shippingcharge);
+
+        // 3. Coupon calculation on regular subtotal
+        $appliedCoupon = session('couponCode');
+        if ($user && $appliedCoupon && isset($appliedCoupon['user_id']) && $appliedCoupon['user_id'] != $user->id) {
+            $appliedCoupon = [];
+        }
+        $couponDiscountFinal = 0;
+        if ($appliedCoupon) {
+            $couponDiscountIn = $appliedCoupon['coupon_discount_in'] ?? '';
+            $couponDiscount   = $appliedCoupon['coupon_discount'] ?? 0;
+            if ($couponDiscountIn && $couponDiscount) {
+                if ($couponDiscountIn == 'P') {
+                    $couponDiscountFinal = ($regularCartTotal * $couponDiscount) / 100;
+                } else if ($couponDiscountIn == 'F') {
+                    $couponDiscountFinal = $regularCartTotal - $couponDiscount;
+                }
+            }
+        }
+
+        // 4. Gift wrap and Gift box calculations
+        $setting = \App\Helpers\Helper::getSetting();
+        $giftprice = 0;
+        if (session('gift_wrap')) {
+            $giftWrapSetting = $setting->firstWhere('id', 33);
+            $giftprice = $giftWrapSetting ? (float)$giftWrapSetting->setting_val : 0;
+            $giftMinPrice = \App\Helpers\Helper::getGiftMinPrice() * ($currency->value ?? 1);
+            if ($regularCartTotal >= $giftMinPrice) {
+                $giftprice = 0;
+            }
+        }
+
+        $giftboxprice = 0;
+        if (session('gift_box')) {
+            $giftBoxSetting = $setting->firstWhere('id', 43);
+            $giftboxprice = $giftBoxSetting ? (float)$giftBoxSetting->setting_val : 0;
+            $giftboxMinPrice = \App\Helpers\Helper::getGiftBoxMinPrice() * ($currency->value ?? 1);
+            if ($regularCartTotal >= $giftboxMinPrice) {
+                $giftboxprice = 0;
+            }
+        }
+
+        $giftprice = $giftprice * ($currency->value ?? 1);
+        $giftboxprice = $giftboxprice * ($currency->value ?? 1);
+
+        // Custom order advance
+        $customOrderDetails = session('customized_order_details');
+        $customAdvance = 0;
+        if ($customOrderDetails && isset($customOrderDetails['payment']['advance']) && is_numeric($customOrderDetails['payment']['advance'])) {
+            $customAdvance = (float) str_replace(',', '', (string)$customOrderDetails['payment']['advance']);
+        }
+
+        $taxval = ($regularCartTotal * $tax) / 100;
+        $regularPayable = max(0, $regularCartTotal + $shippingcharge + $giftprice + $giftboxprice - $couponDiscountFinal);
+        $final_total = $regularPayable + $customAdvance;
 
         foreach ($cart as $id => $record) {
             $intlShipFlag = true;
-
             $id = $record->product_id;
-            if ($record->is_monogram == 1) {
-                $ismonogram = true;
-
-                $monogramCount = \App\UserModel\Cart\MonogramShoppingCartDetail::where('shopping_cart_detail_id', $record->id)->count();
-            } else {
-                $ismonogram = false;
-            }
-
             $product = AdminProduct::find($id);
+            if (!$product) continue;
 
             $sizeId         = $record['size_id'];
             $colorId        = $record['color_id'];
             $product_weight = $product->product_weight;
 
-            $product_regular_price      =  $product->product_regular_price;
-            $product_sale_price         = $product->product_sale_price ;
+            $product_regular_price      = $product->product_regular_price;
+            $product_sale_price         = $product->product_sale_price;
             $is_product_sale_price_null = $product->is_product_sale_price_null;
 
             if ($sizeId || $colorId) {
                 $attributePrice = $product->getProductAttributeProductPage($product->id, $sizeId, $colorId);
                 if ($attributePrice) {
                     $product_regular_price     = $attributePrice->product_regular_price;
-                    $product_sale_price          = $attributePrice->product_sale_price;
+                    $product_sale_price        = $attributePrice->product_sale_price;
                     $is_product_sale_price_null = $attributePrice->is_product_sale_price_null;
-                    $product_weight                      = $attributePrice->weight;
+                    $product_weight            = $attributePrice->weight;
                 }
             }
-            $price = $product_sale_price ? $product_sale_price : $product_regular_price;
-
-            /*
-             *  Convert Currency Rate
-             */
-            $currency = Helper::getDefaultCurrency();
-
-            if ($currency) {
-              //  $price = $price * $currency->value;
-            }
-
+            $price = ($is_product_sale_price_null == 0 && $product_sale_price) ? $product_sale_price : $product_regular_price;
             $sub_total = $price * $record['quantity'];
 
             if (isset($record->is_active) && $record->is_active == 0) {
-                //Do not update total... as in this case product does not allow intl ship
                 $intlShipFlag = false;
-            } else {
-                $total += $sub_total;
             }
-
-            if ($ismonogram) {
-                if ($record['is_same'] == 1) {
-                    $total = $total + ($monogramPrice * $record['quantity']);
-                } else {
-                    $total = $total + ($monogramPrice * $monogramCount);
-                }
-            }
-            $taxval = ($total * $tax) / 100;
-
-            //$final_total   = $total + $shipping_charge + $taxval;
-
-            $couponDiscountFinal = 0;
-
-            if ($appliedCoupon) {
-                $couponDiscountIn = isset($appliedCoupon['coupon_discount_in']) ? $appliedCoupon['coupon_discount_in'] : '';
-                $couponDiscount   = isset($appliedCoupon['coupon_discount']) ? $appliedCoupon['coupon_discount'] : '';
-
-                if ($couponDiscountIn && $couponDiscount) {
-                    if ($couponDiscountIn == 'P') {
-                        $couponDiscountFinal = ($total * $couponDiscount) / 100;
-                    } else if ($couponDiscountIn == 'F') {
-                        $couponDiscountFinal = $total - $couponDiscount;
-                    }
-                }
-            }
-            $setting      = \App\Helpers\Helper::getSetting();
-
-            // Calculate potential gift wrap price based on current accumulated total
-            $gift_wrap_price_potential = $setting['32']->setting_val;
-            $giftMinPrice = \App\Helpers\Helper::getGiftMinPrice();
-            if ($total >= $giftMinPrice) {
-                $gift_wrap_price_potential = 0;
-            }
-            $gift_wrap_price_potential = $gift_wrap_price_potential * $currency->value;
-
-            // Calculate potential gift box price based on current accumulated total
-            $giftBoxSetting = $setting->firstWhere('setting_key', 'Gift Box Amount');
-            $gift_box_price_potential = $giftBoxSetting ? $giftBoxSetting->setting_val : 0;
-            $giftBoxMinSetting = $setting->firstWhere('setting_key', 'Gift Box Min Amount');
-            $giftBoxMinPrice = $giftBoxMinSetting ? $giftBoxMinSetting->setting_val : 0;
-            if ($total >= $giftBoxMinPrice) {
-                $gift_box_price_potential = 0;
-            }
-            $gift_box_price_potential = $gift_box_price_potential * $currency->value;
-
-            // Actual prices based on session selections
-            $giftprice = session('gift_wrap') ? $gift_wrap_price_potential : 0;
-            $giftboxprice = session('gift_box') ? $gift_box_price_potential : 0;
-
-            $shippingcharge = $this->getUpdatedShipping();
-            $shippingcharge = Helper::getShippingAmount($total, $shippingcharge);
-
-            $final_total = $total + $shippingcharge + $giftprice + $giftboxprice - $couponDiscountFinal;
 
             $priceUpdate[] = array(
                 'id'                  => $id,
                 'size_id'             => $sizeId,
                 'color_id'            => $colorId,
                 'price'               => Helper::formatNumber($sub_total),
-                'total'               => Helper::formatNumber($total),
+                'total'               => Helper::formatNumber($regularCartTotal + $customAdvance),
+                'regular_total'       => Helper::formatNumber($regularCartTotal),
                 'shipping'            => Helper::formatNumber($shippingcharge),
                 'tax'                 => Helper::formatNumber($taxval),
                 'final_total'         => Helper::formatNumber($final_total),
                 'couponDiscountFinal' => "- " . Helper::formatNumber($couponDiscountFinal),
                 'is_active'           => $intlShipFlag,
-                'gift_wrap_price'     => Helper::formatNumber($gift_wrap_price_potential),
-                'gift_box_price'      => Helper::formatNumber($gift_box_price_potential),
             );
         }
         return $priceUpdate;
@@ -1803,92 +1815,81 @@ class ProductController extends Controller
 
     public function getUpdatedShipping()
     {
+        $user = Auth::user();
+        $cart = [];
+        $address = null;
 
-        $cart        = [];
-        $priceUpdate = [];
-        $total       = 0;
-        $user        = Auth::user();
-        $tax         = Helper::getTax();
         if ($user) {
-            $cart = ShoppingCartDetail::where('user_id', $user->id)->get();
+            $cart = \App\UserModel\Cart\ShoppingCartDetail::where('user_id', $user->id)->get();
+            $selectedAddressId = session('default_address');
+            if ($selectedAddressId) {
+                $address = UserAddress::where('id', $selectedAddressId)->where('is_active', 1)->first();
+            }
+            if (!$address) {
+                $address = UserAddress::where('user_id', $user->id)->where('is_default', 1)->first();
+            }
         } elseif (session('cart')) {
-            $cart = ShoppingCartDetail::where('shopping_cart_id', session('cart'))->get();
+            $cart = \App\UserModel\Cart\ShoppingCartDetail::where('shopping_cart_id', session('cart'))->get();
+        }
+        
+        if (count($cart) == 0) {
+            return 0;
         }
 
-        $shippingcharge = 0;
-        $total_weight   = 0;
-
-        foreach ($cart as $id => $record) {
-            $intlShipFlag = true;
-            $id           = $record->product_id;
-
-            $product        = AdminProduct::find($id);
-            $sizeId         = $record['size_id'];
-            $colorId        = $record['color_id'];
-            $product_weight = $product->product_weight;
-
-            if ($sizeId || $colorId) {
-                $attributePrice = $product->getProductAttributeProductPage($product->id, $sizeId, $colorId);
-                if ($attributePrice) {
-                    $product_weight = $attributePrice->weight;
-                }
-            }
-
-            $total_weight += $product_weight * $record['quantity'];
+        $shippingService = new \App\Services\ShippingService();
+        try {
+            $shippingData = $shippingService->getShippingWithCache($address, $cart, $user ? $user->id : null);
+        } catch (\App\Exceptions\FedExRateException $e) {
+            // FedEx unavailable — return sentinel so AJAX caller shows unavailable message
+            return 0;
+        } catch (\Exception $e) {
+            return 0;
         }
 
-        $shipping_charge = 0;
+        return (float) str_replace(',', '', (string) ($shippingData['totalShipping'] ?? 0));
+    }
+
+    /**
+     * Returns both the cart-level total shipping AND per-product weight-split amounts.
+     * Used by quantity-update AJAX responses so each product box shows its own share.
+     */
+    private function getShippingData(): array
+    {
+        $user = Auth::user();
+        $cart = [];
+        $address = null;
+
         if ($user) {
-            $useraddress = UserAddress::where('user_id', $user->id)->where('is_default', 1)->first();
-            if ($useraddress) {
-
-                $countryData = AdminCountry::where('id', $useraddress->country_id)->first();
-            } else {
-                $countryData = AdminCountry::where('is_default', 1)->first();
+            $cart = \App\UserModel\Cart\ShoppingCartDetail::where('user_id', $user->id)->get();
+            $selectedAddressId = session('default_address');
+            if ($selectedAddressId) {
+                $address = UserAddress::where('id', $selectedAddressId)->where('is_active', 1)->first();
             }
-        } else {
-            $countryData = AdminCountry::where('is_default', 1)->first();
-        }
-        if ($countryData) {
-            $shipping_charge = $countryData->shipping_charge;
-
-            if ($user) {
-
-                $address = UserAddress::where('is_default', 1)->where('user_id', $user->id)->first();
-                if ($address) {
-                    if ($address->id != '7') {
-                        $zoneprice = Helper::getZonePrice($address->city_id);
-                        if ($zoneprice > 0) {
-                            $shipping_charge = $zoneprice;
-                        }
-                    } else {
-                        $shipping_charge = 0;
-                    }
-                }
+            if (!$address) {
+                $address = UserAddress::where('user_id', $user->id)->where('is_default', 1)->first();
             }
-            $currency = Helper::getDefaultCurrency();
-            /*
-             *  Convert Currency Rate
-             */
-            if ($currency) {
-                $shipping_charge = $shipping_charge * $currency->value;
-            }
+        } elseif (session('cart')) {
+            $cart = \App\UserModel\Cart\ShoppingCartDetail::where('shopping_cart_id', session('cart'))->get();
         }
 
-        $roundweight = ceil($total_weight);
-
-                $countryName = 'kuwait';
-                           if(isset($address))
-                           {
-                            $countryName = \App\AdminModel\AdminCountryDescription::where('country_id', $address->country_id)->first();
-                           $countryName = $countryName ? $countryName->country_name : 'kuwait';
-                           }
-        if ($roundweight < 1 ||  strtolower($countryName) =='kuwait' ) {
-            $roundweight = 1;
+        if (count($cart) == 0) {
+            return ['totalShipping' => 0, 'productShipping' => []];
         }
 
-        $shipping_charge = $shipping_charge * $roundweight;
-        return Helper::formatNumber($shipping_charge);
+        $shippingService = new \App\Services\ShippingService();
+        try {
+            $shippingData = $shippingService->getShippingWithCache($address, $cart, $user ? $user->id : null);
+        } catch (\App\Exceptions\FedExRateException $e) {
+            // FedEx unavailable — signal caller so the AJAX response marks shipping as unavailable
+            return ['totalShipping' => null, 'productShipping' => [], 'unavailable' => true];
+        } catch (\Exception $e) {
+            return ['totalShipping' => null, 'productShipping' => [], 'unavailable' => true];
+        }
+
+        return [
+            'totalShipping'   => (float) str_replace(',', '', (string) ($shippingData['totalShipping'] ?? 0)),
+            'productShipping' => $shippingData['productShipping'] ?? [],
+        ];
     }
 
     public function customizePage()
@@ -2019,213 +2020,157 @@ class ProductController extends Controller
     {
         if (strlen($request->search) >= 2) {
             $language  = Helper::getLanguage();
-            $user = Auth::user();
+            $words = array_filter(explode(' ', $request->search));
 
-            $productQuery = AdminProduct::buildStoreUserAwareQuery($user);
-            $productQuery = AdminProduct::applyActiveCondition($productQuery, $user);
-            $activeProductIds = $productQuery->pluck('id')->toArray();
-
-            if (empty($activeProductIds)) {
-                return array();
+            if (count($words) === 0) {
+                return response()->json([]);
             }
 
-            $searchTerm = $request->search;
-
-            // Search by Product Name
-            $productSearch = \App\AdminModel\Product\AdminProductDescription::where('products_name', 'like', '%' . $searchTerm . '%')
-                ->where('language_id', $language->id)
-                ->whereIn('products_id', $activeProductIds)
-                ->pluck('products_id')
-                ->toArray();
-
-            // Search by Color
-            $colorProductIds = [];
-            $colorSearchIds = \App\AdminModel\Color\AdminColorDescription::where('color_title', 'like', '%' . $searchTerm . '%')
-                ->pluck('color_id')
-                ->toArray();
-            if (count($colorSearchIds) > 0) {
-                $colorProductIds = \App\AdminModel\Product\AdminProductAttribute::whereIn('color_id', $colorSearchIds)
-                    ->whereIn('products_id', $activeProductIds)
-                    ->where('quantity', '>', 0)
-                    ->pluck('products_id')
-                    ->toArray();
-            }
-
-            // Search by Size
-            $sizeProductIds = [];
-            $sizeSearchIds = \App\AdminModel\Size\AdminSizeDescription::where('size_title', 'like', '%' . $searchTerm . '%')
-                ->pluck('size_id')
-                ->toArray();
-            if (count($sizeSearchIds) > 0) {
-                $sizeProductIds = \App\AdminModel\Product\AdminProductAttribute::whereIn('size_id', $sizeSearchIds)
-                    ->whereIn('products_id', $activeProductIds)
-                    ->where('quantity', '>', 0)
-                    ->pluck('products_id')
-                    ->toArray();
-            }
-
-            // Search by Category / Subcategory
-            $categoryProductIds = [];
-            $cat_id = \App\AdminModel\Product\AdminCategory::where('is_active', 1)->pluck('id')->toArray();
-            if (count($cat_id) > 0) {
-                $cat_ids = \App\AdminModel\Product\AdminCategoryDescription::where('categories_name', 'like', '%' . $searchTerm . '%')
-                    ->where('language_id', $language->id)
-                    ->whereIn('categories_id', $cat_id)
-                    ->pluck('categories_id')
-                    ->toArray();
-
-                if (count($cat_ids) > 0) {
-                    $productsId = \App\AdminModel\Product\AdminProductCategory::whereIn('categories_id', $cat_ids)
-                        ->whereIn('products_id', $activeProductIds)
-                        ->pluck('products_id')
-                        ->toArray();
-
-                    $cproductsId = \App\AdminModel\Product\AdminProduct::whereIn('category_id', $cat_ids)
-                        ->whereIn('id', $activeProductIds)
-                        ->pluck('id')
-                        ->toArray();
-
-                    $categoryProductIds = array_merge($productsId, $cproductsId);
-
-                    $subCategorySearch = \App\AdminModel\Product\AdminCategory::whereIn('parent_id', $cat_ids)
-                        ->pluck('id')
-                        ->toArray();
-
-                    if (count($subCategorySearch) > 0) {
-                        $subProductsId = \App\AdminModel\Product\AdminProductCategory::whereIn('categories_id', $subCategorySearch)
-                            ->whereIn('products_id', $activeProductIds)
-                            ->pluck('products_id')
-                            ->toArray();
-                        $categoryProductIds = array_merge($categoryProductIds, $subProductsId);
-                    }
+            // 1. Matching Brands
+            $activeBrands = \App\AdminModel\Brand\AdminBrand::where('is_active', 1)->pluck('id')->toArray();
+            $matchingBrands = [];
+            if (count($activeBrands) > 0) {
+                $brandSearch = \App\AdminModel\Brand\AdminBrandDescription::whereIn('brand_id', $activeBrands)
+                    ->where('language_id', $language->id);
+                foreach ($words as $word) {
+                    $brandSearch->where('brand_name', 'like', '%' . $word . '%');
                 }
+                $matchingBrands = $brandSearch->get();
             }
 
-            // Search by Brand
-            $brandProductIds = [];
-            $activeBrand = \App\AdminModel\Brand\AdminBrand::where('is_active', 1)->pluck('id')->toArray();
-            if (count($activeBrand) > 0) {
-                $brandSearch = \App\AdminModel\Brand\AdminBrandDescription::whereIn('brand_id', $activeBrand)
-                    ->where('brand_name', 'like', '%' . $searchTerm . '%')
-                    ->where('language_id', $language->id)
-                    ->pluck('brand_id')
-                    ->toArray();
+            // 2. Matching Categories
+            $matchingCategories = \App\AdminModel\Product\AdminCategoryDescription::join('admin_categories', 'admin_categories.id', '=', 'admin_categories_description.categories_id')
+                ->where('admin_categories.is_active', 1)
+                ->where('admin_categories.parent_id', 0)
+                ->where('admin_categories_description.language_id', $language->id);
+            foreach ($words as $word) {
+                $matchingCategories->where('admin_categories_description.categories_name', 'like', '%' . $word . '%');
+            }
+            $matchingCategories = $matchingCategories->select('admin_categories_description.*', 'admin_categories.categories_slug')->get();
 
-                if (count($brandSearch) > 0) {
-                    $brandProductIds = \App\AdminModel\Product\AdminProduct::whereIn('brand_id', $brandSearch)
-                        ->whereIn('id', $activeProductIds)
-                        ->pluck('id')
-                        ->toArray();
-                }
+            // 3. Matching Subcategories
+            $matchingSubcategories = \App\AdminModel\Product\AdminCategoryDescription::join('admin_categories', 'admin_categories.id', '=', 'admin_categories_description.categories_id')
+                ->where('admin_categories.is_active', 1)
+                ->where('admin_categories.parent_id', '!=', 0)
+                ->where('admin_categories_description.language_id', $language->id);
+            foreach ($words as $word) {
+                $matchingSubcategories->where('admin_categories_description.categories_name', 'like', '%' . $word . '%');
+            }
+            $matchingSubcategories = $matchingSubcategories->select('admin_categories_description.*', 'admin_categories.categories_slug')->get();
+
+            // 4. Matching Products
+            $productQuery = AdminProduct::query();
+            $productQuery = Helper::applyCategoryVisibility($productQuery);
+            $productQuery = Helper::applyProductVisibility($productQuery);
+
+            foreach ($words as $word) {
+                $productQuery->where(function($q) use ($word, $language) {
+                    $q->where('product_barcode', 'like', '%' . $word . '%')
+                      ->orWhere('product_sku', 'like', '%' . $word . '%')
+                      ->orWhereExists(function($sub) use ($word, $language) {
+                          $sub->select(DB::raw(1))
+                              ->from('admin_products_description')
+                              ->whereRaw('admin_products_description.products_id = admin_products.id')
+                              ->where('language_id', $language->id)
+                              ->where('products_name', 'like', '%' . $word . '%');
+                      })
+                      ->orWhereExists(function($sub) use ($word, $language) {
+                          $sub->select(DB::raw(1))
+                              ->from('admin_products_attributes')
+                              ->leftJoin('admin_size_description', 'admin_size_description.size_id', '=', 'admin_products_attributes.size_id')
+                              ->leftJoin('admin_color_description', 'admin_color_description.color_id', '=', 'admin_products_attributes.color_id')
+                              ->whereRaw('admin_products_attributes.products_id = admin_products.id')
+                              ->whereNull('admin_products_attributes.deleted_at')
+                              ->where('admin_products_attributes.quantity', '>', 0)
+                              ->where(function($q2) use ($word, $language) {
+                                  $q2->where(function($q3) use ($word, $language) {
+                                      $q3->where('admin_size_description.language_id', $language->id)
+                                         ->where('admin_size_description.size_title', 'like', '%' . $word . '%');
+                                  })->orWhere(function($q3) use ($word, $language) {
+                                      $q3->where('admin_color_description.language_id', $language->id)
+                                         ->where('admin_color_description.color_title', 'like', '%' . $word . '%');
+                                  });
+                              });
+                      })
+                      ->orWhereExists(function($sub) use ($word, $language) {
+                          $sub->select(DB::raw(1))
+                              ->from('admin_products_categories')
+                              ->join('admin_categories', 'admin_categories.id', '=', 'admin_products_categories.categories_id')
+                              ->join('admin_categories_description', 'admin_categories_description.categories_id', '=', 'admin_categories.id')
+                              ->whereRaw('admin_products_categories.products_id = admin_products.id')
+                              ->where('admin_categories_description.language_id', $language->id)
+                              ->where('admin_categories_description.categories_name', 'like', '%' . $word . '%');
+                      })
+                      ->orWhereExists(function($sub) use ($word, $language) {
+                          $sub->select(DB::raw(1))
+                              ->from('admin_categories')
+                              ->join('admin_categories_description', 'admin_categories_description.categories_id', '=', 'admin_categories.id')
+                              ->whereRaw('admin_categories.id = admin_products.category_id')
+                              ->where('admin_categories_description.language_id', $language->id)
+                              ->where('admin_categories_description.categories_name', 'like', '%' . $word . '%');
+                      })
+                      ->orWhereExists(function($sub) use ($word, $language) {
+                          $sub->select(DB::raw(1))
+                              ->from('admin_brand')
+                              ->join('admin_brand_description', 'admin_brand_description.brand_id', '=', 'admin_brand.id')
+                              ->whereRaw('admin_brand.id = admin_products.brand_id')
+                              ->where('admin_brand_description.language_id', $language->id)
+                              ->where('admin_brand_description.brand_name', 'like', '%' . $word . '%');
+                      });
+                });
             }
 
-            // Combine all product matches
-            $matchedProductIds = array_unique(array_merge(
-                $productSearch,
-                $colorProductIds,
-                $sizeProductIds,
-                $categoryProductIds,
-                $brandProductIds
-            ));
+            $matchedProductIds = $productQuery->pluck('id')->toArray();
 
             $results = [];
 
-            // 1. Brands Section
-            if (count($activeBrand) > 0) {
-                $matchingBrands = \App\AdminModel\Brand\AdminBrandDescription::whereIn('brand_id', $activeBrand)
-                    ->where('brand_name', 'like', '%' . $searchTerm . '%')
-                    ->where('language_id', $language->id)
-                    ->orderBy('brand_name', 'asc')
-                    ->get();
-                
-                foreach ($matchingBrands as $bDesc) {
-                    $results[] = [
-                        'label' => $bDesc->brand_name,
-                        'value' => $bDesc->brand_name,
-                        'category' => 'Matching Brands',
-                        'type' => 'brand',
-                        'url' => route('web.product.shop_by_brand', ['b' => [$bDesc->brand_name]])
-                    ];
-                }
+            // 1. Brands
+            foreach ($matchingBrands as $brand) {
+                $results[] = [
+                    'label' => $brand->brand_name,
+                    'category' => 'Matching Brands',
+                    'url' => route('web.product.shop_by_brand', ['b[]' => $brand->brand_name])
+                ];
             }
 
-            // 2. Categories Section (parent_id = 0)
-            $activeParentCategoryIds = \App\AdminModel\Product\AdminCategory::where('is_active', 1)
-                ->where('parent_id', 0)
-                ->pluck('id')
-                ->toArray();
-            if (count($activeParentCategoryIds) > 0) {
-                $matchingCategories = \App\AdminModel\Product\AdminCategoryDescription::whereIn('categories_id', $activeParentCategoryIds)
-                    ->where('categories_name', 'like', '%' . $searchTerm . '%')
-                    ->where('language_id', $language->id)
-                    ->orderBy('categories_name', 'asc')
-                    ->get();
-
-                foreach ($matchingCategories as $catDesc) {
-                    $category = \App\AdminModel\Product\AdminCategory::find($catDesc->categories_id);
-                    if ($category) {
-                        $results[] = [
-                            'label' => $catDesc->categories_name,
-                            'value' => $catDesc->categories_name,
-                            'category' => 'Matching Collection',
-                            'type' => 'category',
-                            'url' => route('web.product.index', ['slug' => $category->categories_slug, 'isAll' => 1, 'sCId' => $category->id,])
-                        ];
-                    }
-                }
+            // 2. Categories
+            foreach ($matchingCategories as $cat) {
+                $results[] = [
+                    'label' => $cat->categories_name,
+                    'category' => 'Matching Collection',
+                    'url' => route('web.product.index', ['slug' => $cat->categories_slug, 'isAll' => 1, 'sCId' => $cat->id,])
+                ];
             }
 
-            // 3. Subcategories Section (parent_id != 0)
-            $activeSubCategoryIds = \App\AdminModel\Product\AdminCategory::where('is_active', 1)
-                ->where('parent_id', '!=', 0)
-                ->pluck('id')
-                ->toArray();
-            if (count($activeSubCategoryIds) > 0) {
-                $matchingSubcategories = \App\AdminModel\Product\AdminCategoryDescription::whereIn('categories_id', $activeSubCategoryIds)
-                    ->where('categories_name', 'like', '%' . $searchTerm . '%')
-                    ->where('language_id', $language->id)
-                    ->orderBy('categories_name', 'asc')
-                    ->get();
-
-                foreach ($matchingSubcategories as $subCatDesc) {
-                    $subcategory = \App\AdminModel\Product\AdminCategory::find($subCatDesc->categories_id);
-                    if ($subcategory) {
-                        $results[] = [
-                            'label' => $subCatDesc->categories_name,
-                            'value' => $subCatDesc->categories_name,
-                            'category' => 'Matching Collection',
-                            'type' => 'subcategory',
-                            'url' => route('web.product.index', ['slug' => $subcategory->categories_slug])
-                        ];
-                    }
-                }
+            // 3. Subcategories
+            foreach ($matchingSubcategories as $subcat) {
+                $results[] = [
+                    'label' => $subcat->categories_name,
+                    'category' => 'Matching Collection',
+                    'url' => route('web.product.index', ['slug' => $subcat->categories_slug])
+                ];
             }
 
-            // 4. Products Section
+            // 4. Products
             if (count($matchedProductIds) > 0) {
-                $matchingProducts = \App\AdminModel\Product\AdminProductDescription::whereIn('products_id', $matchedProductIds)
+                $productNames = \App\AdminModel\Product\AdminProductDescription::whereIn('products_id', $matchedProductIds)
                     ->where('language_id', $language->id)
                     ->groupby('products_name')
                     ->pluck('products_name')
                     ->toArray();
 
-                $matchingProducts = array_values(array_unique($matchingProducts));
-                sort($matchingProducts);
-
-                foreach ($matchingProducts as $prodName) {
+                foreach ($productNames as $name) {
                     $results[] = [
-                        'label' => $prodName,
-                        'value' => $prodName,
-                        'category' => 'Matching Products',
-                        'type' => 'product',
-                        'url' => ''
+                        'label' => $name,
+                        'value' => $name,
+                        'category' => 'Matching Products'
                     ];
                 }
             }
 
-            return $results;
+            return response()->json($results);
         }
-        return array();
+        return response()->json([]);
     }
 
     /*
@@ -2356,9 +2301,9 @@ class ProductController extends Controller
     public function getProductImaage(Request $request)
     {
         $productImage = [];
-        $user = Auth::user();
         $productQuery = AdminProduct::where('id', $request->product_id);
-        $product = AdminProduct::applyActiveCondition($productQuery, $user)->first();
+        $productQuery = Helper::applyProductVisibility($productQuery);
+        $product = $productQuery->first();
         if ($product) {
             $productImage = $product->getVariantImagesFallback($request->color ? $request->color : null, $request->size ? $request->size : null, true);
         }
@@ -2403,32 +2348,56 @@ class ProductController extends Controller
                 $monogramNo   = $request->monogramNo;
 
                 //                dd($cartproduct);
-                if (count($cartproduct['monogram']) > 0 && $cartproduct['is_monogram'] == 1 && $monogramNo != '') {
+                if (count($cartproduct['monogram']) > 0 && $cartproduct['is_monogram'] == 1 && $monogramNo !== null && $monogramNo !== '') {
+                    $targetMonogram = null;
+                    if (isset($cartproduct['monogram'][$monogramNo])) {
+                        $targetMonogram = $cartproduct['monogram'][$monogramNo];
+                    } else {
+                        foreach ($cartproduct['monogram'] as $mKey => $mVal) {
+                            if ((string)$mKey === (string)$monogramNo || (isset($mVal['id']) && (string)$mVal['id'] === (string)$monogramNo)) {
+                                $targetMonogram = $mVal;
+                                break;
+                            }
+                        }
+                    }
 
-                    $initials = config('custom_web.initials_front');
-                    $count    = $initials[$cartproduct['monogram'][$monogramNo]['initials_count']];
+                    if ($targetMonogram) {
+                        $initials = config('custom_web.initials_front');
+                        $countKey = $targetMonogram['initials_count'] ?? '';
+                        $count    = $initials[$countKey] ?? (is_numeric($countKey) ? (int)$countKey : 3);
 
-                    $mongram_text = 'A-B-C';
-                    if ($count == 1) {
-                        $mongram_text = strtoupper($cartproduct['monogram'][$monogramNo]['center_text']);
-                    }
-                    if ($count == 2) {
-                        $mongram_text = strtoupper($cartproduct['monogram'][$monogramNo]['left_text']) . '-' . strtoupper($cartproduct['monogram'][$monogramNo]['right_text']);
-                    }
-                    if ($count == 3) {
-                        $mongram_text = strtoupper($cartproduct['monogram'][$monogramNo]['left_text']) . '-' . strtoupper($cartproduct['monogram'][$monogramNo]['center_text']) . '-' . strtoupper($cartproduct['monogram'][$monogramNo]['right_text']);
-                    }
-                    if ($count == 4) {
-                        $mongram_text = strtoupper($cartproduct['monogram'][$monogramNo]['text4']);
-                    }
-                    $cartproduct['monogram'][$monogramNo]['mongram_text'] = $mongram_text;
-                    $cartproduct['monogram'][$monogramNo]['size_id']      = $request->sizeExist ? $request->size : '';
-                    $cartproduct['monogram'][$monogramNo]['color_id']     = $request->colorExist ? $request->color : '';
-                    $cartproduct['monogram'][$monogramNo]['sizeExist']    = $request->sizeExist;
-                    $cartproduct['monogram'][$monogramNo]['colorExist']   = $request->colorExist;
-                    $cartproduct['monogram'][$monogramNo]['product_id']   = $request->product_id;
+                        $mongram_text = 'A-B-C';
+                        if ($count == 1) {
+                            $val = trim($targetMonogram['center_text'] ?? $targetMonogram['left_text'] ?? '');
+                            $mongram_text = $val !== '' ? strtoupper($val) : 'A-B-C';
+                        }
+                        if ($count == 2) {
+                            $l = trim($targetMonogram['left_text'] ?? '');
+                            $r = trim($targetMonogram['right_text'] ?? '');
+                            $mongram_text = ($l !== '' || $r !== '') ? strtoupper($l) . '-' . strtoupper($r) : 'A-B-C';
+                        }
+                        if ($count == 3) {
+                            $l = trim($targetMonogram['left_text'] ?? '');
+                            $c = trim($targetMonogram['center_text'] ?? '');
+                            $r = trim($targetMonogram['right_text'] ?? '');
+                            $mongram_text = ($l !== '' || $c !== '' || $r !== '') ? strtoupper($l) . '-' . strtoupper($c) . '-' . strtoupper($r) : 'A-B-C';
+                        }
+                        if ($count == 4) {
+                            $val = trim($targetMonogram['text4'] ?? '');
+                            $mongram_text = $val !== '' ? strtoupper($val) : 'A-B-C';
+                        }
+                        if ($mongram_text === '--' || $mongram_text === '-' || empty(trim($mongram_text, '-'))) {
+                            $mongram_text = 'A-B-C';
+                        }
+                        $targetMonogram['mongram_text'] = $mongram_text;
+                        $targetMonogram['size_id']      = $request->sizeExist ? $request->size : '';
+                        $targetMonogram['color_id']     = $request->colorExist ? $request->color : '';
+                        $targetMonogram['sizeExist']    = $request->sizeExist;
+                        $targetMonogram['colorExist']   = $request->colorExist;
+                        $targetMonogram['product_id']   = $request->product_id;
 
-                    $editmonogram = $cartproduct['monogram'][$monogramNo];
+                        $editmonogram = $targetMonogram;
+                    }
                 }
             }
             $productQuantity = Helper::getProductQuantity($request->product_id, $request->sizeExist, $request->size, $request->colorExist, $request->color);
@@ -2513,10 +2482,22 @@ class ProductController extends Controller
                     //                    }
                     if (count($cartproduct['monogram']) > 0 && $cartproduct['is_monogram'] == 1) {
                         $initials = config('custom_web.initials_front');
-                        if (isset($request->monogrammNo)) {
-                            //                            dd($cartproduct['monogram']);
-                            $count = $initials[$cartproduct['monogram'][$request->monogrammNo]['initials_count']];
-
+                        $mNo = $request->monogrammNo;
+                        $targetMonogram = null;
+                        if ($mNo !== null && $mNo !== '') {
+                            if (isset($cartproduct['monogram'][$mNo])) {
+                                $targetMonogram = $cartproduct['monogram'][$mNo];
+                            } else {
+                                foreach ($cartproduct['monogram'] as $mKey => $mVal) {
+                                    if ((string)$mKey === (string)$mNo || (isset($mVal['id']) && (string)$mVal['id'] === (string)$mNo)) {
+                                        $targetMonogram = $mVal;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        if ($targetMonogram && isset($targetMonogram['initials_count']) && isset($initials[$targetMonogram['initials_count']])) {
+                            $count = $initials[$targetMonogram['initials_count']];
                             $selected_id = MonogramMaster::where('font_style_id', $monogramtId)->where('type', 'initials')->where('value1', $count)->orderBy('value1', 'desc')->limit(1)->get();
                         } else {
                             $selected_id = MonogramMaster::where(
@@ -2659,31 +2640,51 @@ class ProductController extends Controller
                     if ($request->monogramExist) {
                         $shoppingCartDetail->is_monogram = 1;
                         $shoppingCartDetail->save();
-                        $monogramShoppingCartDetail      = new MonogramShoppingCartDetail();
+                        $monogramShoppingCartDetail      = null;
 
                         if ($request->product_cart_id) {
-                            $monogramShoppingCartDetail = MonogramShoppingCartDetail::where('id', $request->product_cart_id)->first();
+                            $monogramShoppingCartDetail = MonogramShoppingCartDetail::where('id', $request->product_cart_id)->where('shopping_cart_detail_id', $shoppingCartDetail->id)->first();
+                        }
+                        if (!$monogramShoppingCartDetail && ($request->is_edit === 'true' || $request->is_edit === true || ($request->monogram_id !== null && $request->monogram_id !== ''))) {
+                            $existingMonograms = MonogramShoppingCartDetail::where('shopping_cart_detail_id', $shoppingCartDetail->id)->orderBy('id', 'asc')->get();
+                            $mIndex = (int) $request->monogram_id;
+                            if ($existingMonograms->has($mIndex)) {
+                                $monogramShoppingCartDetail = $existingMonograms[$mIndex];
+                            }
+                        }
+                        if (!$monogramShoppingCartDetail) {
+                            $monogramShoppingCartDetail = new MonogramShoppingCartDetail();
                         }
                         $initials = config('custom_web.initials_front');
-                        $count    = $initials[$request->initials_count];
-                        $left     = '';
-                        $center   = '';
-                        $right    = '';
-                        $text     = '';
+                        $countInput = $request->initials_count;
+                        $count    = $initials[$countInput] ?? (is_numeric($countInput) ? (int)$countInput : 3);
+                        $left     = $request->text1 ?? '';
+                        $center   = $request->text2 ?? '';
+                        $right    = $request->text3 ?? '';
+                        $text     = $request->text4 ?? '';
                         if ($count == 1) {
-                            $center = $request->text2;
+                            $center = $request->text2 ?: $request->text1;
+                            $left = '';
+                            $right = '';
+                            $text = '';
                         }
                         if ($count == 2) {
                             $left  = $request->text1;
-                            $right = $request->text3;
+                            $right = $request->text3 ?: $request->text2;
+                            $center = '';
+                            $text = '';
                         }
                         if ($count == 3) {
                             $left   = $request->text1;
                             $center = $request->text2;
                             $right  = $request->text3;
+                            $text = '';
                         }
                         if ($count == 4) {
                             $text = $request->text4;
+                            $left = '';
+                            $center = '';
+                            $right = '';
                         }
                         $monogramShoppingCartDetail->shopping_cart_detail_id = $shoppingCartDetail->id;
                         $monogramShoppingCartDetail->font                    = $request->font;
@@ -2704,25 +2705,35 @@ class ProductController extends Controller
 
                 if ($request->monogramExist) {
                     $initials = config('custom_web.initials_front');
-                    $count    = $initials[$request->initials_count];
-                    $left     = '';
-                    $center   = '';
-                    $right    = '';
-                    $text     = '';
+                    $countInput = $request->initials_count;
+                    $count    = $initials[$countInput] ?? (is_numeric($countInput) ? (int)$countInput : 3);
+                    $left     = $request->text1 ?? '';
+                    $center   = $request->text2 ?? '';
+                    $right    = $request->text3 ?? '';
+                    $text     = $request->text4 ?? '';
                     if ($count == 1) {
-                        $center = $request->text2;
+                        $center = $request->text2 ?: $request->text1;
+                        $left = '';
+                        $right = '';
+                        $text = '';
                     }
                     if ($count == 2) {
                         $left  = $request->text1;
-                        $right = $request->text3;
+                        $right = $request->text3 ?: $request->text2;
+                        $center = '';
+                        $text = '';
                     }
                     if ($count == 3) {
                         $left   = $request->text1;
                         $center = $request->text2;
                         $right  = $request->text3;
+                        $text = '';
                     }
                     if ($count == 4) {
                         $text = $request->text4;
+                        $left = '';
+                        $center = '';
+                        $right = '';
                     }
 
                     $monogram = array(
@@ -2772,31 +2783,51 @@ class ProductController extends Controller
                         if ($request->monogramExist) {
                             $shoppingCartDetail->is_monogram = 1;
                             $shoppingCartDetail->save();
-                            $monogramShoppingCartDetail      = new MonogramShoppingCartDetail();
+                            $monogramShoppingCartDetail      = null;
 
                             if ($request->product_cart_id) {
-                                $monogramShoppingCartDetail = MonogramShoppingCartDetail::where('id', $request->product_cart_id)->first();
+                                $monogramShoppingCartDetail = MonogramShoppingCartDetail::where('id', $request->product_cart_id)->where('shopping_cart_detail_id', $shoppingCartDetail->id)->first();
+                            }
+                            if (!$monogramShoppingCartDetail && ($request->is_edit === 'true' || $request->is_edit === true || ($request->monogram_id !== null && $request->monogram_id !== ''))) {
+                                $existingMonograms = MonogramShoppingCartDetail::where('shopping_cart_detail_id', $shoppingCartDetail->id)->orderBy('id', 'asc')->get();
+                                $mIndex = (int) $request->monogram_id;
+                                if ($existingMonograms->has($mIndex)) {
+                                    $monogramShoppingCartDetail = $existingMonograms[$mIndex];
+                                }
+                            }
+                            if (!$monogramShoppingCartDetail) {
+                                $monogramShoppingCartDetail = new MonogramShoppingCartDetail();
                             }
                             $initials = config('custom_web.initials_front');
-                            $count    = $initials[$request->initials_count];
-                            $left     = '';
-                            $center   = '';
-                            $right    = '';
-                            $text     = '';
+                            $countInput = $request->initials_count;
+                            $count    = $initials[$countInput] ?? (is_numeric($countInput) ? (int)$countInput : 3);
+                            $left     = $request->text1 ?? '';
+                            $center   = $request->text2 ?? '';
+                            $right    = $request->text3 ?? '';
+                            $text     = $request->text4 ?? '';
                             if ($count == 1) {
-                                $center = $request->text2;
+                                $center = $request->text2 ?: $request->text1;
+                                $left = '';
+                                $right = '';
+                                $text = '';
                             }
                             if ($count == 2) {
                                 $left  = $request->text1;
-                                $right = $request->text3;
+                                $right = $request->text3 ?: $request->text2;
+                                $center = '';
+                                $text = '';
                             }
                             if ($count == 3) {
                                 $left   = $request->text1;
                                 $center = $request->text2;
                                 $right  = $request->text3;
+                                $text = '';
                             }
                             if ($count == 4) {
                                 $text = $request->text4;
+                                $left = '';
+                                $center = '';
+                                $right = '';
                             }
                             $monogramShoppingCartDetail->shopping_cart_detail_id = $shoppingCartDetail->id;
                             $monogramShoppingCartDetail->font                    = $request->font;
@@ -2818,25 +2849,35 @@ class ProductController extends Controller
 
                 if ($request->monogramExist) {
                     $initials = config('custom_web.initials_front');
-                    $count    = $initials[$request->initials_count];
-                    $left     = '';
-                    $center   = '';
-                    $right    = '';
-                    $text     = '';
+                    $countInput = $request->initials_count;
+                    $count    = $initials[$countInput] ?? (is_numeric($countInput) ? (int)$countInput : 3);
+                    $left     = $request->text1 ?? '';
+                    $center   = $request->text2 ?? '';
+                    $right    = $request->text3 ?? '';
+                    $text     = $request->text4 ?? '';
                     if ($count == 1) {
-                        $center = $request->text2;
+                        $center = $request->text2 ?: $request->text1;
+                        $left = '';
+                        $right = '';
+                        $text = '';
                     }
                     if ($count == 2) {
                         $left  = $request->text1;
-                        $right = $request->text3;
+                        $right = $request->text3 ?: $request->text2;
+                        $center = '';
+                        $text = '';
                     }
                     if ($count == 3) {
                         $left   = $request->text1;
                         $center = $request->text2;
                         $right  = $request->text3;
+                        $text = '';
                     }
                     if ($count == 4) {
                         $text = $request->text4;
+                        $left = '';
+                        $center = '';
+                        $right = '';
                     }
 
                     $monogram = array(
@@ -2911,99 +2952,85 @@ class ProductController extends Controller
     {
         $cart = session()->get('cart');
         $user = Auth::user();
-        if ($user) {
-            $productId = $cart_id;
-            $sizeId    = "";
-            $colorId   = "";
 
-            $productSize = $cart_id;
-            $productSize = explode("_", $productSize);
-            if ($productSize) {
-                if (isset($productSize[0])) {
-                    $productId = $productSize[0];
-                }
-                if (isset($productSize[1]) && $productSize[1] != 's') {
-                    $sizeId = $productSize[1];
-                }
-                if (isset($productSize[2]) && $productSize[2] != 'c') {
-                    $colorId = $productSize[2];
-                }
+        $productId = $cart_id;
+        $sizeId    = null;
+        $colorId   = null;
+
+        $productSize = explode("_", $cart_id);
+        if ($productSize) {
+            if (isset($productSize[0])) {
+                $productId = $productSize[0];
             }
-
-            $shoppingCartDetail = ShoppingCartDetail::where('user_id', $user->id)->where('product_id', $productId);
-            if ($sizeId) {
-                $shoppingCartDetail->where('size_id', $sizeId);
+            if (isset($productSize[1]) && $productSize[1] != 's') {
+                $sizeId = $productSize[1];
             }
-            if ($colorId) {
-                $shoppingCartDetail->where('color_id', $colorId);
-            }
-            $shoppingCartDetail = $shoppingCartDetail->first();
-
-            if ($shoppingCartDetail) {
-                DB::beginTransaction();
-
-                $is_same = 0;
-                if ($shoppingCartDetail->is_same == 0) {
-                    $is_same = 1;
-                }
-                $shoppingCartDetail->is_same = $is_same;
-                if ($shoppingCartDetail->save()) {
-                    DB::commit();
-                    return array('status' => true, 'data' => $this->getUpdatedProduct());
-                } else {
-                    DB::rollback();
-                    return false;
-                }
-            }
-        } else {
-            if (isset($cart)) {
-                $productId = $cart_id;
-                $sizeId    = "";
-                $colorId   = "";
-
-                $productSize = $cart_id;
-                $productSize = explode("_", $productSize);
-                if ($productSize) {
-                    if (isset($productSize[0])) {
-                        $productId = $productSize[0];
-                    }
-                    if (isset($productSize[1]) && $productSize[1] != 's') {
-                        $sizeId = $productSize[1];
-                    }
-                    if (isset($productSize[2]) && $productSize[2] != 'c') {
-                        $colorId = $productSize[2];
-                    }
-                }
-
-                $shoppingCartDetail = ShoppingCartDetail::where('shopping_cart_id', $cart)->where('product_id', $productId);
-                if ($sizeId) {
-                    $shoppingCartDetail->where('size_id', $sizeId);
-                }
-                if ($colorId) {
-                    $shoppingCartDetail->where('color_id', $colorId);
-                }
-                $shoppingCartDetail = $shoppingCartDetail->first();
-
-                if ($shoppingCartDetail) {
-                    DB::beginTransaction();
-
-                    $is_same = 0;
-                    if ($shoppingCartDetail->is_same == 0) {
-                        $is_same = 1;
-                    }
-                    $shoppingCartDetail->is_same = $is_same;
-                    if ($shoppingCartDetail->save()) {
-                        DB::commit();
-                        return array('status' => true, 'data' => $this->getUpdatedProduct());
-                    } else {
-                        DB::rollback();
-                        return false;
-                    }
-                }
-            } else {
-                return false;
+            if (isset($productSize[2]) && $productSize[2] != 'c') {
+                $colorId = $productSize[2];
             }
         }
+
+        $query = ShoppingCartDetail::where('product_id', $productId);
+        if ($user) {
+            $query->where('user_id', $user->id);
+        } elseif ($cart) {
+            $query->where('shopping_cart_id', $cart);
+        }
+
+        if ($sizeId) {
+            $query->where('size_id', $sizeId);
+        } else {
+            $query->where(function ($q) {
+                $q->whereNull('size_id')->orWhere('size_id', 0)->orWhere('size_id', '');
+            });
+        }
+
+        if ($colorId) {
+            $query->where('color_id', $colorId);
+        } else {
+            $query->where(function ($q) {
+                $q->whereNull('color_id')->orWhere('color_id', 0)->orWhere('color_id', '');
+            });
+        }
+
+        $shoppingCartDetail = $query->first();
+
+        if (!$shoppingCartDetail) {
+            $fbQuery = ShoppingCartDetail::where('product_id', $productId);
+            if ($user) {
+                $fbQuery->where('user_id', $user->id);
+            } elseif ($cart) {
+                $fbQuery->where('shopping_cart_id', $cart);
+            }
+            if ($sizeId) {
+                $fbQuery->where('size_id', $sizeId);
+            }
+            if ($colorId) {
+                $fbQuery->where('color_id', $colorId);
+            }
+            $shoppingCartDetail = $fbQuery->first();
+        }
+
+        if ($shoppingCartDetail) {
+            DB::beginTransaction();
+
+            if (request()->has('is_same')) {
+                $is_same = request('is_same') == 1 ? 1 : 0;
+            } else {
+                $is_same = ($shoppingCartDetail->is_same == 0) ? 1 : 0;
+            }
+
+            $shoppingCartDetail->is_same = $is_same;
+            if ($shoppingCartDetail->save()) {
+                DB::commit();
+                return array('status' => true, 'is_same' => $is_same, 'data' => $this->getUpdatedProduct());
+            } else {
+                DB::rollback();
+                return array('status' => false);
+            }
+        }
+
+        return array('status' => false);
     }
 
     public function updatePlacement()

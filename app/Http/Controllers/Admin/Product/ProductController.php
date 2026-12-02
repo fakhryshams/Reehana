@@ -272,7 +272,7 @@ class ProductController extends Controller
             'product_seo' => 'nullable',
             'product_default_image' => 'required|image|mimes:jpg,jpeg,png|dimensions:width=' . config('custom.product_image_dimensions_width') . ',height=' . config('custom.product_image_dimensions_height'),
             'product_images.*' => 'nullable|image|mimes:jpg,jpeg,png|dimensions:width=' . config('custom.product_image_dimensions_width') . ',height=' . config('custom.product_image_dimensions_height'),
-			'product_length' => 'nullable|numeric',
+            'product_length' => 'nullable|numeric',
             'product_width' => 'nullable|numeric',
             'product_height' => 'nullable|numeric',
             'hs_code' => 'nullable|string',
@@ -369,7 +369,7 @@ class ProductController extends Controller
             $model->product_seo_url = $request->product_seo_url;
             $model->product_seo_keyword = $request->product_seo_keyword;
             $model->intl_shipping = $request->intl_shipping ? 1 : 0;
-			// FedEx Fields
+            // FedEx Fields
             $model->product_length = $request->product_length;
             $model->product_width = $request->product_width;
             $model->product_height = $request->product_height;
@@ -628,7 +628,7 @@ class ProductController extends Controller
     {
         $languageList = Helper::getLanguageList();
         $record = AdminProduct::find($id);
-		
+
         if ($languageList && $record) {
             $checkProductHasOrders = \App\UserModel\OrderDetail::where('product_id', $id)->get();
 
@@ -668,7 +668,7 @@ class ProductController extends Controller
             $currentOrder = $record->sorting;
             $sortingNumber = $currentOrder ? ($sortingNumber - 1) : $sortingNumber;
 			$newArrivalSortingNumber = $this->getNewArrivalSortingNumber();
-						
+			
             return view("admin.product.product.edit", compact('languageList', 'category', 'isNewArrival', 'isActive', 'sortingNumber', 'record', 'checkProductHasOrders', 'brand', 'monogram', 'productMonogram', 'canEditVarient','newArrivalSortingNumber'));
         } else {
             return redirect()->route('admin.product.index')->with('error', Lang::get($this->langFile . '.record_not_found'));
@@ -730,7 +730,7 @@ class ProductController extends Controller
                 'product_seo' => 'nullable',
                 'product_default_image' => 'image|mimes:jpg,jpeg,png|dimensions:width=' . config('custom.product_image_dimensions_width') . ',height=' . config('custom.product_image_dimensions_height'),
                 'product_images.*' => 'nullable|image|mimes:jpg,jpeg,png|dimensions:width=' . config('custom.product_image_dimensions_width') . ',height=' . config('custom.product_image_dimensions_height'),
-				'product_length' => 'nullable|numeric',
+                'product_length' => 'nullable|numeric',
                 'product_width' => 'nullable|numeric',
                 'product_height' => 'nullable|numeric',
                 'hs_code' => 'nullable|string',
@@ -927,8 +927,8 @@ class ProductController extends Controller
                     $model->product_seo_url = $request->product_seo_url;
                     $model->product_seo_keyword = $request->product_seo_keyword;
                     $model->intl_shipping = $request->intl_shipping ? 1 : 0;
-                    $model->intl_shipping = $request->intl_shipping ? 1 : 0;
-					// FedEx Fields
+                     $model->intl_shipping = $request->intl_shipping ? 1 : 0;
+                     // FedEx Fields
                     $model->product_length = $request->product_length;
                     $model->product_width = $request->product_width;
                     $model->product_height = $request->product_height;
@@ -937,11 +937,12 @@ class ProductController extends Controller
                     $model->country_of_origin = $request->country_of_origin;
                     $model->hs_code = $request->hs_code;
                       $model->updated_at = date('Y-m-d H:i:s');
-                    $isNewArrival = $request->is_new_arrival == 1;
+					 $isNewArrival = $request->is_new_arrival == 1;
 
                     if (!$isNewArrival) {
                         $model->new_arrival_soting = null;
                         if ($wasNewArrival) {
+                            // Shift subsequent records down by 1
                             AdminProduct::where('is_new_arrival', 1)
                                 ->where('new_arrival_soting', '>', $oldOrder)
                                 ->update(['new_arrival_soting' => DB::raw('new_arrival_soting - 1')]);
@@ -961,11 +962,13 @@ class ProductController extends Controller
 						
                         #Product Monogram
 
-                        #Remove existing records regardless of request data
-                        AdminProductMonogram::where('product_id', $id)->delete();
-                        ProductPlacement::where('product_id', $id)->delete();
+                            #Remove existing record and insert new
 
+                            AdminProductMonogram::where('product_id', $id)->delete();
+                            ProductPlacement::where('product_id', $id)->delete();
+                        
                         if (isset($request->monogram) && $request->monogram) {
+
                             foreach ($request->monogram as $monogram) {
                                 $productMonogram = new AdminProductMonogram();
                                 $productMonogram->product_id = $model->id;
@@ -976,10 +979,14 @@ class ProductController extends Controller
                                 }
                             }
 
+
                             foreach ($request->monogram as $monogram) {
+
                                 $placementValue = $request->placement[$monogram] ?? null;
                                 if ($placementValue) {
                                     foreach ($placementValue as $placement) {
+
+
                                         $productMonogram = new ProductPlacement();
                                         $productMonogram->monogram_id =  $monogram;
                                         $productMonogram->product_id =   $model->id;;
@@ -1424,7 +1431,9 @@ class ProductController extends Controller
                
                 if($active == 1)
                 {
+                    
                     $singleRecord->new_arrival_soting = $this->getNewArrivalSortingNumber();
+                     
                 }
                 else
                 {
@@ -1508,6 +1517,9 @@ class ProductController extends Controller
 
     public function uploadImage($file, $generateThumb = true)
    {
+        ini_set('max_execution_time', 300);
+		set_time_limit(300);
+
 		// Get filename without extension & clean it
 		$filename = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
 		$filename = preg_replace("/[^A-Za-z0-9 ]/", '', $filename);
@@ -1753,7 +1765,7 @@ public function saveSizeColor(Request $request)
                             $skuName = "sku_" . $selectedColor;
                             $barcode = "barcode_" . $selectedColor;
                             $weightName = "weight_" . $selectedColor;
-							$lengthName = "length_" . $selectedColor;
+                            $lengthName = "length_" . $selectedColor;
                             $widthName = "width_" . $selectedColor;
                             $heightName = "height_" . $selectedColor;
                             $dimensionUnitName = "dimension_unit_" . $selectedColor;
@@ -1785,7 +1797,7 @@ public function saveSizeColor(Request $request)
                                 $productAttribute->size_id = null;
                                 $productAttribute->quantity = $request->$sizeName;
                                 $productAttribute->weight = $request->$weightName;
-								$productAttribute->product_length = $request->$lengthName;
+                                $productAttribute->product_length = $request->$lengthName;
                                 $productAttribute->product_width = $request->$widthName;
                                 $productAttribute->product_height = $request->$heightName;
                                 $productAttribute->dimension_unit = $request->$dimensionUnitName ?? 'cm';
@@ -1867,8 +1879,8 @@ public function saveSizeColor(Request $request)
                                 $widthName = "width_" . $inputSize . "_" . $selectedColor;
                                 $heightName = "height_" . $inputSize . "_" . $selectedColor;
                                 $dimensionUnitName = "dimension_unit_" . $inputSize . "_" . $selectedColor;
-                                $weightUnitName = "weight_unit_" . $inputSize . "_" . $selectedColor;       
-                                $hsCodeName = "hs_code_" . $inputSize . "_" . $selectedColor;          
+                                $weightUnitName = "weight_unit_" . $inputSize . "_" . $selectedColor;
+                                $hsCodeName = "hs_code_" . $inputSize . "_" . $selectedColor;
 							   $sizeName = "size_" . $inputSize . "_" . $selectedColor;
                                 $sizePrice = "price_" . $inputSize . "_" . $selectedColor;
                                 $sizeDiscountIn = "discount_in";
@@ -1942,7 +1954,7 @@ public function saveSizeColor(Request $request)
                                     $productAttribute->size_id = $inputSize;
                                     $productAttribute->quantity = $request->$sizeName;
                                     $productAttribute->weight = $request->$weightName;
-									$productAttribute->product_length = $request->$lengthName;
+                                    $productAttribute->product_length = $request->$lengthName;
                                     $productAttribute->product_width = $request->$widthName;
                                     $productAttribute->product_height = $request->$heightName;
                                     $productAttribute->dimension_unit = $request->$dimensionUnitName ?? 'cm';
@@ -2141,7 +2153,7 @@ public function saveSizeColor(Request $request)
                             $productAttribute->size_id = $inputSize;
                             $productAttribute->quantity = $request->$sizeName;
                             $productAttribute->weight = $request->$weightName;
-							$productAttribute->product_length = $request->$lengthName;
+                            $productAttribute->product_length = $request->$lengthName;
                             $productAttribute->product_width = $request->$widthName;
                             $productAttribute->product_height = $request->$heightName;
                             $productAttribute->dimension_unit = $request->$dimensionUnitName ?? 'cm';
@@ -2275,7 +2287,11 @@ public function saveSizeColor(Request $request)
                     if (!$currentProduct->save()) {
                         $flag = false;
                     }
-                } else {
+                }
+                //                else if ($minPriceNormal)
+                else {
+
+
                     $currentProduct = AdminProduct::find($productId);
                     $currentProduct->product_regular_price = $minPriceNormal ? $minPriceNormal : 0;
                     $currentProduct->product_sale_price = $minPriceNormal;
@@ -2283,12 +2299,14 @@ public function saveSizeColor(Request $request)
                     $currentProduct->have_size = $haveSize;
                     $currentProduct->have_color = $haveColor;
                     $currentProduct->have_price_variant = 1;
+
                     $currentProduct->is_product_sale_price_null = 1;
 
                     if (!$currentProduct->save()) {
                         $flag = false;
                     }
                 }
+
 
                 if ($flag) {
                     DB::commit();
@@ -2300,7 +2318,6 @@ public function saveSizeColor(Request $request)
                     $message_text = __($this->langFile . '.error');
                 }
             } else {
-                DB::rollback();
                 $flag = false;
                 $message_text = __($this->langFile . '.cannot_edit_varient');
             }
@@ -2309,6 +2326,7 @@ public function saveSizeColor(Request $request)
             $status = 'error';
             $message_text = __($this->langFile . '.error');
         }
+
 
         if ($request->ajax()) {
             return response()->json([

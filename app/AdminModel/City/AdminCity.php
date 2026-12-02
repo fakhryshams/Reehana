@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use App\AdminModel\AdminCountry;
 use App\AdminModel\AdminCountryDescription;
+use App\AdminModel\City\AdminCityDescription;
 
 class AdminCity extends Model
 {
@@ -169,5 +170,4 @@ class AdminCity extends Model
     {
         return $this->hasOne(AdminCountry::class, 'id', 'country_id')->first();
     }
-
 }

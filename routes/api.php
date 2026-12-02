@@ -17,3 +17,16 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('auth:api')->get('/user', function (Request $request) {
     return $request->user();
 });
+
+// Public API Routes (No Authentication Required)
+Route::group(['namespace' => 'Api'], function () {
+    Route::get('/public-test', function() {
+        return response()->json([
+            'status' => true,
+            'message' => 'This is a public API endpoint without authentication.'
+        ]);
+    });
+    
+    // You can add your controllers here, e.g.:
+    // Route::get('/products', 'ProductController@index');
+});

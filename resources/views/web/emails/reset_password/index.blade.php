@@ -20,7 +20,7 @@
     <body style="background: #fff; font-family: 'Futura Bk BT'; font-size: 14px; color: #000000; line-height: 1.5em">
         <div style="margin: 0 auto; width: 100%; max-width: 600px; box-sizing: border-box;">
             <div style="padding: 20px 0;">
-                <img src="{{asset('front/img/logo.png')}}" alt="{{Helper::getAppName()?Helper::getAppName():''}}">
+                <img src="https://reehana.com/front/img/logo.png" alt="{{Helper::getAppName()?Helper::getAppName():''}}">
             </div>
             <div style="padding: 0 20px 20px 20px; border-top: 1px solid #d7d7d7;">
                 <div style="margin-bottom: 30px;">

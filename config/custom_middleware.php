@@ -186,6 +186,21 @@ return [
     'edit_master_coupon'                             => 'Edit_2_9_30',
     'delete_master_coupon'                           => 'Delete_2_9_30',
     /*
+     * Physical Store
+     */
+    'view_physical_store'                            => 'View_2_9_41',
+    'create_physical_store'                          => 'Create_2_9_41',
+    'edit_physical_store'                            => 'Edit_2_9_41',
+    'delete_physical_store'                          => 'Delete_2_9_41',
+    /*
+     * Warehouse Address
+     */
+    'view_warehouse_address'                            => 'View_2_9_44',
+    'create_warehouse_address'                          => 'Create_2_9_44',
+    'edit_warehouse_address'                            => 'Edit_2_9_44',
+    'delete_warehouse_address'                          => 'Delete_2_9_44',
+
+    /*
      * General Setting
      */
     'view_general_setting'                           => 'View_2_10',
@@ -406,5 +421,26 @@ return [
     'create_monogram_image'                          => 'Create_2_16_38',
     'edit_monogram_image'                            => 'Edit_2_16_38',
     'delete_monogram_image'                          => 'Delete_2_16_38',
+    /*
+     * User Management
+     */
+    'view_user_management'                                    => 'View_2_17',
+    'create_user_management'                                  => 'Create_2_17',
+    'edit_user_management'                                    => 'Edit_2_17',
+    'delete_user_management'                                  => 'Delete_2_17',
+    /*
+     * User Management :: Users
+     */
+    'view_user_management_users'                     => 'View_2_17_42',
+    'create_user_management_users'                   => 'Create_2_17_42',
+    'edit_user_management_users'                     => 'Edit_2_17_42',
+    'delete_user_management_users'                   => 'Delete_2_17_42',
+    /*
+     * Order :: Manage Customized Order
+     */
+    'view_order_customized_order_list'                           => 'View_2_7_43',
+    'create_order_customized_order_list'                         => 'Create_2_7_43',
+    'edit_order_customized_order_list'                           => 'Edit_2_7_43',
+    'delete_order_customized_order_list'                         => 'Delete_2_7_43',
 ];
 

@@ -116,7 +116,7 @@ $pageTitle = $pageTitle ? $pageTitle->setting_val : "";
                 <div class="product {{$class}}">
                     <div class="product-image">
                         <a href="{{route('web.product.product_detail',['slug'=> $val->products_slug])}}">
-                            <img class="image_{{$val->id}}" src="{{asset(Storage::url($productDefaultImage->image_thumb_url))}}">
+                            <img class="image_{{$val->id}}" src="{{asset(Storage::url($productDefaultImage ? $productDefaultImage->image_thumb_url : 'default.png'))}}" onerror="this.onerror=null;this.src='{{ asset(Storage::url('default.png')) }}'">
                         </a>
                         <a href="{{route('web.product.product_detail',['slug'=> $val->products_slug])}}" class="mask"></a>
                         <span class="icon"><i class="icon-wishlist  add-wishlist2 {{$getWishlist ? 'selected':''}}" data-page="product" data-id='{{$val->id}}'></i></span>

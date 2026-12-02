@@ -38,9 +38,6 @@
                 @if(Helper::getInstagramUrl())
                 <li><a target="_blank" href="{{Helper::getInstagramUrl()}}"><span class="instagram"></span></a></li>
                 @endif
-                @if(Helper::getInstagramUrl2())
-                <li><a target="_blank" href="{{Helper::getInstagramUrl2()}}"><span class="instagram"></span></a></li>
-                @endif
                 @if(Helper::getWhatsappUrl())
                 <li><a target="_blank"  href="{{Helper::getWhatsappUrl()}}"><span class="whatsapp"></span></a></li>
                 @endif

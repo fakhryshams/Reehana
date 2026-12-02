@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 @extends('layout/head')
-@section('page_title', trans('admin.print_order'))
+@section('page_title', (($orderDetail->custom_order_type ?? '') === 'quotation' ? 'QO-' : (($orderDetail->custom_order_type ?? '') === 'purchase_order' ? 'PO-' : 'INV-')) . $orderDetail->id)
 @section('additional_css')
 <link rel="stylesheet" href="{{asset('plugins/select2/css/select2.min.css')}}">
 <link rel="stylesheet" href="{{asset('plugins/datatables-bs4/css/dataTables.bootstrap4.min.css')}}">
@@ -51,7 +51,7 @@
                 $conversationRate = 1;
                 if ($currency && $orderDetail->currency_code) {
                     $currency->code = $orderDetail->currency_code;
-                    $conversationRate = $orderDetail->currency_rate;
+                    // $conversationRate = $orderDetail->currency_rate;
                 } else {
                     $orderDetail->currency_code = config('custom.currency_convert_default_country');
                     $currency->code = config('custom.currency_convert_default_country');
@@ -60,15 +60,15 @@
                 $userAddress = $orderDetail->getUserAddress();
                 //$shippingAddress = $orderDetail->getShippingAddress();
                 $billingAddress = $orderDetail->getBillingAddress();
-                $billingCity = $billingAddress->billing_city;
-                if ($billingAddress->billing_city_id) {
-                    $billingCity = $billingAddress->getUserBillingCity(1) ? $billingAddress->getUserBillingCity(1)->city_name : '';
+                $billingCity = $billingAddress ? ($billingAddress->billing_city ?? '') : '';
+                if ($billingAddress && $billingAddress->billing_city_id) {
+                    $billingCity = $billingAddress->getUserBillingCity(1) ? $billingAddress->getUserBillingCity(1)->city_name : $billingCity;
                 }
                 $userAddressCountry = $userAddress ? $userAddress->getUserCountry() : '';
                 $shippingAddressCountry = $shippingAddress ? $shippingAddress->getUserCountry() : '';
-                $shippingCity = $shippingAddress->city;
-                if ($shippingAddress->city_id) {
-                    $shippingCity = $shippingAddress->getUserCity(1) ? $shippingAddress->getUserCity(1)->city_name : '';
+                $shippingCity = $shippingAddress ? ($shippingAddress->city ?? '') : '';
+                if ($shippingAddress && $shippingAddress->city_id) {
+                    $shippingCity = $shippingAddress->getUserCity(1) ? $shippingAddress->getUserCity(1)->city_name : $shippingCity;
                 }
                 $billingAddressCountry = $billingAddress ? $billingAddress->getUserBillingCountry(1) : '';
                 $orderStatus = $orderDetail->getOrderStatus();
@@ -209,6 +209,7 @@
                                     @if($isbarcode > 0)
                                     <th>Barcode</th>
                                     @endif
+                                    <th>HS Code</th>
 
                                 </tr>
                             </thead>
@@ -280,13 +281,17 @@
 
                                         @foreach($monogramVal as $key => $monogramVal)
                                         <?php
+                                        $effectiveMonogramPrice = $monogramVal['monogram_price'];
+                                        if ($orderDetail->currency_rate) {
+                                            $effectiveMonogramPrice = $effectiveMonogramPrice * $orderDetail->currency_rate;
+                                        }
                                         if ($record->is_same == 0) {
-                                            $monogram_price = $monogram_price + $monogramVal['monogram_price'];
+                                            $monogram_price = $monogram_price + $effectiveMonogramPrice;
                                         }
                                         ?>
                                         <br>
                                         <br>
-                                        <span class="text-sm custom-font-monogram-title"><b>{{__('admin.selected_monogram')}}</b></span> <small>(+{{Helper::formatNumber(Helper::getMonogramPrice()*$conversationRate)}} {{$currency?$currency->code:config('custom.currency')}})</small><br>
+                                        <span class="text-sm custom-font-monogram-title"><b>{{__('admin.selected_monogram')}}</b></span> <small>(+{{Helper::formatNumber($effectiveMonogramPrice)}} {{$currency?$currency->code:config('custom.currency')}})</small><br>
                                         <div class="btn-group btn-group-toggle" data-toggle="buttons">
                                             <label class="btn btn-default text-center">
                                                 <input type="radio" name="color_option" id="color_option_b1" autocomplete="off">
@@ -351,12 +356,13 @@
                                     @if($isbarcode > 0)
                                     <td>{{$attributePrice ? $attributePrice->barcode :  $product_main->product_barcode}}</td>
                                     @endif
+                                    <td>{{ $products->getHsCode($size ? $size->size_id : null, $color ? $color->color_id : null) }}</td>
                                 </tr>
                                 <?php
                                 if ($record->is_active) {
 
                                     if ($record->is_same == 1) {
-                                        $monogram_price = $monogramVal['monogram_price'] * $record->quantity;
+                                        $monogram_price = $effectiveMonogramPrice * $record->quantity;
                                     }
 
 
@@ -369,9 +375,16 @@
                                 <!--GiftWarp-->
                                 @if($loop->last)
                                 @if($orderDetail->is_gift ==1)
+                                <?php
+                                $setting = \App\Helpers\Helper::getSetting();
+                                $giftWrapImageSetting = $setting->firstWhere('setting_key', 'Gift Wrap Image');
+                                $giftWrapImageUrl = $giftWrapImageSetting && $giftWrapImageSetting->setting_val
+                                    ? asset(Storage::url($giftWrapImageSetting->setting_val))
+                                    : asset('front/img/giftwrap.png');
+                                ?>
                                 <tr>
                                     <td class="text-center">
-                                        <img class="logo-table" src="{{ Helper::getGiftImage() }}" onclick="showDetails(this.src)" />
+                                        <img class="logo-table" src="{{$giftWrapImageUrl}}" onclick="showDetails(this.src)" />
                                     </td>
                                     <td width="30%">
                                         {{__('admin.gift_wrap')}}
@@ -383,10 +396,12 @@
                                         @endif
 
                                     </td>
-
-                                    @if($orderDetail->order_status != config('custom_web.Pending'))
                                     <td class="text-center">1</td>
                                     <td class="text-center"></td>
+                                    <td class="text-center"></td>
+
+                                    @if($orderDetail->order_status != config('custom_web.Pending'))
+
                                     <td class="text-center"></td>
                                     @endif
                                 </tr>
@@ -396,25 +411,31 @@
 
                                 <!--GiftBox-->
                                 @if($loop->last)
-                                @if($orderDetail->is_box ==1)
+                                @if($orderDetail->is_gift_box == 1)
+                                <?php
+                                $setting = \App\Helpers\Helper::getSetting();
+                                $giftBoxImageSetting = $setting->firstWhere('setting_key', 'Gift Box Image');
+                                $giftBoxImageUrl = $giftBoxImageSetting && $giftBoxImageSetting->setting_val
+                                    ? asset(Storage::url($giftBoxImageSetting->setting_val))
+                                    : asset('front/img/giftwrap.png');
+                                ?>
                                 <tr>
                                     <td class="text-center">
-                                        <img class="logo-table" src="{{Helper::getGiftBoxImage()}}" onclick="showDetails(this.src)" />
+                                        <img class="logo-table" src="{{$giftBoxImageUrl}}" onclick="showDetails(this.src)" />
                                     </td>
                                     <td width="30%">
-                                        {{__('admin.gift_box')}}
+                                        {{__('web.gift_box')}}
                                         @if($orderDetail->gift_box_title)
                                         <br><b>Title</b>: {{$orderDetail->gift_box_title}}
                                         @endif
                                         @if($orderDetail->gift_box_message)
                                         <br><b>Message</b>: {{$orderDetail->gift_box_message}}
                                         @endif
-
                                     </td>
-
-                                    @if($orderDetail->order_status != config('custom_web.Pending'))
                                     <td class="text-center">1</td>
                                     <td class="text-center"></td>
+                                    <td class="text-center"></td>
+                                    @if($orderDetail->order_status != config('custom_web.Pending'))
                                     <td class="text-center"></td>
                                     @endif
                                 </tr>

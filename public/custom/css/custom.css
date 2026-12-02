@@ -245,6 +245,18 @@ table.dataTable.dtr-inline.collapsed > tbody > tr[role="row"] > td.dtr-control::
 [class*=sidebar-dark-] .nav-treeview>.nav-item>.nav-link{
     color:#ffffff;
 }
+.main-sidebar .nav-sidebar .nav-link > p{
+    margin-bottom: 0;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    min-width: 0;
+    flex: 1 1 auto;
+    line-height: 1.2;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    margin-right: 1rem;
+}
 .icheck-primary>input{
     z-index: 9999!important;
 }

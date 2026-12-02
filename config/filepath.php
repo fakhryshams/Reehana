@@ -5,6 +5,7 @@ return [
     'product_image'                 => 'public/product/image',
     'product_image_thumb'           => 'public/product/image/thumb',
     'product_cart_image'            => 'public/product/image/cart',
+    'customized_image'              => 'public/customized',
     'home_about_us'                 => 'public/about-us',
     'setting_app_logo'              => 'public/logo',
     'setting_favicon'               => 'public/favicon',

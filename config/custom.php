@@ -183,7 +183,8 @@ return [
     'number_fixed'                                    => 3,
     'order_date_format'                               => 'd/m/Y h:i:s A',
     'common_date_format'                              => 'd/m/Y',
-    'url_hint'                                        => env('APP_URL', 'http://salmamusab.com'),
+    'web_url'                                         => env('WEB_APP_URL', env('APP_URL', 'https://web.reehana.com')),
+    'url_hint'                                        => env('WEB_APP_URL', env('APP_URL', 'http://salmamusab.com')),
     'category_collections'                            => 'clothing',
     'category_accessories'                            => 'accessories',
     'category_show_in'                                => [

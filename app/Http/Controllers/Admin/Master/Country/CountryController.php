@@ -111,7 +111,7 @@ class CountryController extends Controller
         $validationRule = [
             'sorting'         => "required|numeric|gte:1|max:$sortingNumber",
             'shipping_charge' => "required|numeric",
-            //'country_code'    => "required|unique:admin_country,country_code,NULL,id,deleted_at,NULL",
+            'country_code'    => "required|unique:admin_country,country_code,NULL,id,deleted_at,NULL",
             'currency_code'   => "required",
             'currency_rate'   => "required",
             'is_active'       => 'required',
@@ -169,7 +169,8 @@ class CountryController extends Controller
             $model->is_active       = $request->is_active;
             $model->shipping_charge = $request->shipping_charge;
             $model->free_shipping_amount = $request->free_shipping_amount;
-            //$model->country_code    = strtoupper($request->country_code);
+            $model->country_code    = strtoupper($request->country_code);
+            $model->fedex_account_number = $request->fedex_account_number ? trim($request->fedex_account_number) : null;
             $model->currency_code   = strtoupper($request->currency_code);
             $model->currency_rate   = $request->currency_rate;
             $model->is_default      = 0;
@@ -310,7 +311,7 @@ class CountryController extends Controller
                     'sorting'         => "required|numeric|gte:1|max:$sortingNumber",
                     'shipping_charge' => "required|numeric",
                     'is_active'       => 'required',
-                    //'country_code'    => "required|unique:admin_country,country_code,$id,id,deleted_at,NULL",
+                    'country_code'    => "required|unique:admin_country,country_code,$id,id,deleted_at,NULL",
                     'currency_code'   => 'required',
                     'currency_rate'   => 'required',
                 ];
@@ -366,7 +367,8 @@ class CountryController extends Controller
                     $model->is_active       = $request->is_active;
                     $model->shipping_charge = $request->shipping_charge;
                     $model->free_shipping_amount = $request->free_shipping_amount;
-                    //$model->country_code    = strtoupper($request->country_code);
+                    $model->country_code    = strtoupper($request->country_code);
+                    $model->fedex_account_number = $request->fedex_account_number ? trim($request->fedex_account_number) : null;
                     $model->currency_code   = strtoupper($request->currency_code);
                     $model->currency_rate   = $request->currency_rate;
 

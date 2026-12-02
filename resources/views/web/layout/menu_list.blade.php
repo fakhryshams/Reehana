@@ -1,13 +1,12 @@
 <?php
 $language = Helper::getLanguage();
-$user = Auth::user();
-$categories = Helper::getFrontHeader('', '', '', '', '', '', '', '', false, false, $user);
+$categories = Helper::getFrontHeader();
 ?>
 
 @foreach ($categories as $category)
 <?php
 $categoryName = $category->getCategoryDescription($language->id);
-$subCategories = $category->getChildFront2($category->id, false, 'product', '', [], false, $user);
+$subCategories = $category->getChildFront2($category->id, false, 'product');
 
 ?>
 @if(count($subCategories))

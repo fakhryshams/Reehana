@@ -43,8 +43,7 @@
                         <ul>
                             <?php
                             $language = Helper::getLanguage();
-                            $user = Auth::user();
-                            $brand = Helper::getBrand($user);
+                            $brand = Helper::getBrand();
                             ?>
                             @foreach($brand as $record)
                             <?php

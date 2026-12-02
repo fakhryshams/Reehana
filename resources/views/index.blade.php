@@ -190,7 +190,7 @@
                                     ?>
                                     <li class="item">
                                         <div class="product-img pl-2">
-                                            <img src="{{asset(Storage::url($defaultImage->image_thumb_url))}}"  class="img-size-50">
+                                            <img src="{{asset(Storage::url($defaultImage ? $defaultImage->image_thumb_url : 'default.png'))}}" onerror="this.onerror=null;this.src='{{ asset(Storage::url('default.png')) }}'" class="img-size-50">
                                         </div>
                                         <div class="product-info pl-2">
                                             <a href="{{route('admin.product.index',["id"=>$record->id])}}" class="product-title">{{$productName?ucfirst($productName->products_name):''}}
@@ -266,7 +266,7 @@
                                             @endforeach
                                         </td>
                                         <td class="text-center">{{Helper::formatNumber($record->order_total)}} <small>{{$currency?$currency->code:config('custom.currency')}}</small></td>
-                                        <td class="text-center "><span class="badge {{$badgeColor[$record->order_status]}}">{{$orderStatus}}</span></td>
+                                        <td class="text-center "><span class="badge {{ $badgeColor[$record->order_status] ?? 'badge-secondary' }}">{{$orderStatus}}</span></td>
                                     </tr>
                                     @empty
                                     @endforelse

@@ -77,6 +77,16 @@
                 </li>
                 @endcan
                 <!--/.Customer-->
+                <!--User Management-->
+                @can(config('custom_middleware.view_user_management'))
+                <li class="nav-item">
+                    <a href="{{route('admin.user-management.index')}}" class="nav-link {{ request()->routeIs('admin.user-management.*') ?'active':'' }}">
+                        <i class="fas fa-user nav-icon"></i>
+                        <p>{{__('admin.user-management')}}</p>
+                    </a>
+                </li>
+                @endcan
+                <!--/.User Management-->
                 <!--Orders-->
                 @can(config('custom_middleware.view_order'))
                 <li class="nav-item has-treeview {{ request()->routeIs('admin.order.*') ?'menu-open':'' }}">
@@ -116,6 +126,38 @@
                             <a href="{{route('admin.order.order-not-complete')}}" class="nav-link {{ request()->routeIs('admin.order.order-not-complete.*') || request()->routeIs('admin.order.order-not-complete') ?'active':'' }}">
                                 <i class="far fa-circle nav-icon"></i>
                                 <p>{{__('admin.order-not-complete')}}</p>
+                            </a>
+                        </li>
+                        @endcan
+                        @can(config('custom_middleware.view_order_customized_order_list'))
+                        <li class="nav-item">
+                            <a href="{{route('admin.order.customized-order')}}" class="nav-link {{ request()->routeIs('admin.order.customized-order') || request()->routeIs('admin.order.customized-order.*') ?'active':'' }}">
+                                <i class="far fa-circle nav-icon"></i>
+                                <p>{{__('admin.customized-order')}}</p>
+                            </a>
+                        </li>
+                        @endcan
+                        @can(config('custom_middleware.view_order_customized_order_list'))
+                        <li class="nav-item">
+                            <a href="{{route('admin.order.customized-pending-order')}}" class="nav-link {{ request()->routeIs('admin.order.customized-pending-order') || request()->routeIs('admin.order.customized-pending-order.*') ?'active':'' }}">
+                                <i class="far fa-circle nav-icon"></i>
+                                <p>{{__('admin.customized-pending-order')}}</p>
+                            </a>
+                        </li>
+                        @endcan
+                        @can(config('custom_middleware.view_order_customized_order_list'))
+                        <li class="nav-item">
+                            <a href="{{route('admin.order.customized-quotation-to-po')}}" class="nav-link {{ request()->routeIs('admin.order.customized-quotation-to-po') || request()->routeIs('admin.order.customized-quotation-to-po.*') ?'active':'' }}">
+                                <i class="far fa-circle nav-icon"></i>
+                                <p>{{__('admin.customized-quotation-to-po')}}</p>
+                            </a>
+                        </li>
+                        @endcan
+                        @can(config('custom_middleware.view_order_customized_order_list'))
+                        <li class="nav-item">
+                            <a href="{{route('admin.order.temporary-orders')}}" class="nav-link {{ request()->routeIs('admin.order.temporary-orders') || request()->routeIs('admin.order.temporary-orders.*') ?'active':'' }}">
+                                <i class="far fa-circle nav-icon"></i>
+                                <p>{{__('admin.temporary-orders')}}</p>
                             </a>
                         </li>
                         @endcan
@@ -359,6 +401,22 @@
                             <a href="{{route('admin.master.coupon.index')}}" class="nav-link {{ request()->routeIs('admin.master.coupon.*') ?'active':'' }}">
                                 <i class="far fa-circle nav-icon"></i>
                                 <p>{{__('admin.menu_coupon')}}</p>
+                            </a>
+                        </li>
+                        @endcan
+                        @can(config('custom_middleware.view_physical_store'))
+                        <li class="nav-item">
+                            <a href="{{route('admin.master.physical-store.index')}}" class="nav-link {{ request()->routeIs('admin.master.physical-store.*') ?'active':'' }}">
+                                <i class="far fa-circle nav-icon"></i>
+                                <p>{{__('admin.physical-store')}}</p>
+                            </a>
+                        </li>
+                        @endcan
+                        @can(config('custom_middleware.view_warehouse_address'))
+                        <li class="nav-item">
+                            <a href="{{route('admin.master.warehouse-address.index')}}" class="nav-link {{ request()->routeIs('admin.master.warehouse-address.*') ?'active':'' }}">
+                                <i class="far fa-circle nav-icon"></i>
+                                <p>{{__('admin.warehouse-address')}}</p>
                             </a>
                         </li>
                         @endcan

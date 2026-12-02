@@ -59,6 +59,7 @@
                                         <th class="asc-desc" id="@if($sortKey=='email'){{$sortVal}}@endif">{{__('admin.email')}}<input @if($sortKey!='email')disabled=""@endif  type="hidden" name="email" value="@if($sortKey=='email'){{$sortVal}}@endif"></th>
                                         <th class="asc-desc" id="@if($sortKey=='mobile'){{$sortVal}}@endif">{{__('admin.mobile')}}<input @if($sortKey!='mobile')disabled=""@endif  type="hidden" name="mobile" value="@if($sortKey=='mobile'){{$sortVal}}@endif"></th>
                                         <th class="asc-desc" id="@if($sortKey=='login_type'){{$sortVal}}@endif">{{__('admin.login_type')}}<input @if($sortKey!='login_type')disabled=""@endif  type="hidden" name="login_type" value="@if($sortKey=='login_type'){{$sortVal}}@endif"></th>
+                                        <th class="asc-desc" id="@if($sortKey=='user_type'){{$sortVal}}@endif">{{__('admin.type')}}<input @if($sortKey!='user_type')disabled=""@endif  type="hidden" name="user_type" value="@if($sortKey=='user_type'){{$sortVal}}@endif"></th>
                                         <th class="asc-desc" id="@if($sortKey=='last_login'){{$sortVal}}@endif">{{__('admin.last_login')}}<input @if($sortKey!='last_login')disabled=""@endif  type="hidden" name="last_login" value="@if($sortKey=='last_login'){{$sortVal}}@endif"></th>
                                         <th class="asc-desc" id="@if($sortKey=='created_at'){{$sortVal}}@endif">{{__('admin.register_date')}}<input @if($sortKey!='created_at')disabled=""@endif  type="hidden" name="created_at" value="@if($sortKey=='created_at'){{$sortVal}}@endif"></th>
                                         <th class="asc-desc text-center" id="@if($sortKey=='is_active'){{$sortVal}}@endif">{{__('admin.status')}}<input @if($sortKey!='is_active')disabled=""@endif  type="hidden" name="is_active" value="@if($sortKey=='is_active'){{$sortVal}}@endif"></th>
@@ -76,6 +77,13 @@
                                         <td>{{$record->email}}</td>
                                         <td>{{$record->mobile}}</td>
                                         <td>{{ucwords($record->login_type)}}</td>
+                                        <td>
+                                            @if(isset($record->user_type) && $record->user_type === 'physical_store_user')
+                                                {{ __('admin.physical_store_user') }}
+                                            @else
+                                                {{ __('admin.website_user') }}
+                                            @endif
+                                        </td>
                                         <td>{{$record->last_login?\Carbon\Carbon::parse($record->last_login)->format(config('custom.date-time')):''}}</td>
                                         <td>{{\Carbon\Carbon::parse($record->created_at)->format(config('custom.date-time'))}}</td>
                                         <td class="text-center">

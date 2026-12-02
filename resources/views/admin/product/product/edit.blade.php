@@ -159,45 +159,45 @@
                             </div>
                         </div>
                         <div class="row">
-							@if($record->have_price_variant == 0)
-                            <div class="col-xs-12 col-md-2">
-                                <div class="form-group">
-                                    <label>{{__('admin.product_regular_price')}}</label><span class="product_regular_price required"></span>
-                                    <input class="form-control float-input length-10 main-price" placeholder="{{__('admin.product_regular_price')}}" name="product_regular_price" type="text" value="{{old('product_regular_price',$record->product_regular_price)}}">
-                                    @error('product_regular_price')
-                                    <div class="text-red">{{ $message }}</div>
-                                    @endif
+                            @if($record->have_price_variant == 0)
+                                <div class="col-xs-12 col-md-2">
+                                    <div class="form-group">
+                                        <label>{{__('admin.product_regular_price')}}</label><span class="product_regular_price required"></span>
+                                        <input class="form-control float-input length-10 main-price" placeholder="{{__('admin.product_regular_price')}}" name="product_regular_price" type="text" value="{{old('product_regular_price',$record->product_regular_price)}}">
+                                        @error('product_regular_price')
+                                        <div class="text-red">{{ $message }}</div>
+                                        @endif
+                                    </div>
                                 </div>
-                            </div>
-                            <div class="col-xs-12 col-md-2">
-                                <div class="form-group">
-                                    <input type="hidden" name="main_discount_in" value="{{config('custom.discount_in')}}">
-                                    <label>({{config('custom.discount_title')}}) {{__('admin.discount')}}</label>
-                                    <input class="form-control float-input length-2 main-price" placeholder="({{config('custom.discount_title')}}) {{__('admin.discount')}}" name="main_discount" type="text" value="{{old('main_discount',$record->discount)}}">
-                                    @error('main_discount')
-                                    <div class="text-red">{{ $message }}</div>
-                                    @endif
+                                <div class="col-xs-12 col-md-2">
+                                    <div class="form-group">
+                                        <input type="hidden" name="main_discount_in" value="{{config('custom.discount_in')}}">
+                                        <label>({{config('custom.discount_title')}}) {{__('admin.discount')}}</label>
+                                        <input class="form-control float-input length-2 main-price" placeholder="({{config('custom.discount_title')}}) {{__('admin.discount')}}" name="main_discount" type="text" value="{{old('main_discount',$record->discount)}}">
+                                        @error('main_discount')
+                                        <div class="text-red">{{ $message }}</div>
+                                        @endif
+                                    </div>
                                 </div>
-                            </div>
-                            <div class="col-xs-12 col-md-3">
-                                <div class="form-group">
-                                    <label>{{__('admin.discount_price')}}</label>
-                                    <input readonly="" class="form-control float-input length-10" placeholder="{{__('admin.discount_price')}}" name="product_sale_price" type="text" value="{{old('product_sale_price',$record->is_product_sale_price_null?"":Helper::formatNumber($record->product_sale_price))}}">
-                                    @error('product_sale_price')
-                                    <div class="text-red">{{ $message }}</div>
-                                    @endif
+                                <div class="col-xs-12 col-md-3">
+                                    <div class="form-group">
+                                        <label>{{__('admin.discount_price')}}</label>
+                                        <input readonly="" class="form-control float-input length-10" placeholder="{{__('admin.discount_price')}}" name="product_sale_price" type="text" value="{{old('product_sale_price',$record->is_product_sale_price_null?"":Helper::formatNumber($record->product_sale_price))}}">
+                                        @error('product_sale_price')
+                                        <div class="text-red">{{ $message }}</div>
+                                        @endif
+                                    </div>
                                 </div>
-                            </div>
-                            <div class="col-xs-12 col-md-3">
-                                <div class="form-group">
-                                    <label>{{__('admin.product_quantity')}}</label><span class="size-quantity-box-req"></span>
-                                    <input class="form-control float-input length-10 product_quantity" placeholder="{{__('admin.product_quantity')}}" name="product_quantity" type="text" value="{{old('product_quantity',$record->product_size?'':$record->product_quantity)}}">
-                                    @error('product_quantity')
-                                    <div class="text-red">{{ $message }}</div>
-                                    @endif
+                                <div class="col-xs-12 col-md-3">
+                                    <div class="form-group">
+                                        <label>{{__('admin.product_quantity')}}</label><span class="size-quantity-box-req"></span>
+                                        <input class="form-control float-input length-10 product_quantity" placeholder="{{__('admin.product_quantity')}}" name="product_quantity" type="text" value="{{old('product_quantity',$record->product_size?'':$record->product_quantity)}}">
+                                        @error('product_quantity')
+                                        <div class="text-red">{{ $message }}</div>
+                                        @endif
+                                    </div>
                                 </div>
-                            </div>
-                        	@endif
+                            @endif
                             <div class="col-xs-12 col-md-2">
                                 <div class="form-group">
                                     <label>{{__('admin.product_weight')}}</label><span class="required"></span><small class="{{config('custom.text-note-css')}}">{{__('admin.weightkg')}}</small>
@@ -208,7 +208,7 @@
                                 </div>
                             </div>
                         </div>
-						<div class="row">
+                        <div class="row">
                             <div class="col-xs-12 col-md-2">
                                 <div class="form-group">
                                     <label>Length</label>
@@ -259,7 +259,7 @@
                             <div class="col-xs-12 col-md-6">
                                 <div class="form-group">
                                      <label>Country of Origin</label>
-                                    <input class="form-control" placeholder="ISO Country Code (e.g. SA or USA)" name="country_of_origin" type="text" value="{{ old('country_of_origin', $record->country_of_origin ?: 'KW') }}">
+                                     <input class="form-control" placeholder="ISO Country Code (e.g. SA or USA)" name="country_of_origin" type="text" value="{{ old('country_of_origin', $record->country_of_origin ?: 'KW') }}">
                                      @error('country_of_origin')
                                      <div class="text-red">{{ $message }}</div>
                                      @endif
@@ -371,21 +371,21 @@
 
                                                         <div class="form-group">
                                                             <select class="form-control select2 {{config('custom.select2-css')}} mono-{{$data->id}} m-{{$k}}" data-dropdown-css-class="{{config('custom.select2-css')}}" name="placement[{{$data->id}}][]" multiple="" {{ $req}}>
-                                                                 <option value="select_all">{{__('admin.select_all')}}</option>
-                                                                 @foreach($placements as $v)
+                                                                <option value="select_all">{{__('admin.select_all')}}</option>
+                                                                @foreach($placements as $v)
 
 
-                                                                 <?php
-                                                                 $sel = '';
-                                                                 $editplacement = $data->getProductPlacement($data->id, $v->id, $record->id);
+                                                                <?php
+                                                                $sel = '';
+                                                                $editplacement = $data->getProductPlacement($data->id, $v->id, $record->id);
 
-                                                                 if ($editplacement) {
-                                                                     $sel = 'selected';
-                                                                 }
-                                                                 ?>
-                                                                 <option value="{{$v->id}}" {{$sel}}>{{$v->placement_name}} {{$v->placement_desc}} {{$v->placement_size}}"</option>
-                                                                 @endforeach
-                                                             </select>
+                                                                if ($editplacement) {
+                                                                    $sel = 'selected';
+                                                                }
+                                                                ?>
+                                                                <option value="{{$v->id}}" {{$sel}}>{{$v->placement_name}} {{$v->placement_desc}} {{$v->placement_size}}"</option>
+                                                                @endforeach
+                                                            </select>
                                                         </div>
 
                                                     </td>
@@ -426,7 +426,7 @@
                                 <div class="form-group">
                                     <label class="profile_preview">&nbsp;</label>
                                     <div class="text-center">
-                                        <img class="logo-table default-image text-center" src="{{asset(Storage::url($defaultImage->image_thumb_url))}}" onerror="this.onerror=null;this.src='{{ asset(Storage::url('default.png')) }}'" onclick="showDetails(this.src)" />
+                                        <img class="logo-table default-image text-center" src="{{asset(Storage::url($defaultImage ? $defaultImage->image_thumb_url : 'default.png'))}}" onerror="this.onerror=null;this.src='{{ asset(Storage::url('default.png')) }}'" onclick="showDetails(this.src)" />
                                     </div>
                                 </div>
                             </div>

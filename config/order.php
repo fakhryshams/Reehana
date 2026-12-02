@@ -11,6 +11,7 @@ return [
         'pending'     => 7,
     ],
     'badge'    => [
+        0 => 'badge-secondary',
         1 => 'badge-primary',
         2 => 'badge-warning',
         3 => 'badge-info',
@@ -27,5 +28,11 @@ return [
         5 => 'Cancelled',
         6 => 'Returned',
         7 => 'Pending',
-    ]
+    ],
+    'customized' => [
+        'type' => [
+            'purchase_order' => 'badge-primary',
+            'quotation' => 'badge-warning',
+        ],
+    ],
 ];

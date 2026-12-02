@@ -252,22 +252,15 @@
                 $placement = [];
 
 
-                if (count($cartproduct) > 0) {
-                    if ($user) {
-                        if ($cartproduct['is_monogram'] == 1) {
-                            $cartproduct['monogram'] = $cartproduct;
-                        } else {
-                            $cartproduct['monogram'] = [];
-                        }
-                    }
-                    if ($cartproduct['is_monogram'] == 1) {
-
-                        foreach ($cartproduct['monogram'] as  $value) {
-
-                            $font = \App\Helpers\Helper::getMonogramStyle($value['font']);
-                            $initials = \App\Helpers\Helper::getInitials($value['initials_count'], $value['left_text'], $value['center_text'], $value['right_text'], $value['text4']);
-                            $colors = \App\Helpers\Helper::getMonogramColor($value['monogram_color_id']);
-                            $placement = \App\Helpers\Helper::getPlacement($value['placement']);
+                if (!empty($cartproduct) && is_array($cartproduct)) {
+                    if (!empty($cartproduct['is_monogram']) && !empty($cartproduct['monogram']) && is_array($cartproduct['monogram'])) {
+                        foreach ($cartproduct['monogram'] as $value) {
+                            if (is_array($value)) {
+                                $font = !empty($value['font']) ? \App\Helpers\Helper::getMonogramStyle($value['font']) : [];
+                                $initials = \App\Helpers\Helper::getInitials($value['initials_count'] ?? '', $value['left_text'] ?? '', $value['center_text'] ?? '', $value['right_text'] ?? '', $value['text4'] ?? '');
+                                $colors = !empty($value['monogram_color_id']) ? \App\Helpers\Helper::getMonogramColor($value['monogram_color_id']) : [];
+                                $placement = !empty($value['placement']) ? \App\Helpers\Helper::getPlacement($value['placement']) : [];
+                            }
                         }
                     }
                 }
@@ -318,8 +311,11 @@
                 <div class="product-actions mBot20">
 
                     @if($product->product_quantity <= 0 || $has_qty==false) <button class="btn btn-primary add-cart-{{$product->id}}" disabled="">{{__('web.sold_out')}}</button>
-                        @else
+                        @elseif($isExistInCart)
                         <button class="btn btn-primary add_to_cart add-cart-{{$product->id}}" data-mcart-id="{{$product->id}}" data-page="detail" data-id="{{$product->id}}" data-size="{{count($sizes)>0?1:0}}" data-color="{{count($color)>0?1:0}}">{{__('web.add_to_cart')}}</button>
+                        @else
+
+                        <button class="btn btn-primary add-cart-{{$product->id}}" data-mcart-id="{{$product->id}}" disabled="" data-page="detail" data-id="{{$product->id}}" data-size="{{count($sizes)>0?1:0}}" data-color="{{count($color)>0?1:0}}">{{__('web.added_to_cart')}}</button>
                         @endif
                         @if($wishList)
                         <!--Added to WishList-->
@@ -362,10 +358,8 @@
             if (!$product) {
                 continue;
             }
-            if ($product && !$product->is_active) {
-                if (!(Auth::user() && Auth::user()->hasRole('store-user') && $product->product_quantity > 0)) {
-                    continue;
-                }
+            if ($product && !Helper::isProductVisibleForCurrentUser($product)) {
+                continue;
             }
             $getWishlist = '';
             if (Auth::user()) {

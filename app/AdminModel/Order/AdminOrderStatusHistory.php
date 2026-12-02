@@ -19,15 +19,21 @@ class AdminOrderStatusHistory extends Model
         parent::boot();
         static::creating(function ($data)
         {
-            $data->created_by = auth()->user()->id;
+            if(isset(auth()->user()->id)){
+                $data->created_by = auth()->user()->id;
+            }
         });
         static::updating(function ($data)
         {
-            $data->updated_by = auth()->user()->id;
+            if(isset(auth()->user()->id)){
+                $data->updated_by = auth()->user()->id;
+            }
         });
         static::deleting(function ($data)
         {
-            $data->deleted_by = auth()->user()->id;
+            if(isset(auth()->user()->id)){
+                $data->deleted_by = auth()->user()->id;
+            }
             $data->save();
         });
     }

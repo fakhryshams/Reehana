@@ -113,7 +113,7 @@
                                     <tr>
                                         <td class="">{{$loop->iteration}}</td>
                                         <td class="">{{$productName?ucfirst($productName->products_name):''}}</td>
-                                        <td class="text-center reorder-exclude"><img class="logo-table text-center" src="{{asset(Storage::url($defaultImage->image_thumb_url))}}" onclick="showDetails(this.src)" onerror="this.onerror=null;this.src='{{ asset(Storage::url('default.png'))}}'" />
+                                        <td class="text-center reorder-exclude"><img class="logo-table text-center" src="{{asset(Storage::url($defaultImage ? $defaultImage->image_thumb_url : 'default.png'))}}" onclick="showDetails(this.src)" onerror="this.onerror=null;this.src='{{ asset(Storage::url('default.png'))}}'" />
                                         <td class="text-center">{{$report->total_quantity}}</td>
                                     </tr>
                                     <?php $sum          += $report->total_quantity; ?>

@@ -24,6 +24,8 @@
         <!--Header-->
         @include('web/layout/responsive_menu')
         @include('web/layout/monogram')
+        <!--Global Back to Top Button-->
+        @include('web/layout/back_to_top')
         <!--Footer Scripts-->
         @include('web/layout/footer_scripts')
     </body>

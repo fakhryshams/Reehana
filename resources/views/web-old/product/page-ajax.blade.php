@@ -45,35 +45,33 @@ if(isset($barcode) && $barcode)
       
       if(barcode && bcolor > 0)
       {
-         // Only auto-select color if it actually exists as a purchasable option.
-         if($('.select-color').find('option[value="' + bcolor + '"]').length > 0)
-         {
-            $('.select-color').val(bcolor).trigger('change');
-            var productId = $('.selectColor').attr("data-id");
-            geSize(productId, 1, bsize);
+         $('.select-color')
+	    .val(bcolor)
+	    .trigger('change');
+	     var productId = $('.selectColor').attr("data-id");
+	      geSize(productId ,1);
+            var size = $("select[name=size_" + productId + "]").val();
             var color = $("select[name=color_" + productId + "]").val();
             $('.edit_monogram').attr('data-colorexist', 1);
             $('.edit_monogram').attr('data-color', color ? color : '');
-         }
-         // Else: color is not purchasable (qty=0 or no matching variant).
-         // Keep the "Select" placeholder selected — no trigger, no geSize.
+            getProductImage(productId, color, size,1);
       }
       
-      if(barcode && bsize > 0 && !(bcolor > 0))
+      if(barcode && bsize > 0)
       {
-         // Only auto-select size if it actually exists as a purchasable option.
-         if($('.select-size').find('option[value="' + bsize + '"]').length > 0)
-         {
-            $('.select-size').val(bsize).trigger('change');
-            var productId = $('.select-size').attr("data-id");
+      
+       
+         $('.select-size')
+	    .val(bsize)
+	    .trigger('change');
+	    
+	     var productId = $('.select-size').attr("data-id");
             checkCart(productId, sizeExist);
             binding();
             $(".size_select").removeClass("invalid");
             var size = $("select[name=size_" + productId + "]").val();
             var color = $("select[name=color_" + productId + "]").val();
-            getProductImage(productId, color, size, 2);
-         }
-         // Else: size is not purchasable. Keep the "Select" placeholder.
+            getProductImage(productId, color, size,2);
       }
      
 
@@ -511,8 +509,12 @@ if(isset($barcode) && $barcode)
         });
     }
 
-    function geSize(productId, number='', barcodeSizeId=0)
+    function geSize(productId,number='')
     {
+
+// alert(number);
+
+
         $.ajax({
             type: 'POST',
             url: "{{route('web.product.get-size')}}",
@@ -530,40 +532,19 @@ if(isset($barcode) && $barcode)
                     $('.sizeshow').show();
                     $('.select-size').html(data.sizeOptionView);
                     $(".size_select").removeClass("invalid");
-
-                    // Barcode navigation: if a specific size was requested,
-                    // pre-select it now that the options have been populated.
-                    if (barcodeSizeId > 0)
-                    {
-                        if($('.select-size').find('option[value="' + barcodeSizeId + '"]').length > 0)
-                        {
-                            $('.select-size').val(barcodeSizeId);
-                            $(".size_select").removeClass("invalid");
-                            var color = $("select[name=color_" + productId + "]").val();
-                            var size  = $("select[name=size_"  + productId + "]").val();
-                            $('.edit_monogram').attr('data-sizeexist', 1);
-                            $('.edit_monogram').attr('data-size', size ? size : '');
-                            checkCart(productId, sizeExist);
-                            binding();
-                            getProductImage(productId, color, size, 6);
-                            return;
-                        }
-                        // Else: size from barcode is not purchasable for this color.
-                        // Fall through to normal flow — keep "Select" placeholder.
-                    }
-
                     var size = $("select[name=size_" + productId + "]").val();
                     $('.edit_monogram').attr('data-sizeexist', 1);
                     $('.edit_monogram').attr('data-size', size ? size : '');
                 } else
                 {
-                    $('.add_to_cart').attr('data-size', 0);
+                    $('.add_to_cart').attr('data-size', 0)
                     $('.select-size').html('');
                     $('.sizeshow').hide();
                 }
                 var price = '';
                 if (data.product)
                 {
+
                     if (data.product.is_product_sale_price_null == 1)
                     {
                         price = '<span class="prod-price">' + data.product.product_regular_price + ' ' + currency + '</span>';
@@ -573,12 +554,40 @@ if(isset($barcode) && $barcode)
                     }
                     $('.product-pricing-details').html(price);
                 }
-                getProductImage(productId, $("select[name=color_" + productId + "]").val(), $("select[name=size_" + productId + "]").val(), 5);
+                getProductImage(productId, $("select[name=color_" + productId + "]").val(), $("select[name=size_" + productId + "]").val(),5);
 
                 checkCart(productId, sizeExist);
                 binding();
+                 
+                 
+           //         if(barcode && bsize > 0 && checksizes  )
+        	  //     {
+        	       
+        		 // $('.select-size')
+        		 //    .val(bsize)
+        		 //    .trigger('change');
+        		    
+        		 //    checksizes =false;
+        		    
+        		 //     var productId = $('.select-size').attr("data-id");
+        		 //    checkCart(productId, sizeExist);
+        		 //    binding();
+        		 //    $(".size_select").removeClass("invalid");
+        		 //    var size = $("select[name=size_" + productId + "]").val();
+        		 //    var color = $("select[name=color_" + productId + "]").val();
+        		 //    getProductImage(productId, color, size,6);
+        	  //     }
+                 
+                 
+
+
+
+
+
             }
         });
+        
+		 
     }
 
 

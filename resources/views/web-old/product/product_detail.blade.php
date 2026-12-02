@@ -365,9 +365,7 @@
                 continue;
             }
             if ($product && !$product->is_active) {
-                if (!(Auth::user() && Auth::user()->hasRole('store-user') && $product->product_quantity > 0)) {
-                    continue;
-                }
+                continue;
             }
             $getWishlist = '';
             if (Auth::user()) {

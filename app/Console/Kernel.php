@@ -25,6 +25,9 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule)
     {
         // $schedule->command('inspire')->hourly();
+        if (\App\Helpers\Helper::isFedexEnabled()) {
+            $schedule->command('fedex:update-pickup-status')->everyFifteenMinutes();
+        }
     }
 
     /**

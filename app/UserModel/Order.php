@@ -18,16 +18,26 @@ class Order extends Model
         parent::boot();
         static::creating(function ($data)
         {
-            $data->created_by = auth()->user()->id;
+            if (auth()->check() && empty($data->created_by)) {
+                $data->created_by = auth()->user()->id;
+            }
         });
         static::updating(function ($data)
         {
-            $data->updated_by = auth()->user()->id;
+            if (auth()->check()) {
+                $data->updated_by = auth()->user()->id;
+            }
+        });
+        static::saved(function ($model)
+        {
+            \App\UserModel\TemporaryOrder::syncStatusFromOrder($model);
         });
         static::deleting(function ($data)
         {
-            $data->deleted_by = auth()->user()->id;
-            $data->save();
+            if (auth()->check()) {
+                $data->deleted_by = auth()->user()->id;
+                $data->save();
+            }
         });
     }
 
@@ -209,4 +219,54 @@ class Order extends Model
         return $this->hasOne('App\AdminModel\Order\AdminOrderStatus', 'id', 'order_status')->first();
     }
 
+    public function getOrderTypes()
+    {
+        return [
+            'custom' => 'Custom Order',
+            'regular' => 'Regular Order',
+        ];
+    }
+
+    public function getCustomOrderTypes()
+    {
+        return [
+            'quotation' => 'Quotation',
+            'purchase_order' => 'Purchase Order',
+        ];
+    }
+
+    /**
+     * Get linked TemporaryOrder model if available
+     *
+     * @return \App\UserModel\TemporaryOrder|null
+     */
+    public function temporaryOrder()
+    {
+        $tempId = $this->getTemporaryOrderId();
+        if ($tempId) {
+            return \App\UserModel\TemporaryOrder::where('id', $tempId)
+                ->where('user_id', $this->user_id)
+                ->first();
+        }
+        return null;
+    }
+
+    /**
+     * Extract temporary_order_id from custom_order_details JSON
+     *
+     * @return int|string|null
+     */
+    public function getTemporaryOrderId()
+    {
+        if (!empty($this->custom_order_details)) {
+            $details = is_array($this->custom_order_details)
+                ? $this->custom_order_details
+                : json_decode($this->custom_order_details, true);
+
+            if (isset($details['temporary_order_id']) && !empty($details['temporary_order_id'])) {
+                return $details['temporary_order_id'];
+            }
+        }
+        return null;
+    }
 }
