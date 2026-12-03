@@ -3715,7 +3715,7 @@ if (
             $contactEmail     = Helper::getSettingById(19);
             $admin_mail       = $contactEmail ? $contactEmail->setting_val : "";
             $reciveEmail      = Helper::getSettingById(18);
-            $reciveAdminEmail = "";
+            $reciveAdminEmail  = $reciveEmail ? $reciveEmail->setting_val : "";
 
             $shipping_address = null;
 
@@ -3860,7 +3860,7 @@ if (
             $admin_mail       = $contactEmail ? $contactEmail->setting_val : "";
 
             $reciveEmail       = Helper::getSettingById(18);
-            $reciveAdminEmail  = "";
+            $reciveAdminEmail  = $reciveEmail ? $reciveEmail->setting_val : "";
 
             if ($shipping_address->pickupstore == 0) {
                 $mailTo            = $shipping_address->email;
@@ -3944,7 +3944,7 @@ if (
 
 
         $reciveEmail      = Helper::getSettingById(18);
-        $reciveAdminEmail = "";
+        $reciveAdminEmail  = $reciveEmail ? $reciveEmail->setting_val : "";
         $mailTo           = $shipping_address->email;
         $app_name         = Helper::getAppName();
         $from['email']    = $admin_mail;
@@ -3974,7 +3974,7 @@ if (
             $contactEmail     = Helper::getSettingById(19);
             $admin_mail       = $contactEmail ? $contactEmail->setting_val : "";
             $reciveEmail      = Helper::getSettingById(18);
-            $reciveAdminEmail = "";
+            $reciveAdminEmail  = $reciveEmail ? $reciveEmail->setting_val : "";
 
             $customerCareEmail = Helper::getCustomerCareEmail();
             $app_name          = Helper::getAppName();
@@ -4175,7 +4175,7 @@ $message = \View::make($view, [
             $contactEmail     = Helper::getSettingById(19);
             $admin_mail       = $contactEmail ? $contactEmail->setting_val : "";
             $reciveEmail      = Helper::getSettingById(18);
-            $reciveAdminEmail = "";
+            $reciveAdminEmail  = $reciveEmail ? $reciveEmail->setting_val : "";
             
             $customerCareEmail = Helper::getCustomerCareEmail();
             $app_name          = Helper::getAppName();
