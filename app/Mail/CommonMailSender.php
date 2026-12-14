@@ -30,8 +30,8 @@ class CommonMailSender
 		$mail = new PHPMailer(true); // Passing `true` enables exceptions
 		try {
 
-			// $mail->CharSet = 'UTF-8';
-			// $mail->Encoding = 'quoted-printable';
+			$mail->CharSet = 'UTF-8';
+			$mail->Encoding = 'quoted-printable';
 			/*
 				             *  Server settings
 			*/

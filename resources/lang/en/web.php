@@ -121,7 +121,7 @@ return [
     'select_country' => 'Select Country',
     'select_city' => 'Select Area',
     'city' => 'City',
-    'pin_code' => 'Pincode',
+    'pin_code' => 'Zip Code',
     'area' => 'Area',
     'block' => 'Block',
     'street' => 'Street',

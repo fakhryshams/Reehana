@@ -1027,8 +1027,8 @@ $subtotal = $gift_wrap + $gift_box + $order->order_price;
                                                             <tr>
                                                                 <th class="mobile-th">{{ __('admin.image') }}</th>
                                                                 <td class="mobile-td">
-                                                                    <a href="{{ $itemImage }}" target="_blank" style="display:inline-block;">
-                                                                        <img class="product-mobile-image" src="{{ $itemImage }}" alt="Reference Image" onerror="this.onerror=null;this.src='{{ asset(Storage::url('default.png')) }}'">
+                                                                    <a href="{{ $itemImage ? asset(Storage::url($itemImage)) : asset(Storage::url('default.png')) }}" target="_blank" style="display:inline-block;">
+                                                                        <img class="product-mobile-image" src="{{ $itemImage ? asset(Storage::url($itemImage)) : asset(Storage::url('default.png')) }}" alt="Reference Image" onerror="this.onerror=null;this.src='{{ asset(Storage::url('default.png')) }}'">
                                                                     </a>
                                                                 </td>
                                                             </tr>

@@ -190,7 +190,7 @@
                         
                         {{-- Logic for Sub-Order (Custom) in Email --}}
                         <?php
-                            $subOrderEmail = \App\UserModel\Order::where('parent_id', $order->id)->where('order_type', 'custom')->first();
+                            $subOrderEmail = null; // Regular order email only; customized order is sent separately
                         ?>
                         @if($subOrderEmail)
                              <?php $customDetails = json_decode($subOrderEmail->custom_order_details, true); ?>

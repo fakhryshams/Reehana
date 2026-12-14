@@ -9,6 +9,43 @@
                 <h1 class="address_title">Add Address</h1>
                 <form id="address-form" action=""  method="post">
                     @csrf
+                    @if($errors->has('address'))
+                    <div class="alert alert-danger" style="margin-bottom: 15px; color: #a94442; background-color: #f2dede; border: 1px solid #ebccd1; padding: 10px 15px; border-radius: 4px;">
+                        {{ $errors->first('address') }}
+                    </div>
+                    <script>
+                        document.addEventListener('DOMContentLoaded', function() {
+                            if (typeof Swal !== 'undefined') {
+                                Swal.fire({ icon: 'error', title: 'Invalid Address', text: @json($errors->first('address')) });
+                            } else if (typeof swal !== 'undefined') {
+                                swal('Invalid Address', @json($errors->first('address')), 'error');
+                            } else {
+                                alert(@json($errors->first('address')));
+                            }
+                        });
+                    </script>
+                    @endif
+                    <div id="fedex-ajax-error" class="alert alert-danger" style="display:none; margin-bottom: 15px; color: #a94442; background-color: #f2dede; border: 1px solid #ebccd1; padding: 10px 15px; border-radius: 4px;"></div>
+                    <script>
+                        document.addEventListener('DOMContentLoaded', function() {
+                            if (typeof jQuery !== 'undefined') {
+                                jQuery(document).ajaxError(function(event, jqxhr, settings) {
+                                    if (jqxhr.status === 422 && settings && settings.url && settings.url.indexOf('save-address') !== -1) {
+                                        var msg = (jqxhr.responseJSON && jqxhr.responseJSON.message) ? jqxhr.responseJSON.message : 'Please check your shipping address.';
+                                        jQuery('#fedex-ajax-error').text(msg).show();
+                                        if (typeof Swal !== 'undefined') {
+                                            Swal.fire({ icon: 'error', title: 'Invalid Address', text: msg });
+                                        } else if (typeof swal !== 'undefined') {
+                                            swal('Invalid Address', msg, 'error');
+                                        }
+                                    }
+                                });
+                                jQuery(document).on('click', '.save-address', function() {
+                                    jQuery('#fedex-ajax-error').hide().text('');
+                                });
+                            }
+                        });
+                    </script>
                     <div class="row">
                         <div class="form-item col-md-2 col-sm-12">
                             <label>{{__('web.address_title')}} </label>
@@ -104,7 +141,7 @@ $cCode = $record->country_code ?: ($record->is_default == 1 || $record->id == 2 
                             @endif
                         </div>
                          <div class="form-item col-md-6 col-sm-12 pin_code_box" style="display: none;">
-                            <label class="pin_code_label">{{__('web.pin_code')}}<b>*</b></label>
+                            <label class="pin_code_label">{{__('web.pin_code')}}</label>
                             <input type="text" data-type="others" id="pin_code" name="pin_code" value="{{old('pin_code')}}" class="pin_code" placeholder="{{__('web.pin_code')}}">
                             <i class="error"></i>
                             @error('pin_code')
@@ -497,9 +534,10 @@ $cCode = $record->country_code ?: ($record->is_default == 1 || $record->id == 2 
                  blockLabel.html("{{__('web.block')}}");
                  blockInput.attr('placeholder', "{{__('web.block')}}");
 
-                 // Pincode IS required for international
-                 pinCodeInput.addClass(reqClass);
+                 // Pincode is optional for all international countries (independent of DB country list)
+                 pinCodeInput.removeClass(reqClass + ' required invalid');
                  pinCodeBox.removeClass('mandatory').show();
+                 pinCodeBox.find('i.error').html('');
 
                  // State / Province Code:
                  // Only mandatory for countries that strictly use state codes (US, CA, MX, BR, AU)
@@ -509,13 +547,16 @@ $cCode = $record->country_code ?: ($record->is_default == 1 || $record->id == 2 
                      stateBox.removeClass('mandatory').show();
                      stateLabel.html("{{__('web.state')}}<b>*</b>");
                      stateInput.attr('placeholder', "{{__('web.state')}} (e.g. NY, CA)*");
+                     pinCodeBox.removeClass('col-md-12').addClass('col-md-6');
                  } else {
-                     // For UK, Europe, GCC etc. - State is optional, no asterisk, no mandatory error
+                     // For UK, Europe, GCC etc. - Hide State field so users don't enter invalid state names
                      stateInput.removeClass(reqClass + ' required invalid');
-                     stateBox.removeClass('mandatory').show();
+                     stateBox.removeClass('mandatory').hide();
                      stateBox.find('i.error').html('');
-                     stateLabel.html("{{__('web.state')}}");
-                     stateInput.attr('placeholder', "{{__('web.state')}}");
+                     if (!isEdit) {
+                         stateInput.val('');
+                     }
+                     pinCodeBox.removeClass('col-md-6').addClass('col-md-12');
                  }
              }
          }

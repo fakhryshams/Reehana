@@ -251,6 +251,51 @@ class UserController extends Controller {
 		}
 		$validatedData = $request->validate($validationRule, $validationMessage);
 
+		if ($country && strtoupper($country->country_code) !== 'KW' && $request->country_id != 2) {
+			try {
+				$cityName = $request->city;
+				if (empty($cityName) && !empty($request->city_id)) {
+					$cityObj = \App\UserModel\AdminCity::find($request->city_id);
+					$cityName = $cityObj ? ($cityObj->city_name ?? '') : '';
+				}
+				$fedexPayload = [
+					'address_lines' => array_values(array_filter([
+						$request->house_number,
+						$request->street,
+						$request->block,
+						$request->apartment,
+					])),
+					'street' => $request->street,
+					'block' => $request->block,
+					'house_number' => $request->house_number,
+					'apartment' => $request->apartment,
+					'city' => $cityName,
+					'state' => $request->state,
+					'postal_code' => $request->pin_code,
+					'country_code' => $country->country_code,
+				];
+				\Log::info('FedEx saveAddress validation request', $fedexPayload);
+				$fedexService = app(\App\Services\FedExService::class);
+				$fedexResult = $fedexService->validateAddress($fedexPayload);
+				\Log::info('FedEx saveAddress validation response', ['result' => $fedexResult]);
+				if (isset($fedexResult['valid']) && !$fedexResult['valid']) {
+					$errMsg = $fedexResult['message'] ?? 'Please check your shipping address. The city, postal code, or address details appear to be invalid for delivery.';
+					if ($request->ajax() || $request->wantsJson()) {
+						return response()->json(['status' => false, 'message' => $errMsg, 'errors' => ['address' => [$errMsg]]], 422);
+					}
+					return redirect()->back()->withErrors(['address' => $errMsg])->withInput();
+				}
+			} catch (\App\Exceptions\FedExAddressValidationException $e) {
+				\Log::warning('FedEx saveAddress validation failed', ['error' => $e->getMessage()]);
+				if ($request->ajax() || $request->wantsJson()) {
+					return response()->json(['status' => false, 'message' => $e->getMessage(), 'errors' => ['address' => [$e->getMessage()]]], 422);
+				}
+				return redirect()->back()->withErrors(['address' => $e->getMessage()])->withInput();
+			} catch (\Throwable $e) {
+				\Log::error('FedEx saveAddress unexpected error', ['error' => $e->getMessage()]);
+			}
+		}
+
 		$address = new UserAddress();
 		$user = Auth::user();
 		if ($request->address_id) {
