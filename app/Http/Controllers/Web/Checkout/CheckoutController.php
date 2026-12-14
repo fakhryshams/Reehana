@@ -3003,6 +3003,18 @@ class CheckoutController extends Controller
 
         // Handle Sub-orders (if any)
         $subOrders = Order::where('parent_id', $mainOrder->id)->get();
+        if ($subOrders->isEmpty() && $mainOrder->order_type !== 'custom') {
+            $linkedPl = PaymentLink::where('order_id', $mainOrder->id)
+                ->whereNotNull('linked_order_id')
+                ->orderBy('id', 'desc')
+                ->first();
+            if ($linkedPl && $linkedPl->linked_order_id) {
+                $linkedCustom = Order::find($linkedPl->linked_order_id);
+                if ($linkedCustom && $linkedCustom->order_type === 'custom') {
+                    $subOrders = collect([$linkedCustom]);
+                }
+            }
+        }
         foreach ($subOrders as $subOrder) {
             $this->processCustomOrderUpdate($subOrder, $paymentId, 7, $paymentResponse, $isSuccess);
         }
@@ -3029,13 +3041,16 @@ class CheckoutController extends Controller
         $paid = $this->getSuccessfulPaymentTotal($subOrder->id);
         $total = (float) $subOrder->order_total;
 
-        // Tolerance for float comparison
-        if (abs($paid - $total) < 0.001) {
-            // Send Customized Order Email
-            $this->sendCustomOrderMail($subOrder, true);
-        } else {
-            // Send Customized Order Email
-            $this->sendCustomOrderMail($subOrder, false);
+        // Do not re-send Quotation email on Regular Order payment success
+        if ($subOrder->custom_order_type !== 'quotation') {
+            // Tolerance for float comparison
+            if (abs($paid - $total) < 0.001) {
+                // Send Customized Order Email
+                $this->sendCustomOrderMail($subOrder, true);
+            } else {
+                // Send Customized Order Email
+                $this->sendCustomOrderMail($subOrder, false);
+            }
         }
 
         $subOrder->save();
@@ -3692,24 +3707,6 @@ class CheckoutController extends Controller
     public function sendCustomOrderMail($order, $isSuccess, $paymentLink = null)
     {
         try {
-            
-// Combined regular + customized order payment emails
-// are handled by sendPaymentLinkEmail().
-if (
-    $paymentLink &&
-    $order->order_type === 'custom' &&
-    !empty($order->parent_id)
-) {
-    \Log::info(
-        '[sendCustomOrderMail] Skipping duplicate payment email for child custom order',
-        [
-            'custom_order_id' => $order->id,
-            'parent_order_id' => $order->parent_id
-        ]
-    );
-
-    return true;
-}
 
             $language         = Helper::getLanguage();
             $contactEmail     = Helper::getSettingById(19);
@@ -3814,7 +3811,7 @@ if (
             $isPaymentPaid = $paymentLinkInfo && $paymentLinkInfo->status === "paid" ? true : false;
             $customOrder = $order; // For clarity in view
             
-            if ($paymentLink) {
+            if ($paymentLink && !$isQuotation) {
                 $subject = $app_name . ' - Payment Due for Order #' . $order->id;
                 
                  $message = \View::make($view, [
@@ -4008,7 +4005,7 @@ if (
                 }
             } else {
                 $customOrder = $order;
-                if (!empty($order->parent_id)) {
+                if (!empty($order->parent_id) && $paymentLinkModel && (int) $paymentLinkModel->order_id === (int) $order->parent_id) {
                     $regularOrder = Order::find($order->parent_id);
                 }
             }
@@ -4019,17 +4016,18 @@ $regularPaymentLinkModel = null;
 $customPaymentLinkModel = null;
 
 if ($regularOrder) {
-    $regularPaymentLinkModel = PaymentLink::where(
-        'order_id',
-        $regularOrder->id
-    )->latest()->first();
+    $regularPaymentLinkModel = ($paymentLinkModel && (int) $paymentLinkModel->order_id === (int) $regularOrder->id)
+        ? $paymentLinkModel
+        : PaymentLink::where('order_id', $regularOrder->id)->orderBy('id', 'desc')->first();
 }
 
 if ($customOrder) {
-    $customPaymentLinkModel = PaymentLink::where(
-        'order_id',
-        $customOrder->id
-    )->latest()->first();
+    $customPaymentLinkModel = ($paymentLinkModel && ((int) $paymentLinkModel->order_id === (int) $customOrder->id || (int) $paymentLinkModel->linked_order_id === (int) $customOrder->id))
+        ? $paymentLinkModel
+        : PaymentLink::where(function ($q) use ($customOrder) {
+            $q->where('order_id', $customOrder->id)
+              ->orWhere('linked_order_id', $customOrder->id);
+        })->orderBy('id', 'desc')->first();
 }
 
 // Generate separate URLs
@@ -4045,9 +4043,6 @@ $customPaymentLink = $customPaymentLinkModel
 
             // Determine Recipient Email & Name
             if ($customOrder) {
-                if ($paymentLinkModel && empty($paymentLinkModel->customer_email)) {
-                    return false;
-                }
                 // For custom order, ONLY send to custom order shipping/customer email
                 $customDetails = json_decode($customOrder->custom_order_details, true);
                 if (isset($customDetails['customer']['email']) && !empty($customDetails['customer']['email'])) {
@@ -4102,46 +4097,22 @@ $customPaymentLink = $customPaymentLinkModel
 
             \Log::warning("[sendPaymentLinkEmail] No email found for order mailTo :{$mailTo}");
 
-            if (!$mailTo) {
-                \Log::warning("[sendPaymentLinkEmail] No email found for order {$order->id}");
-                return false;
+            $sentRegular = false;
+            $sentCustom  = false;
+
+            // 1. Send Regular Order Payment Link email separately if regularOrder exists
+            if ($regularOrder) {
+                $regLink = $regularPaymentLink ?? $paymentLink;
+                $sentRegular = $this->sendRegularPaymentLinkEmail($regularOrder, $regLink);
             }
 
-            $to['email'] = $mailTo;
-            // $to['email'] = "bhoomiqf@gmail.com";
-            $to['name']  = ucfirst($custName);
-            $cc['email'] = $reciveAdminEmail;
+            // 2. Send Customized Order (PO or QO) email separately if customOrder exists
+            if ($customOrder) {
+                $custLink = $customPaymentLink ?? $paymentLink;
+                $sentCustom = $this->sendCustomOrderMail($customOrder, false, $custLink);
+            }
 
-            $subject = $app_name . ' - Payment Due for Order #' . $order->id;
-            
-            $view = 'web.emails.payment_due_link';
-
-            
-$message = \View::make($view, [
-    'order'                     => $order,
-    'regularOrder'              => $regularOrder,
-    'customOrder'               => $customOrder,
-
-    'regularPaymentLink'        => $regularPaymentLink,
-    'regularPaymentLinkModel'   => $regularPaymentLinkModel,
-
-    'customPaymentLink'         => $customPaymentLink,
-    'customPaymentLinkModel'    => $customPaymentLinkModel,
-
-    'paymentLink'               => $paymentLink,
-    'paymentLinkModel'          => $paymentLinkModel,
-
-    'customerName'              => $custName,
-    'currency'                  => $order->currency_code ?? 'KWD',
-    'appName'                   => $app_name,
-    'customerCareEmail'         => $customerCareEmail,
-])->render();
-
-
-            $phpMail      = new \App\Mail\CommonMailSender();
-            $mailResponse = $phpMail->sendMail($from, $to, $subject, $message, false, $cc);
-
-            $sent = isset($mailResponse['status']) && $mailResponse['status'];
+            $sent = $sentRegular || $sentCustom;
             if ($sent) {
                 $token = $paymentRequestId;
                 if (!$token && is_string($paymentLink)) {
@@ -4164,6 +4135,60 @@ $message = \View::make($view, [
 
         } catch (\Throwable $e) {
             \Log::error("[sendPaymentLinkEmail] Error sending email for order {$order->id}: " . $e->getMessage());
+            return false;
+        }
+    }
+
+    public function sendRegularPaymentLinkEmail($regularOrder, $paymentLink = null)
+    {
+        try {
+            $shipping_address  = UserAddress::find($regularOrder->shipping_address_id);
+            $adminOrderStatus  = AdminOrderStatus::find($regularOrder->order_status);
+            $orderDetail       = OrderDetail::where('order_id', $regularOrder->id)->get();
+            $language          = Helper::getLanguage();
+            $contactEmail      = Helper::getSettingById(19);
+            $admin_mail        = $contactEmail ? $contactEmail->setting_val : "";
+            $reciveEmail       = Helper::getSettingById(18);
+            $reciveAdminEmail  = $reciveEmail ? $reciveEmail->setting_val : "";
+            $app_name          = Helper::getAppName();
+            $customerCareEmail = Helper::getCustomerCareEmail();
+
+            $mailTo = !empty($regularOrder->email)
+                ? trim($regularOrder->email)
+                : ($shipping_address && !empty($shipping_address->email) ? trim($shipping_address->email) : null);
+
+            if (empty($mailTo)) {
+                \Log::warning("[sendRegularPaymentLinkEmail] No email found for regular order {$regularOrder->id}");
+                return false;
+            }
+
+            $custName = $shipping_address
+                ? trim(($shipping_address->first_name ?? '') . ' ' . ($shipping_address->last_name ?? ''))
+                : 'Customer';
+
+            $from = ['email' => $admin_mail, 'name' => $app_name];
+            $to   = ['email' => $mailTo, 'name' => ucfirst($custName ?: 'Customer')];
+            $cc   = ['email' => $reciveAdminEmail];
+
+            $order   = $regularOrder;
+            $subject = $app_name . ' - Payment Due for Order #' . $regularOrder->id;
+            $message = \View::make('web.emails.regular_payment_due_link', compact(
+                'shipping_address',
+                'order',
+                'orderDetail',
+                'adminOrderStatus',
+                'language',
+                'admin_mail',
+                'customerCareEmail',
+                'paymentLink'
+            ))->render();
+
+            $phpMail      = new \App\Mail\CommonMailSender();
+            $mailResponse = $phpMail->sendMail($from, $to, $subject, $message, false, $cc);
+
+            return isset($mailResponse['status']) && $mailResponse['status'];
+        } catch (\Throwable $e) {
+            \Log::error("[sendRegularPaymentLinkEmail] Error sending email for order {$regularOrder->id}: " . $e->getMessage());
             return false;
         }
     }
@@ -4206,6 +4231,9 @@ $message = \View::make($view, [
             if ($order->order_type !== 'custom') {
                 $regularOrder = $order;
                 $child = Order::where('parent_id', $order->id)->where('order_type', 'custom')->first();
+                if (!$child && isset($paymentLink) && !empty($paymentLink->linked_order_id)) {
+                    $child = Order::find($paymentLink->linked_order_id);
+                }
                 if ($child) {
                     $customOrder = $child;
                 }
@@ -4847,6 +4875,9 @@ $message = \View::make($view, [
             if ($order->order_type !== 'custom') {
                 $regularOrder = $order;
                 $child = Order::where('parent_id', $order->id)->where('order_type', 'custom')->first();
+                if (!$child && isset($paymentLink) && !empty($paymentLink->linked_order_id)) {
+                    $child = Order::find($paymentLink->linked_order_id);
+                }
                 if ($child) {
                     $customOrder = $child;
                 }

@@ -30,8 +30,8 @@ class CommonMailSender
 		$mail = new PHPMailer(true); // Passing `true` enables exceptions
 		try {
 
-			// $mail->CharSet = 'UTF-8';
-			// $mail->Encoding = 'quoted-printable';
+			$mail->CharSet = 'UTF-8';
+			$mail->Encoding = 'quoted-printable';
 			/*
 				             *  Server settings
 			*/
@@ -40,8 +40,8 @@ class CommonMailSender
 			$mail->isSMTP();
 			$mail->Host       = 'smtp.gmail.com';
 			$mail->SMTPAuth   = true;
-			$mail->Username   = '';
-			$mail->Password   = '';
+			$mail->Username   = 'bindiya.qf@gmail.com';
+			$mail->Password   = 'jpnfsukyeapkzjmw';
 			$mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
 			$mail->Port       = 587;
 

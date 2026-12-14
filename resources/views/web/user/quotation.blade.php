@@ -580,7 +580,7 @@ if ($address) {
             </div>
             <div class="page-actions">
                 <button class="btn btn-secondary"> <a href="{{route('web.cart.index')}}" style="color: #000000 !important"> {{__('web.go_to_cart')}}</a></button>
-                <button class="btn btn-primary print_summary" data-href="{{route('web.checkout.print-order',['id'=>$order->id,'page'=>'summary'])}}" id="print">{{__('web.print_summary')}}</button>
+                <button class="btn btn-primary print_summary" data-href="{{route('web.checkout.print-order',['id'=>$order->id,'page'=>'pdf'])}}" id="print">{{__('web.print_summary')}}</button>
 
 
             </div>

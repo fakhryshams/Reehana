@@ -172,6 +172,8 @@ class FedExService
         $recipientCountryCode = strtoupper($recipientAddressForRate['country_code'] ?? 'KW');
         if (in_array($recipientCountryCode, $stateRequiredCountries) && !empty($recipientAddressForRate['state_or_province_code'])) {
             $recipient['address']['stateOrProvinceCode'] = strtoupper(trim($recipientAddressForRate['state_or_province_code']));
+        } else {
+            unset($recipient['address']['stateOrProvinceCode']);
         }
 
         // Add contact details if available
@@ -526,9 +528,7 @@ class FedExService
             $missingFields[] = 'city';
         }
 
-        if (empty(trim((string) ($recipientAddress['postal_code'] ?? '')))) {
-            $missingFields[] = 'postal code';
-        }
+        // Postal code is optional at pre-check; FedEx API will validate if required for a specific destination.
 
         if (empty(trim((string) ($recipientAddress['country_code'] ?? '')))) {
             $missingFields[] = 'country';
