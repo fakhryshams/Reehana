@@ -3152,6 +3152,34 @@ class OrderController extends Controller
         }
     }
 
+    public function downloadFedexLabel($id)
+    {
+        $order = \App\UserModel\Order::find($id);
+        if (!$order) {
+            return redirect()->back()->with('error', 'Order not found');
+        }
+
+        if (!empty($order->shipping_response)) {
+            $res = is_string($order->shipping_response)
+                ? json_decode($order->shipping_response, true)
+                : $order->shipping_response;
+
+            $encodedLabel = $res['output']['transactionShipments'][0]['pieceResponses'][0]['packageDocuments'][0]['encodedLabel'] ?? null;
+            if (!empty($encodedLabel)) {
+                return response(base64_decode($encodedLabel), 200, [
+                    'Content-Type' => 'application/pdf',
+                    'Content-Disposition' => 'attachment; filename="fedex-label-order-' . $order->id . '.pdf"',
+                ]);
+            }
+        }
+
+        if (!empty($order->fedex_label_url)) {
+            return redirect()->away($order->fedex_label_url);
+        }
+
+        return redirect()->back()->with('error', 'FedEx label not available for this order.');
+    }
+
     public function uploadDocuments(Request $request, $id)
     {
         $request->validate([

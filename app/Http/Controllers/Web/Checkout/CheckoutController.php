@@ -1408,13 +1408,17 @@ class CheckoutController extends Controller
 
                             $hsCode = $productDetail->getHsCode($detail->size_id, $detail->color_id);
 
+                            $orderRate = (isset($regularOrderQuery) && !empty($regularOrderQuery->currency_rate) && (float) $regularOrderQuery->currency_rate > 0) ? (float) $regularOrderQuery->currency_rate : 1.0;
+
+                            $baseKwdPrice = (float) $detail->total_price / $orderRate;
+
                             $commodities[] = [
                                 'description' => strip_tags($product->products_name),
                                 'quantity' => $detail->quantity,
-                                'price' => Helper::formatNumber($detail->total_price),
+                                'price' => number_format($baseKwdPrice * 3.25, 2, '.', ''),
                                 'weight' => $productDetail->product_weight ?? 1, // Replace with actual product weight
                                 'weight_unit' => $productDetail->weight_unit ?? 'KG', // Replace with actual product weight
-                                'currency' => $address->getcountry()->currency_code ?? 'KWD', // or dynamic currency
+                                'currency' => 'USD',
                                 'countryOfManufacture' => $productDetail->country_of_origin, // Example: Portugal
                                 'harmonizedCode' => $hsCode
                             ];
@@ -1445,7 +1449,11 @@ class CheckoutController extends Controller
                                     ]
                                 ],
                                 'requestedPackageLineItems' => $products,
-                                'commodities' => $commodities
+                                'commodities' => $commodities,
+                                'customerReferences' => [
+                                    ['customerReferenceType' => 'INVOICE_NUMBER', 'value' => (string) $reqOrderId],
+                                    ['customerReferenceType' => 'DEPARTMENT_NUMBER', 'value' => 'Reehana'],
+                                ],
                             ]
                         ]);
 
