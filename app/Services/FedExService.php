@@ -1034,8 +1034,7 @@ class FedExService
         $cleanPackages = [];
 
         foreach ($shipmentDetails['requestedShipment']['requestedPackageLineItems'] as $pkg) {
-        
-            $cleanPackages[] = [
+            $cleanPkg = [
                 'groupPackageCount' => (int) ($pkg['quantity'] ?? 1),
                 'weight' => [
                     'units' => 'KG',
@@ -1048,6 +1047,13 @@ class FedExService
                     'units'  => 'CM'
                 ]
             ];
+
+            $refs = $pkg['customerReferences'] ?? ($shipmentDetails['requestedShipment']['customerReferences'] ?? null);
+            if (!empty($refs) && is_array($refs)) {
+                $cleanPkg['customerReferences'] = $refs;
+            }
+
+            $cleanPackages[] = $cleanPkg;
         }
         
         $payload['requestedShipment']['requestedPackageLineItems'] = $cleanPackages;
@@ -1182,20 +1188,21 @@ class FedExService
         $token = $this->getBasicIntegratedVisibilityAccessToken();
         
         $payload = [
+            'includeDetailedScans' => true,
             'trackingInfo' => [
                 [
                     'trackingNumberInfo' => [
-                        'trackingNumber' => $trackingNumber
+                        'trackingNumber' => (string) trim($trackingNumber)
                     ]
                 ]
-            ],
-            'includeDetailedScans' => true
+            ]
         ];
 
         try {
             $response = Http::withHeaders([
                 'Authorization' => 'Bearer ' . $token,
-                'Content-Type' => 'application/json'
+                'Content-Type' => 'application/json',
+                'X-locale' => 'en_US'
             ])->post($this->baseUrl . '/track/v1/trackingnumbers', $payload);
 
             Log::info($response);

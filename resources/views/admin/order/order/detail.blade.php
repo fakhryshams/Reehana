@@ -803,6 +803,9 @@ if ($currency && $orderDetail->currency_code) {
                             <div class="col-12">
                                 <a target="_blank" href="{{route('admin.order.print-order',['id'=>$orderDetail->id])}}" class="btn btn-default print"><i class="fas fa-print"></i> {{__('admin.print')}}</a>
                                 <a target="_blank" href="{{route('admin.order.delivery-print-order',['id'=>$orderDetail->id])}}" class="btn btn-default print"><i class="fas fa-print"></i> Delivery Print</a>
+                                @if(!empty($orderDetail->shipping_response) || !empty($orderDetail->fedex_label_url))
+                                    <a target="_blank" href="{{route('admin.order.download-fedex-label',['id'=>$orderDetail->id])}}" class="btn btn-default print"><i class="fas fa-download"></i> Download FedEx Label</a>
+                                @endif
 
                             </div>
 
@@ -905,10 +908,12 @@ if ($currency && $orderDetail->currency_code) {
                                 @enderror
                             </div>
 
-                            <button type="submit"
-                                    class="{{ config('custom.btn-success-form') }} float-right">
-                                {{ $orderDetail->trade_document ? __('admin.reupload') : __('admin.upload') }}
-                            </button>
+                            <div class="text-right">
+                                <button type="submit"
+                                        class="{{ config('custom.btn-success-form') }}">
+                                    {{ $orderDetail->trade_document ? __('admin.reupload') : __('admin.upload') }}
+                                </button>
+                            </div>
                         </form>
                         @endif
                     </div>

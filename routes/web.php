@@ -55,6 +55,7 @@ Route::group(['namespace' => 'Admin', 'middleware' => ['can:' . config('custom_m
 
 		Route::get('/cancel-order/{id}', ['middleware' => ['can:' . config('custom_middleware.edit_order')], 'uses' => $controller . 'cancelOrderStatus'])->name('cancel-order');
 		Route::get('/print-invoice/{id}', ['middleware' => ['can:' . config('custom_middleware.view_order_order')], 'uses' => $controller . 'printOrder'])->name('print-order');
+		Route::get('/download-fedex-label/{id}', ['middleware' => ['can:' . config('custom_middleware.view_order_order')], 'uses' => $controller . 'downloadFedexLabel'])->name('download-fedex-label');
 		Route::get('/order-index-export', ['middleware' => ['can:' . config('custom_middleware.view_order_order')], 'uses' => $controller . 'orderIndexExport'])->name('order-index-export');
 		Route::get('/incomplete-export', ['middleware' => ['can:' . config('custom_middleware.view_order_order')], 'uses' => $controller . 'orderNotProcessExport'])->name('order-not-complete-export');
 		Route::get('/incomplete', ['middleware' => ['can:' . config('custom_middleware.view_order_order')], 'uses' => $controller . 'orderNotCompleteData'])->name('order-not-complete');
